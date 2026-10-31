@@ -84,6 +84,7 @@ type pageProps struct {
 	Username   string
 	Collapsed  bool
 	ChargerOn  bool
+	BydOn      bool
 	DateText   string
 	InvCount   []string
 	BatKwh     float64 // installed battery capacity (0 = no battery)
@@ -205,6 +206,8 @@ func (u *UI) pageHandler(path string) http.HandlerFunc {
 		return u.handleHistorico
 	case "/cargador":
 		return u.handleCargador
+	case "/coche":
+		return u.handleCoche
 	case "/ajustes":
 		return u.handleAjustes
 	}
@@ -406,6 +409,7 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/bateria", u.handleBateria)
 		r.Get("/historico", u.handleHistorico)
 		r.Get("/cargador", u.handleCargador)
+		r.Get("/coche", u.handleCoche)
 		r.Post("/cargador/charger-image", u.handleChargerImageUpload)
 		r.Post("/ui/charger/action", u.handleChargerAction)
 		r.Get("/ajustes", u.handleAjustes)
@@ -848,6 +852,7 @@ func (u *UI) baseProps(r *http.Request, userID, path, lang string) pageProps {
 	if u.ExtStore != nil {
 		cfg := u.ExtStore.Get()
 		p.ChargerOn = cfg.Enabled && cfg.CarCharger.Enabled
+		p.BydOn = extensions.BydActive(cfg)
 	}
 	p.Alerts, p.AlertLevel = u.liveAlerts(userID)
 	p.AlertCount = len(p.Alerts)
@@ -1003,7 +1008,7 @@ func navDirFrom(p pageProps, r *http.Request) (dir string, shift int) {
 		return "", 0
 	}
 	idx := func(path string) int {
-		for i, item := range navEntriesFor(p.ChargerOn) {
+		for i, item := range navEntriesFor(p.ChargerOn, p.BydOn) {
 			if navIsActive(path, item.Path) {
 				return i
 			}
