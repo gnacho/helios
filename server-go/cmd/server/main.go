@@ -239,8 +239,11 @@ func startBackgroundLoops(database *db.DB, client *ha.Client, store *install.Sto
 		return cfg.CarCharger.Chargers
 	}
 
-	kpisFn := func() (alerts.KpisResumen, error) {
-		k, err := sol.GetKpis(client, solar.TodayStr(), solar.PriceConfig{})
+	kpisFn := func(dateStr string) (alerts.KpisResumen, error) {
+		if dateStr == "" {
+			dateStr = solar.TodayStr()
+		}
+		k, err := sol.GetKpis(client, dateStr, solar.PriceConfig{})
 		if err != nil {
 			return alerts.KpisResumen{}, err
 		}
@@ -345,6 +348,7 @@ func startBackgroundLoops(database *db.DB, client *ha.Client, store *install.Sto
 	}()
 
 	engine.ScheduleResumenDiario(kpisFn)
+	engine.ScheduleResumenAnochecer(kpisFn)
 }
 
 func getenv(key, def string) string {

@@ -214,62 +214,186 @@ func TestBateriaLlenaEdge(t *testing.T) {
 	}
 }
 
-func TestProximoEnvioResumenUsesSunset(t *testing.T) {
-	e, f, _ := newEngine(t, LiveSnapshot{})
-	sunset := time.Now().Add(90 * time.Minute)
-	f.setAttrs("sun.sun", map[string]any{
-		"elevation":    float64(10),
-		"next_setting": sunset.UTC().Format(time.RFC3339),
-	})
+func TestProximoEnvioResumenPorDefecto(t *testing.T) {
+	e, _, _ := newEngine(t, LiveSnapshot{})
 
-	next := e.ProximoEnvioResumen(time.Now())
-	diff := next.Sub(sunset)
-	if diff < 9*time.Minute || diff > 11*time.Minute {
-		t.Fatalf("offset = %v (esperado ~10 min)", diff)
-	}
-}
-
-func TestProximoEnvioResumenFallback(t *testing.T) {
-	e, f, _ := newEngine(t, LiveSnapshot{})
-	f.setAttrs("sun.sun", map[string]any{"elevation": float64(10)}) // sin next_setting
-
-	ahora := time.Date(2026, 10, 22, 12, 0, 0, 0, time.Local)
+	// Al mediodía el siguiente es la medianoche siguiente (00:05 por defecto).
+	ahora := time.Date(2026, 11, 29, 12, 0, 0, 0, time.Local)
 	next := e.ProximoEnvioResumen(ahora)
-	if next.Hour() != HoraResumenDiario {
-		t.Fatalf("hora = %d (esperado %d)", next.Hour(), HoraResumenDiario)
+	if h, m := next.Hour(), next.Minute(); h != 0 || m != 5 {
+		t.Fatalf("hora = %02d:%02d (esperado 00:05)", h, m)
 	}
-	if !next.After(ahora) {
-		t.Fatal("debería ser futuro")
+	if next.Day() != 30 || !next.After(ahora) {
+		t.Fatalf("siguiente = %s (esperado el día 30)", next)
 	}
 
-	// Si ya pasó la hora, salta al día siguiente.
-	late := time.Date(2026, 10, 22, 22, 0, 0, 0, time.Local)
-	next2 := e.ProximoEnvioResumen(late)
-	if next2.Day() != 23 {
-		t.Fatalf("día = %d (esperado 23)", next2.Day())
+	// Justo pasada la hora, salta al día siguiente.
+	late := time.Date(2026, 11, 29, 0, 6, 0, 0, time.Local)
+	if got := e.ProximoEnvioResumen(late); got.Day() != 30 {
+		t.Fatalf("día = %d (esperado 30)", got.Day())
 	}
 }
 
-func TestEjecutarResumenSiTocaNoDuplica(t *testing.T) {
+func TestResumenDiarioCubreDiaCerrado(t *testing.T) {
 	e, _, rec := newEngine(t, LiveSnapshot{})
-	kpis := func() (KpisResumen, error) {
-		return KpisResumen{ProductionKwh: 20, ConsumptionKwh: 15, AutoconsumoPct: 75}, nil
+	var pedidas []string
+	kpis := func(dateStr string) (KpisResumen, error) {
+		pedidas = append(pedidas, dateStr)
+		return KpisResumen{ProductionKwh: 12.5, ConsumptionKwh: 15.25, AutoconsumoPct: 81.4}, nil
 	}
 
-	enviado, err := e.EjecutarResumenSiToca(kpis)
-	if err != nil || !enviado {
-		t.Fatalf("primero: enviado=%v err=%v", enviado, err)
+	ahora := time.Date(2026, 11, 29, 0, 10, 0, 0, time.Local)
+	ok, err := e.EjecutarResumenSiToca(kpis, ahora)
+	if err != nil || !ok {
+		t.Fatalf("primero: enviado=%v err=%v", ok, err)
 	}
-	if len(rec.list()) != 1 || rec.list()[0] != "resumen_diario" {
-		t.Fatalf("eventos = %v", rec.list())
+	if len(pedidas) != 1 || pedidas[0] != "2026-11-28" {
+		t.Fatalf("fecha pedida = %v (esperado el día anterior)", pedidas)
+	}
+	if got := rec.list(); len(got) != 1 || got[0] != "resumen_diario" {
+		t.Fatalf("eventos = %v", got)
+	}
+	if rec.datos[0]["fecha"] != "2026-11-28" {
+		t.Fatalf("datos fecha = %v", rec.datos[0]["fecha"])
+	}
+	if rec.datos[0]["autoconsumo"] != float64(81) {
+		t.Fatalf("autoconsumo = %v", rec.datos[0]["autoconsumo"])
 	}
 
-	enviado2, err := e.EjecutarResumenSiToca(kpis)
-	if err != nil || enviado2 {
-		t.Fatalf("segundo: no debería enviar (enviado=%v err=%v)", enviado2, err)
+	// No se duplica dentro del mismo día.
+	rep, err := e.EjecutarResumenSiToca(kpis, ahora.Add(10*time.Minute))
+	if err != nil || rep {
+		t.Fatalf("segundo: no debería enviar (enviado=%v err=%v)", rep, err)
 	}
 	if len(rec.list()) != 1 {
 		t.Fatalf("no debería duplicar: %v", rec.list())
+	}
+
+	// Al día siguiente vuelve a enviar, ahora con el día 29.
+	manana := time.Date(2026, 11, 30, 0, 10, 0, 0, time.Local)
+	if ok, err := e.EjecutarResumenSiToca(kpis, manana); err != nil || !ok {
+		t.Fatalf("al día siguiente: enviado=%v err=%v", ok, err)
+	}
+	if pedidas[1] != "2026-11-29" {
+		t.Fatalf("fecha pedida al día siguiente = %v", pedidas[1])
+	}
+}
+
+func TestResumenDiarioRespetaHoraConfigurada(t *testing.T) {
+	e, _, rec := newEngine(t, LiveSnapshot{})
+	if err := e.DB.KVSet(kvResumenHora, "09:30"); err != nil {
+		t.Fatalf("kv: %v", err)
+	}
+	kpis := func(string) (KpisResumen, error) { return KpisResumen{}, nil }
+
+	if h, m := e.HoraResumen(); h != 9 || m != 30 {
+		t.Fatalf("hora configurada = %02d:%02d", h, m)
+	}
+
+	antes := time.Date(2026, 11, 29, 9, 0, 0, 0, time.Local)
+	if ok, err := e.EjecutarResumenSiToca(kpis, antes); err != nil || ok {
+		t.Fatalf("antes de la hora no debe enviar (enviado=%v err=%v)", ok, err)
+	}
+	despues := time.Date(2026, 11, 29, 9, 31, 0, 0, time.Local)
+	if ok, err := e.EjecutarResumenSiToca(kpis, despues); err != nil || !ok {
+		t.Fatalf("tras la hora debe enviar (enviado=%v err=%v)", ok, err)
+	}
+	if got := rec.list(); len(got) != 1 {
+		t.Fatalf("eventos = %v", got)
+	}
+}
+
+func TestResumenDiarioFueraDeVentanaNoEnvia(t *testing.T) {
+	e, _, rec := newEngine(t, LiveSnapshot{})
+	kpis := func(string) (KpisResumen, error) {
+		t.Fatal("no debería pedir KPIs un informe caducado")
+		return KpisResumen{}, nil
+	}
+
+	// Hora por defecto 00:05: a las 14:00 el informe del día anterior ya no vale.
+	tarde := time.Date(2026, 11, 29, 14, 0, 0, 0, time.Local)
+	if ok, err := e.EjecutarResumenSiToca(kpis, tarde); err != nil || ok {
+		t.Fatalf("fuera de ventana no debe enviar (enviado=%v err=%v)", ok, err)
+	}
+	if len(rec.list()) != 0 {
+		t.Fatalf("eventos = %v", rec.list())
+	}
+}
+
+func TestHoraResumenInvalidaCaeAlDefecto(t *testing.T) {
+	e, _, _ := newEngine(t, LiveSnapshot{})
+	for _, raw := range []string{"25:00", "12:99", "mediodía", "", "9"} {
+		e.DB.KVSet(kvResumenHora, raw)
+		if h, m := e.HoraResumen(); h != 0 || m != 5 {
+			t.Fatalf("raw %q -> %02d:%02d (esperado 00:05)", raw, h, m)
+		}
+	}
+}
+
+func TestParseHoraMin(t *testing.T) {
+	casos := []struct {
+		raw  string
+		h, m int
+		ok   bool
+	}{
+		{"00:05", 0, 5, true},
+		{"23:59", 23, 59, true},
+		{" 9:07 ", 9, 7, true},
+		{"24:00", 0, 0, false},
+		{"12:60", 0, 0, false},
+		{"12", 0, 0, false},
+		{"a:b", 0, 0, false},
+	}
+	for _, c := range casos {
+		h, m, ok := ParseHoraMin(c.raw)
+		if ok != c.ok || (ok && (h != c.h || m != c.m)) {
+			t.Fatalf("%q -> (%d,%d,%v), esperado (%d,%d,%v)", c.raw, h, m, ok, c.h, c.m, c.ok)
+		}
+	}
+}
+
+func TestResumenAnochecerLlevaHoraDeCorte(t *testing.T) {
+	e, _, rec := newEngine(t, LiveSnapshot{})
+	kpis := func(dateStr string) (KpisResumen, error) {
+		if dateStr != "" {
+			t.Fatalf("el avance del día debe pedir hoy (vacío), pidió %q", dateStr)
+		}
+		return KpisResumen{ProductionKwh: 9.5, ConsumptionKwh: 7, AutoconsumoPct: 61.6}, nil
+	}
+	corte := time.Date(2026, 11, 29, 17, 48, 0, 0, time.Local)
+	if err := e.EnviarResumenAnochecer(kpis, corte); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if got := rec.list(); len(got) != 1 || got[0] != "resumen_anochecer" {
+		t.Fatalf("eventos = %v", got)
+	}
+	if rec.datos[0]["hasta"] != "17:48" {
+		t.Fatalf("hasta = %v", rec.datos[0]["hasta"])
+	}
+}
+
+func TestProximoEnvioAnochecerUsaElSol(t *testing.T) {
+	e, f, _ := newEngine(t, LiveSnapshot{})
+	atardecer := time.Date(2026, 11, 29, 16, 49, 0, 0, time.UTC)
+	f.setAttrs("sun.sun", map[string]any{"next_setting": atardecer.Format(time.RFC3339)})
+
+	ahora := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	next, disponible := e.ProximoEnvioAnochecer(ahora)
+	if !disponible {
+		t.Fatal("debería usar la hora del sol")
+	}
+	if !next.Equal(atardecer.Add(ResumenOffsetMin * time.Minute)) {
+		t.Fatalf("next = %s (esperado atardecer + %d min)", next, ResumenOffsetMin)
+	}
+
+	// Sin next_setting cae a 21:10 local.
+	f.setAttrs("sun.sun", map[string]any{"elevation": float64(10)})
+	next2, disponible2 := e.ProximoEnvioAnochecer(ahora)
+	if disponible2 {
+		t.Fatal("sin next_setting no debe decir que hay sol")
+	}
+	if h, m := next2.Hour(), next2.Minute(); h != HoraResumenAnochecer || m != ResumenOffsetMin {
+		t.Fatalf("fallback = %02d:%02d", h, m)
 	}
 }
 

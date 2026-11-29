@@ -287,3 +287,78 @@ func TestFlushNotificationQueue(t *testing.T) {
 		t.Fatalf("cola no vaciada: %v", groups)
 	}
 }
+
+func TestResumenDiarioBypassesQuietHours(t *testing.T) {
+	d := testDB(t)
+	uid := mkUser(t, d, "u1", "es")
+	s := newTestService(d)
+	d.UpsertPushSubscription("s1", uid, "https://push.example/1", "p", "a", "ua", time.Now().UnixMilli())
+
+	loc, _ := time.LoadLocation("Europe/Madrid")
+	h := time.Now().In(loc).Hour()
+	d.Exec(`INSERT INTO notification_quiet_hours (user_id, quiet_start, quiet_end, tz, updated_at)
+	        VALUES (?, ?, ?, 'Europe/Madrid', ?)`, uid, h, (h+2)%24, time.Now().UnixMilli())
+
+	s.SetSendFn(func(*webpush.Subscription, []byte, *webpush.Options) (int, error) { return 201, nil })
+
+	res := s.NotifyUsers([]string{uid}, "resumen_diario", Datos{"fecha": "2026-11-28"}, Options{Severity: "normal"})
+	if res.Enviados != 1 || res.Pospuestos != 0 {
+		t.Fatalf("el informe diario no debe encolarse: %+v", res)
+	}
+}
+
+func TestResumenAnochecerSiSeEncolaEnSilencio(t *testing.T) {
+	d := testDB(t)
+	uid := mkUser(t, d, "u1", "es")
+	s := newTestService(d)
+	d.UpsertPushSubscription("s1", uid, "https://push.example/1", "p", "a", "ua", time.Now().UnixMilli())
+
+	loc, _ := time.LoadLocation("Europe/Madrid")
+	h := time.Now().In(loc).Hour()
+	d.Exec(`INSERT INTO notification_quiet_hours (user_id, quiet_start, quiet_end, tz, updated_at)
+	        VALUES (?, ?, ?, 'Europe/Madrid', ?)`, uid, h, (h+2)%24, time.Now().UnixMilli())
+
+	s.SetSendFn(func(*webpush.Subscription, []byte, *webpush.Options) (int, error) {
+		t.Fatal("el avance del día no debe saltarse el silencio")
+		return 0, nil
+	})
+
+	res := s.NotifyUsers([]string{uid}, "resumen_anochecer", Datos{"hasta": "17:48"}, Options{Severity: "normal"})
+	if res.Pospuestos != 1 {
+		t.Fatalf("pospuestos = %d (%+v)", res.Pospuestos, res)
+	}
+}
+
+func TestCuerpoResumenDiario(t *testing.T) {
+	datos := Datos{"fecha": "2026-11-28", "produccion": 12.5, "consumo": 15.25, "autoconsumo": float64(81)}
+
+	es := catalogo[LangES]["resumen_diario"].cuerpo(datos)
+	if es != "28 nov · Producción 12.5 kWh · Consumo 15.25 kWh · Autoconsumo 81%" {
+		t.Fatalf("es = %q", es)
+	}
+	en := catalogo[LangEN]["resumen_diario"].cuerpo(datos)
+	if en != "28 Nov · Production 12.5 kWh · Consumption 15.25 kWh · Self-consumption 81%" {
+		t.Fatalf("en = %q", en)
+	}
+
+	// Sin fecha (datos viejos) el cuerpo no empieza por separador.
+	sinFecha := catalogo[LangES]["resumen_diario"].cuerpo(Datos{"produccion": 1.0})
+	if sinFecha != "Producción 1 kWh · Consumo  kWh · Autoconsumo %" {
+		t.Fatalf("sin fecha = %q", sinFecha)
+	}
+}
+
+func TestCuerpoResumenAnochecer(t *testing.T) {
+	datos := Datos{"hasta": "17:48", "produccion": 9.5, "consumo": float64(7), "autoconsumo": float64(62)}
+
+	es := catalogo[LangES]["resumen_anochecer"].cuerpo(datos)
+	if es != "Hasta las 17:48 · Producción 9.5 kWh · Consumo 7 kWh · Autoconsumo 62%" {
+		t.Fatalf("es = %q", es)
+	}
+}
+
+func TestResumenAnochecerEsTipoConocido(t *testing.T) {
+	if !IsValidTipo("resumen_anochecer") || !IsValidTipo("resumen_diario") {
+		t.Fatal("faltan tipos en TiposAlerta")
+	}
+}
