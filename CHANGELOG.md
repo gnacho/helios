@@ -5,7 +5,7 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
-## [Unreleased]
+## [1.3.0] - 2026-11-29
 
 ### Changed
 
@@ -19,6 +19,24 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 - **La hora del informe diario se configura en Ajustes** (por defecto 00:05) y
   el informe no se encola durante las horas de silencio, que lo fundían con el
   resumen de alertas y perdían los números.
+
+- **El informe se apoya en la fila consolidada del día**, así que lleva las
+  mismas cifras que el histórico. Si no hay fila, no se envía y se reintenta
+  cada quince minutos dentro de las seis horas siguientes.
+
+### Fixed
+
+- **Las pestañas del perfil en Ajustes no abrían.** Los paneles de contraseña y
+  notificaciones usan `peer-checked` sobre un checkbox que no llevaba la clase
+  `peer`, así que el resaltado funcionaba y el contenido no aparecía nunca. Toda
+  la sección de notificaciones quedaba fuera de alcance.
+
+- **Cerrar sesión no pedía confirmación.** Ahora el botón despliega la pregunta
+  con Salir y Cancelar, y el envío vive en ese segundo paso.
+
+- **Los KPI de un día pasado sin fila consolidada sumaban también el día
+  siguiente**, porque la consulta a Home Assistant devuelve el día posterior al
+  rango pedido. Un día daba el doble de energía.
 
 ## [1.2.12] - 2026-11-18
 
