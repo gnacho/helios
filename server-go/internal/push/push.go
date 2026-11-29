@@ -81,7 +81,7 @@ var TiposAlerta = []string{
 	"corte_red", "corte_red_ok",
 	"bateria_baja", "bateria_llena",
 	"carga_inicio", "carga_fin",
-	"resumen_diario",
+	"resumen_diario", "resumen_anochecer",
 }
 
 var severidades = []string{"normal", "high", "critical"}
@@ -110,6 +110,45 @@ type entrada struct {
 	titulo string
 	cuerpo func(Datos) string
 }
+
+// mesesCortos: el informe diario lleva la fecha del día cerrado en el cuerpo,
+// porque el título no varía por datos.
+var mesesCortos = map[Lang][]string{
+	LangES: {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"},
+	LangEN: {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"},
+	LangZH: {"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"},
+}
+
+// fechaTexto convierte la fecha ISO de los datos en "28 nov" (o "11月28日").
+func fechaTexto(lang Lang, d Datos) string {
+	raw := s(d, "fecha", "")
+	t, err := time.Parse("2006-01-02", raw)
+	if err != nil {
+		return raw
+	}
+	meses := mesesCortos[lang]
+	if int(t.Month()) > len(meses) {
+		return raw
+	}
+	if lang == LangZH {
+		return meses[t.Month()-1] + strconv.Itoa(t.Day()) + "日"
+	}
+	return strconv.Itoa(t.Day()) + " " + meses[t.Month()-1]
+}
+
+// conFecha antepone la fecha del informe cuando viene en los datos.
+func conFecha(lang Lang, d Datos) string {
+	f := fechaTexto(lang, d)
+	if f == "" {
+		return ""
+	}
+	return f + " · "
+}
+
+// exentoDeSilencio: el informe diario tiene que llegar a su hora. Si se encola
+// durante las horas de silencio se funde con el resumen de alertas y pierde las
+// cifras.
+func exentoDeSilencio(tipo string) bool { return tipo == "resumen_diario" }
 
 func s(d Datos, k, def string) string {
 	if v, ok := d[k].(string); ok && v != "" {
@@ -161,7 +200,10 @@ var catalogo = map[Lang]map[string]entrada{
 			return s(d, "nombre", "El cargador") + " terminó de cargar a las " + n(d, "fin")
 		}},
 		"resumen_diario": {titulo: "Resumen del día", cuerpo: func(d Datos) string {
-			return "Producción " + n(d, "produccion") + " kWh · Consumo " + n(d, "consumo") + " kWh · Autoconsumo " + n(d, "autoconsumo") + "%"
+			return conFecha(LangES, d) + "Producción " + n(d, "produccion") + " kWh · Consumo " + n(d, "consumo") + " kWh · Autoconsumo " + n(d, "autoconsumo") + "%"
+		}},
+		"resumen_anochecer": {titulo: "Avance del día", cuerpo: func(d Datos) string {
+			return "Hasta las " + s(d, "hasta", "ahora") + " · Producción " + n(d, "produccion") + " kWh · Consumo " + n(d, "consumo") + " kWh · Autoconsumo " + n(d, "autoconsumo") + "%"
 		}},
 		"resumen": {titulo: "Actividad en Helios", cuerpo: func(d Datos) string {
 			return n(d, "total") + " alertas durante las horas de silencio"
@@ -189,7 +231,10 @@ var catalogo = map[Lang]map[string]entrada{
 			return s(d, "nombre", "The charger") + " finished charging at " + n(d, "fin")
 		}},
 		"resumen_diario": {titulo: "Daily summary", cuerpo: func(d Datos) string {
-			return "Production " + n(d, "produccion") + " kWh · Consumption " + n(d, "consumo") + " kWh · Self-consumption " + n(d, "autoconsumo") + "%"
+			return conFecha(LangEN, d) + "Production " + n(d, "produccion") + " kWh · Consumption " + n(d, "consumo") + " kWh · Self-consumption " + n(d, "autoconsumo") + "%"
+		}},
+		"resumen_anochecer": {titulo: "Day so far", cuerpo: func(d Datos) string {
+			return "Until " + s(d, "hasta", "now") + " · Production " + n(d, "produccion") + " kWh · Consumption " + n(d, "consumo") + " kWh · Self-consumption " + n(d, "autoconsumo") + "%"
 		}},
 		"resumen": {titulo: "Helios activity", cuerpo: func(d Datos) string {
 			return n(d, "total") + " alerts during your quiet hours"
@@ -215,7 +260,10 @@ var catalogo = map[Lang]map[string]entrada{
 			return s(d, "nombre", "充电桩") + " 已于 " + n(d, "fin") + " 结束充电"
 		}},
 		"resumen_diario": {titulo: "每日总结", cuerpo: func(d Datos) string {
-			return "发电 " + n(d, "produccion") + " kWh · 用电 " + n(d, "consumo") + " kWh · 自用 " + n(d, "autoconsumo") + "%"
+			return conFecha(LangZH, d) + "发电 " + n(d, "produccion") + " kWh · 用电 " + n(d, "consumo") + " kWh · 自用 " + n(d, "autoconsumo") + "%"
+		}},
+		"resumen_anochecer": {titulo: "当日进度", cuerpo: func(d Datos) string {
+			return "截至 " + s(d, "hasta", "现在") + " · 发电 " + n(d, "produccion") + " kWh · 用电 " + n(d, "consumo") + " kWh · 自用 " + n(d, "autoconsumo") + "%"
 		}},
 		"resumen": {titulo: "Helios 动态", cuerpo: func(d Datos) string {
 			return "免打扰期间有 " + n(d, "total") + " 条提醒"
@@ -335,7 +383,7 @@ func (s *Service) NotifyUsers(userIDs []string, tipo string, datos Datos, opts O
 			}
 		}
 
-		if severity != "critical" && s.EnQuietHours(userID) {
+		if severity != "critical" && !exentoDeSilencio(tipo) && s.EnQuietHours(userID) {
 			dj, _ := json.Marshal(datos)
 			s.DB.EnqueueNotification(newUUID(), userID, tipo, severity, string(dj), time.Now().UnixMilli())
 			res.Pospuestos++

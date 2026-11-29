@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"helios-server/internal/alerts"
 	"helios-server/internal/auth"
 	"helios-server/internal/db"
 	"helios-server/internal/extensions"
@@ -174,7 +175,7 @@ func TestAjustesPageUserHidesAdminSections(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, forbidden := range []string{"/ajustes/topology", "/ajustes/extensions", "/ajustes/users", "/api/update/status"} {
+	for _, forbidden := range []string{"/ajustes/topology", "/ajustes/extensions", "/ajustes/users", "/api/update/status", "/ajustes/resumen-hora"} {
 		if strings.Contains(body, forbidden) {
 			t.Fatalf("un no-admin no debe ver %q", forbidden)
 		}
@@ -446,5 +447,83 @@ func TestAjustesTopologyMultipleBatteries(t *testing.T) {
 	}
 	if topo.Battery.PowerID != topo.Batteries[0].PowerID || topo.Battery.CapacityKwh != 5.12 {
 		t.Fatalf("battery = %+v (debe ser la primera)", topo.Battery)
+	}
+}
+
+func TestAjustesResumenHora(t *testing.T) {
+	u, r := ajustesTestUI(t)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	// La página muestra el campo con el valor por defecto.
+	body := ajustesGet(t, r, cookie).Body.String()
+	if !strings.Contains(body, `action="/ajustes/resumen-hora"`) || !strings.Contains(body, `value="00:05"`) {
+		t.Fatal("falta el campo de hora del resumen diario")
+	}
+
+	// Guardar una hora válida.
+	rec := ajustesPostForm(t, r, cookie, "/ajustes/resumen-hora", url.Values{"hora": {"7:15"}})
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "saved=resumenhora") {
+		t.Fatalf("redirect = %q (esperado saved=resumenhora)", loc)
+	}
+	hora, _ := u.DB.KVGet(alerts.KVResumenHora)
+	if hora != "07:15" {
+		t.Fatalf("kv = %q (esperado 07:15)", hora)
+	}
+
+	// Una hora inválida no toca el valor guardado.
+	rec = ajustesPostForm(t, r, cookie, "/ajustes/resumen-hora", url.Values{"hora": {"25:00"}})
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "err=resumenhora") {
+		t.Fatalf("redirect = %q (esperado err=resumenhora)", loc)
+	}
+	if hora, _ := u.DB.KVGet(alerts.KVResumenHora); hora != "07:15" {
+		t.Fatalf("kv tras inválida = %q", hora)
+	}
+
+	// Y la página ya pinta la hora guardada.
+	if body := ajustesGet(t, r, cookie).Body.String(); !strings.Contains(body, `value="07:15"`) {
+		t.Fatal("la página no pinta la hora guardada")
+	}
+}
+
+// Las pestañas del perfil (Contraseña y Notificaciones) dependen de
+// peer-checked/<nombre>:block en el panel, así que el checkbox tiene que llevar
+// la clase peer/<nombre>. Sin ella el panel no se muestra nunca.
+func TestAjustesPerfilTabsSonAlcanzables(t *testing.T) {
+	_, r := ajustesTestUI(t)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+	body := ajustesGet(t, r, cookie).Body.String()
+
+	for _, par := range [][2]string{
+		{"sr-only peer/pwd", "peer-checked/pwd:block"},
+		{"sr-only peer/notif", "peer-checked/notif:block"},
+	} {
+		if !strings.Contains(body, par[0]) {
+			t.Fatalf("el checkbox no lleva la clase %q: el panel no se abre", par[0])
+		}
+		if !strings.Contains(body, par[1]) {
+			t.Fatalf("falta el panel %q", par[1])
+		}
+	}
+}
+
+// Cerrar sesión pide confirmación: el botón visible no envía nada, solo
+// despliega la fila con Sí/No.
+func TestAjustesLogoutPideConfirmacion(t *testing.T) {
+	_, r := ajustesTestUI(t)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+	body := ajustesGet(t, r, cookie).Body.String()
+
+	for _, want := range []string{
+		`data-signals="{logoutAsk:false}"`,
+		`data-on:click="$logoutAsk = true"`,
+		`data-show="$logoutAsk"`,
+		`action="/logout"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("falta %q: el cierre de sesión no está tras confirmación", want)
+		}
+	}
+	if strings.Contains(body, `onsubmit`) {
+		t.Fatal("no debe usarse el confirm nativo")
 	}
 }

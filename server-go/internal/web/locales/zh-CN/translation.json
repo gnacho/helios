@@ -6,6 +6,7 @@
     "cancel": "取消",
     "close": "关闭",
     "logout": "退出登录",
+    "logoutConfirm": "退出登录？",
     "refresh": "刷新数据",
     "tagline": "太阳能监控",
     "hybrid": "混合",
@@ -551,6 +552,8 @@
       "noConfigurado": "服务器未配置 VAPID 密钥，推送提醒已停用。",
       "noSoportado": "此浏览器不支持推送通知。",
       "permisoDenegado": "浏览器已阻止通知权限。请在网站设置中允许以接收提醒。",
+      "resumenHora": "每日总结时间",
+      "resumenHoraAyuda": "在设定时间总结前一天，00:00 至 24:00。",
       "tiposTitulo": "要接收的提醒",
       "tipos": {
         "inversor_offline": "逆变器离线",
@@ -561,7 +564,8 @@
         "corte_red_ok": "电网已恢复",
         "bateria_baja": "电池电量低",
         "bateria_llena": "电池已满",
-        "resumen_diario": "每日总结（日落时）",
+        "resumen_diario": "每日总结（完整一天）",
+        "resumen_anochecer": "日落时当日进度",
         "carga_inicio": "定时充电已开始",
         "carga_fin": "定时充电已结束"
       }

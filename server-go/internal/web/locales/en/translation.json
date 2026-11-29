@@ -6,6 +6,7 @@
     "cancel": "Cancel",
     "close": "Close",
     "logout": "Log out",
+    "logoutConfirm": "Sign out?",
     "refresh": "Refresh data",
     "tagline": "Solar Monitor",
     "hybrid": "Hybrid",
@@ -554,6 +555,8 @@
       "noConfigurado": "The server has no VAPID keys configured; push alerts are disabled.",
       "noSoportado": "This browser does not support push notifications.",
       "permisoDenegado": "Notification permission is blocked in the browser. Enable it in the site settings to receive alerts.",
+      "resumenHora": "Daily summary time",
+      "resumenHoraAyuda": "Closes the previous day at the given time, 00:00 to 24:00.",
       "tiposTitulo": "Alerts you want to receive",
       "tipos": {
         "inversor_offline": "Inverter offline",
@@ -564,7 +567,8 @@
         "corte_red_ok": "Grid restored",
         "bateria_baja": "Low battery",
         "bateria_llena": "Battery full",
-        "resumen_diario": "Daily summary at sunset",
+        "resumen_diario": "Daily summary (full day)",
+        "resumen_anochecer": "Day so far at sunset",
         "carga_inicio": "Scheduled charge started",
         "carga_fin": "Scheduled charge finished"
       }

@@ -17,6 +17,7 @@ import (
 
 	"github.com/starfederation/datastar-go/datastar"
 
+	"helios-server/internal/alerts"
 	"helios-server/internal/auth"
 	"helios-server/internal/db"
 	"helios-server/internal/extensions"
@@ -194,6 +195,9 @@ type ajustesView struct {
 	PushConfigured bool
 	PushSubscribed bool
 	PushPrefs      []pushPrefView
+	// ResumenHora es la hora del informe diario (día natural completo). Es
+	// global, así que solo la edita un admin.
+	ResumenHora string
 
 	// Perfil.
 	DisplayName string
@@ -644,6 +648,14 @@ func (u *UI) buildAjustes(r *http.Request, userID string) ajustesView {
 	}
 	if u.Push != nil && u.Push.IsConfigured() {
 		v.PushConfigured = true
+	}
+	if raw, err := u.DB.KVGet(alerts.KVResumenHora); err == nil {
+		if h, m, ok := alerts.ParseHoraMin(raw); ok {
+			v.ResumenHora = alerts.FormatHoraMin(h, m)
+		}
+	}
+	if v.ResumenHora == "" {
+		v.ResumenHora = alerts.ResumenHoraDefecto
 	}
 	for _, tipo := range push.TiposAlerta {
 		enabled := true
@@ -1096,6 +1108,24 @@ var bydConfigFields = []string{
 	"name", "socId", "rangeId", "odometerId", "batteryPowerId", "chargingId",
 	"pluggedId", "onlineId", "lockedId", "startChargeId", "stopChargeId",
 	"forcePollId", "chargeToFullId",
+}
+
+// handleAjustesResumenHora guarda la hora del informe diario (KV global, admin).
+func (u *UI) handleAjustesResumenHora(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		ajustesRedirectFlag(w, r, "err", "resumenhora")
+		return
+	}
+	h, m, ok := alerts.ParseHoraMin(r.PostFormValue("hora"))
+	if !ok {
+		ajustesRedirectFlag(w, r, "err", "resumenhora")
+		return
+	}
+	if err := u.DB.KVSet(alerts.KVResumenHora, alerts.FormatHoraMin(h, m)); err != nil {
+		ajustesRedirectFlag(w, r, "err", "resumenhora")
+		return
+	}
+	ajustesRedirectFlag(w, r, "saved", "resumenhora")
 }
 
 // handleAjustesPushPref toggles one push preference (wrapper of

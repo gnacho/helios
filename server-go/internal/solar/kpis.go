@@ -251,6 +251,10 @@ func (s *Solar) GetKpis(haReader HAReader, dateStr string, pc PriceConfig) (DayK
 	if err != nil {
 		return DayKpis{}, err
 	}
+	// HA devuelve también la fila del día siguiente al rango pedido, así que
+	// sin filtrar por día se sumaba de más (28-nov daba el doble: 23,94 kWh de
+	// producción en vez de 12,16).
+	stats = sliceStatsByDay(stats, dateStr)
 
 	change := func(id string) float64 {
 		total := 0.0

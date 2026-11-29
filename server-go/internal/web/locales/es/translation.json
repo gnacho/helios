@@ -6,6 +6,7 @@
     "cancel": "Cancelar",
     "close": "Cerrar",
     "logout": "Cerrar sesión",
+    "logoutConfirm": "¿Cerrar sesión?",
     "refresh": "Refrescar datos",
     "tagline": "Monitor Solar",
     "hybrid": "Híbrido",
@@ -554,6 +555,8 @@
       "noConfigurado": "El servidor no tiene claves VAPID configuradas; las alertas push están desactivadas.",
       "noSoportado": "Este navegador no soporta notificaciones push.",
       "permisoDenegado": "El permiso de notificaciones está bloqueado en el navegador. Actívalo en los ajustes del sitio para recibir alertas.",
+      "resumenHora": "Hora del resumen diario",
+      "resumenHoraAyuda": "Cierra el día anterior a la hora indicada, de 00:00 a 24:00.",
       "tiposTitulo": "Alertas que quieres recibir",
       "tipos": {
         "inversor_offline": "Inversor offline",
@@ -564,7 +567,8 @@
         "corte_red_ok": "Red recuperada",
         "bateria_baja": "Batería baja",
         "bateria_llena": "Batería llena",
-        "resumen_diario": "Resumen diario al anochecer",
+        "resumen_diario": "Resumen diario (día completo)",
+        "resumen_anochecer": "Avance del día al anochecer",
         "carga_inicio": "Carga programada iniciada",
         "carga_fin": "Carga programada finalizada"
       }

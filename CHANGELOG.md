@@ -5,6 +5,21 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Changed
+
+- **El informe diario cubre el día completo.** Antes salía al anochecer con los
+  datos de 00:00 hasta esa hora, así que la tarde y la noche no aparecían en
+  ningún informe. Ahora se envía a la hora configurada (00:05 por defecto) con
+  el día natural cerrado, de 00:00 a 24:00, y las cifras coinciden con el
+  histórico. El aviso del anochecer se queda como avance del día, con su hora de
+  corte en el texto.
+
+- **La hora del informe diario se configura en Ajustes** (por defecto 00:05) y
+  el informe no se encola durante las horas de silencio, que lo fundían con el
+  resumen de alertas y perdían los números.
+
 ## [1.2.12] - 2026-11-18
 
 ### Added
