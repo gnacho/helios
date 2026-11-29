@@ -139,7 +139,9 @@ Doce tablas: `daily`, `daily_charger`, `day_series`, `kv`, `sessions`, `users`,
 El motor corre cada minuto y trabaja por flancos, con ticks de confirmación para no
 avisar de un parpadeo: inversor caído (solo de día), pinza caída, corte de red y
 recuperación, batería baja y batería llena (con histéresis de SOC). El resumen diario
-sale al anochecer, a las 21:00 si no hay dato solar.
+cubre el día natural completo (00:00-24:00) y sale a la hora configurada, 00:05 por
+defecto, con las mismas cifras que la fila `daily` del histórico. Aparte hay un avance
+del día en curso al anochecer (21:10 si no hay dato solar) que lleva su hora de corte.
 
 Las notificaciones usan Web Push con VAPID. Hay preferencias por tipo, horas de silencio
 con cola consolidada e i18n en el servidor. Sin claves VAPID la app arranca con el push
