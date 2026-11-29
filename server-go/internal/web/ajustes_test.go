@@ -484,3 +484,24 @@ func TestAjustesResumenHora(t *testing.T) {
 		t.Fatal("la página no pinta la hora guardada")
 	}
 }
+
+// Las pestañas del perfil (Contraseña y Notificaciones) dependen de
+// peer-checked/<nombre>:block en el panel, así que el checkbox tiene que llevar
+// la clase peer/<nombre>. Sin ella el panel no se muestra nunca.
+func TestAjustesPerfilTabsSonAlcanzables(t *testing.T) {
+	_, r := ajustesTestUI(t)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+	body := ajustesGet(t, r, cookie).Body.String()
+
+	for _, par := range [][2]string{
+		{"sr-only peer/pwd", "peer-checked/pwd:block"},
+		{"sr-only peer/notif", "peer-checked/notif:block"},
+	} {
+		if !strings.Contains(body, par[0]) {
+			t.Fatalf("el checkbox no lleva la clase %q: el panel no se abre", par[0])
+		}
+		if !strings.Contains(body, par[1]) {
+			t.Fatalf("falta el panel %q", par[1])
+		}
+	}
+}

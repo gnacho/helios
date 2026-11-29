@@ -3477,7 +3477,7 @@ func ajustesProfile(v ajustesView) templ.Component {
 			templ_7745c5c3_Var159 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 261, "<section id=\"perfil\" class=\"helios-card rounded-2xl p-5 shadow-card dark:shadow-card-dark\"><div class=\"group flex flex-col gap-4\"><!-- Cada control de usuario se edita en línea: lápiz/sobre abren el\n\t\t\t     campo con check (guardar) y X (cancelar). Todo a la derecha. --><input id=\"perfil-name\" type=\"checkbox\" class=\"sr-only\"> <input id=\"perfil-mail\" type=\"checkbox\" class=\"sr-only\"> <input id=\"perfil-pwd\" type=\"checkbox\" class=\"sr-only\"> <input id=\"perfil-notif\" type=\"checkbox\" class=\"sr-only\"><div class=\"flex flex-wrap items-center gap-3\"><div class=\"flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand/12 text-brand\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 261, "<section id=\"perfil\" class=\"helios-card rounded-2xl p-5 shadow-card dark:shadow-card-dark\"><div class=\"group flex flex-col gap-4\"><!-- Cada control de usuario se edita en línea: lápiz/sobre abren el\n\t\t\t     campo con check (guardar) y X (cancelar). Todo a la derecha. --><input id=\"perfil-name\" type=\"checkbox\" class=\"sr-only\"> <input id=\"perfil-mail\" type=\"checkbox\" class=\"sr-only\"> <input id=\"perfil-pwd\" type=\"checkbox\" class=\"sr-only peer/pwd\"> <input id=\"perfil-notif\" type=\"checkbox\" class=\"sr-only peer/notif\"><div class=\"flex flex-wrap items-center gap-3\"><div class=\"flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand/12 text-brand\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
