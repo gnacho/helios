@@ -243,6 +243,18 @@ func startBackgroundLoops(database *db.DB, client *ha.Client, store *install.Sto
 		if dateStr == "" {
 			dateStr = solar.TodayStr()
 		}
+		// Un día cerrado se consolida antes de leerlo, para que el informe
+		// lleve exactamente las cifras del histórico. Si aun así no hay fila,
+		// se devuelve error y no se envía nada: mejor sin informe que con
+		// números de otra fuente.
+		if dateStr != solar.TodayStr() {
+			if _, err := sol.ConsolidateDaily(client); err != nil {
+				log.Printf("[resumen] consolidación: %v", err)
+			}
+			if row, _ := database.DailyRowByDate(dateStr); row == nil {
+				return alerts.KpisResumen{}, fmt.Errorf("sin fila daily consolidada para %s", dateStr)
+			}
+		}
 		k, err := sol.GetKpis(client, dateStr, solar.PriceConfig{})
 		if err != nil {
 			return alerts.KpisResumen{}, err

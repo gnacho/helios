@@ -223,3 +223,28 @@ func ft(s string) ha.FlexTime {
 	t, _ := time.Parse(time.RFC3339, s)
 	return ha.FlexTime{Time: t}
 }
+
+// HA devuelve también la fila del día siguiente al rango pedido. Sumarla metía
+// el doble de energía en el día consultado (visto con 28-nov: 23,94 en vez de
+// 12,16 kWh de producción).
+func TestGetKpisPastDayIgnoresNextDayStats(t *testing.T) {
+	d := testDB(t)
+	s := New(install.NewStore(), d)
+
+	f := newCounting()
+	f.stats = ha.Stats{
+		"sensor.solis_energia_hoy":    {{Start: ft("2026-10-19T00:00:00Z"), State: floatPtr(4.0)}, {Start: ft("2026-10-20T00:00:00Z"), State: floatPtr(9.0)}},
+		"sensor.consumo_total_diario": {{Start: ft("2026-10-19T00:00:00Z"), State: floatPtr(5.0)}, {Start: ft("2026-10-20T00:00:00Z"), State: floatPtr(11.0)}},
+	}
+
+	k, err := s.GetKpis(f, "2026-10-19", PriceConfig{})
+	if err != nil {
+		t.Fatalf("GetKpis: %v", err)
+	}
+	if k.ProductionKwh != 4 {
+		t.Fatalf("production = %v (esperado 4, sin el día siguiente)", k.ProductionKwh)
+	}
+	if k.ConsumptionKwh != 5 {
+		t.Fatalf("consumption = %v (esperado 5)", k.ConsumptionKwh)
+	}
+}
