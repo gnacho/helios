@@ -6,6 +6,7 @@
     "cancel": "Cancelar",
     "close": "Cerrar",
     "logout": "Cerrar sesión",
+    "logoutConfirm": "¿Cerrar sesión?",
     "refresh": "Refrescar datos",
     "tagline": "Monitor Solar",
     "hybrid": "Híbrido",

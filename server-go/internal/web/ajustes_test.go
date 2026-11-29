@@ -505,3 +505,25 @@ func TestAjustesPerfilTabsSonAlcanzables(t *testing.T) {
 		}
 	}
 }
+
+// Cerrar sesión pide confirmación: el botón visible no envía nada, solo
+// despliega la fila con Sí/No.
+func TestAjustesLogoutPideConfirmacion(t *testing.T) {
+	_, r := ajustesTestUI(t)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+	body := ajustesGet(t, r, cookie).Body.String()
+
+	for _, want := range []string{
+		`data-signals="{logoutAsk:false}"`,
+		`data-on:click="$logoutAsk = true"`,
+		`data-show="$logoutAsk"`,
+		`action="/logout"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("falta %q: el cierre de sesión no está tras confirmación", want)
+		}
+	}
+	if strings.Contains(body, `onsubmit`) {
+		t.Fatal("no debe usarse el confirm nativo")
+	}
+}

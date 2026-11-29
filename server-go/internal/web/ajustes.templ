@@ -911,13 +911,28 @@ templ ajustesProfile(v ajustesView) {
 						@iconBell("h-4 w-4")
 						<span class="hidden xl:inline">{ T(v.Lang, "ajustes.sections.notificaciones") }</span>
 					</label>
-					<form method="post" action="/logout" class="shrink-0">
-						<input type="hidden" name="next" value="/login"/>
-						<button type="submit" title={ T(v.Lang, "common.logout") } aria-label={ T(v.Lang, "common.logout") } class="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 text-[13px] font-medium text-rose-600 transition-colors hover:bg-rose-500/15 dark:text-rose-400">
+					<div class="shrink-0" data-signals="{logoutAsk:false}">
+						<button
+							type="button"
+							data-show="!$logoutAsk"
+							data-on:click="$logoutAsk = true"
+							title={ T(v.Lang, "common.logout") }
+							aria-label={ T(v.Lang, "common.logout") }
+							class="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 text-[13px] font-medium text-rose-600 transition-colors hover:bg-rose-500/15 dark:text-rose-400"
+						>
 							@iconLogOut("h-4 w-4")
 							<span class="hidden xl:inline">{ T(v.Lang, "common.logout") }</span>
 						</button>
-					</form>
+						<form method="post" action="/logout" data-show="$logoutAsk" class="flex h-9 items-center gap-1.5">
+							<span class="text-xs text-muted">{ T(v.Lang, "common.logoutConfirm") }</span>
+							<button type="submit" class="flex h-9 items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 text-[13px] font-medium text-rose-600 transition-colors hover:bg-rose-500/15 dark:text-rose-400">
+								{ T(v.Lang, "common.logout") }
+							</button>
+							<button type="button" data-on:click="$logoutAsk = false" class="flex h-9 items-center rounded-lg border border-app bg-surface px-2.5 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-app">
+								{ T(v.Lang, "common.cancel") }
+							</button>
+						</form>
+					</div>
 				</div>
 			</div>
 			<div class="hidden border-t border-app pt-4 peer-checked/pwd:block">

@@ -6,6 +6,7 @@
     "cancel": "取消",
     "close": "关闭",
     "logout": "退出登录",
+    "logoutConfirm": "退出登录？",
     "refresh": "刷新数据",
     "tagline": "太阳能监控",
     "hybrid": "混合",
