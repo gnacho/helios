@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"helios-server/internal/alerts"
 	"helios-server/internal/auth"
 	"helios-server/internal/db"
 	"helios-server/internal/extensions"
@@ -174,7 +175,7 @@ func TestAjustesPageUserHidesAdminSections(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, forbidden := range []string{"/ajustes/topology", "/ajustes/extensions", "/ajustes/users", "/api/update/status"} {
+	for _, forbidden := range []string{"/ajustes/topology", "/ajustes/extensions", "/ajustes/users", "/api/update/status", "/ajustes/resumen-hora"} {
 		if strings.Contains(body, forbidden) {
 			t.Fatalf("un no-admin no debe ver %q", forbidden)
 		}
@@ -446,5 +447,40 @@ func TestAjustesTopologyMultipleBatteries(t *testing.T) {
 	}
 	if topo.Battery.PowerID != topo.Batteries[0].PowerID || topo.Battery.CapacityKwh != 5.12 {
 		t.Fatalf("battery = %+v (debe ser la primera)", topo.Battery)
+	}
+}
+
+func TestAjustesResumenHora(t *testing.T) {
+	u, r := ajustesTestUI(t)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	// La página muestra el campo con el valor por defecto.
+	body := ajustesGet(t, r, cookie).Body.String()
+	if !strings.Contains(body, `action="/ajustes/resumen-hora"`) || !strings.Contains(body, `value="00:05"`) {
+		t.Fatal("falta el campo de hora del resumen diario")
+	}
+
+	// Guardar una hora válida.
+	rec := ajustesPostForm(t, r, cookie, "/ajustes/resumen-hora", url.Values{"hora": {"7:15"}})
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "saved=resumenhora") {
+		t.Fatalf("redirect = %q (esperado saved=resumenhora)", loc)
+	}
+	hora, _ := u.DB.KVGet(alerts.KVResumenHora)
+	if hora != "07:15" {
+		t.Fatalf("kv = %q (esperado 07:15)", hora)
+	}
+
+	// Una hora inválida no toca el valor guardado.
+	rec = ajustesPostForm(t, r, cookie, "/ajustes/resumen-hora", url.Values{"hora": {"25:00"}})
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "err=resumenhora") {
+		t.Fatalf("redirect = %q (esperado err=resumenhora)", loc)
+	}
+	if hora, _ := u.DB.KVGet(alerts.KVResumenHora); hora != "07:15" {
+		t.Fatalf("kv tras inválida = %q", hora)
+	}
+
+	// Y la página ya pinta la hora guardada.
+	if body := ajustesGet(t, r, cookie).Body.String(); !strings.Contains(body, `value="07:15"`) {
+		t.Fatal("la página no pinta la hora guardada")
 	}
 }

@@ -942,6 +942,18 @@ templ ajustesProfile(v ajustesView) {
 					} else {
 						<p class="rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">{ T(v.Lang, "ajustes.notif.descripcion") }</p>
 					}
+					if v.IsAdmin {
+						<div class="flex flex-col gap-1">
+							<form method="post" action="/ajustes/resumen-hora" class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2">
+								<span class="text-sm text-app">{ T(v.Lang, "ajustes.notif.resumenHora") }</span>
+								<div class="flex items-center gap-2">
+									<input type="time" name="hora" value={ v.ResumenHora } required class="h-8 rounded-xl border border-app bg-surface px-2 text-sm text-app outline-none focus:border-brand"/>
+									<button type="submit" class="inline-flex h-8 items-center rounded-lg border border-app bg-surface px-3 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-app">{ T(v.Lang, "common.save") }</button>
+								</div>
+							</form>
+							<p class="text-xs text-faint">{ T(v.Lang, "ajustes.notif.resumenHoraAyuda") }</p>
+						</div>
+					}
 					for _, pr := range v.PushPrefs {
 						<form method="post" action="/ajustes/push-pref" class="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2">
 							<input type="hidden" name="tipo" value={ pr.Tipo }/>

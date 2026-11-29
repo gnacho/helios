@@ -417,6 +417,7 @@ func (u *UI) mount(r chi.Router) {
 		r.Post("/ajustes/install", u.handleAjustesInstall)
 		r.Post("/ajustes/extensions", u.handleAjustesExtensions)
 		r.Post("/ajustes/push-pref", u.handleAjustesPushPref)
+		r.Post("/ajustes/resumen-hora", u.handleAjustesResumenHora)
 		r.Post("/ajustes/profile", u.handleAjustesProfile)
 		r.Post("/ajustes/tokens", u.handleAjustesTokenCreate)
 		r.Post("/ajustes/tokens/{id}/delete", u.handleAjustesTokenRevoke)
