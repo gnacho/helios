@@ -32,7 +32,10 @@ const (
 	// resumenVentanaRecuperacion: margen tras la hora programada en el que un
 	// arranque todavía envía el informe atrasado del día cerrado.
 	resumenVentanaRecuperacion = 6 * time.Hour
-	recheckBoot                = 30 * time.Second
+	// resumenReintento: si el informe falla (HA caído, sin fila consolidada),
+	// se reintenta dentro de la ventana en vez de perder el día.
+	resumenReintento = 15 * time.Minute
+	recheckBoot      = 30 * time.Second
 
 	kvResumenHora    = "resumen_hora"
 	kvResumenFecha   = "resumen_ultimo_envio"
@@ -428,11 +431,14 @@ func (e *Engine) ScheduleResumenDiario(kpisFn KpisFn) {
 	time.AfterFunc(delay, func() {
 		enviado, err := e.EjecutarResumenSiToca(kpisFn, time.Now())
 		if err != nil {
-			log.Printf("[helios] resumen diario error: %v", err)
-		} else if enviado {
+			log.Printf("[helios] resumen diario error: %v (reintento en %s)", err, resumenReintento)
+			time.AfterFunc(resumenReintento, func() { e.ScheduleResumenDiario(kpisFn) })
+			return
+		}
+		if enviado {
 			log.Printf("[helios] resumen diario enviado")
 		} else {
-			log.Printf("[helios] resumen diario ya enviado, omitido")
+			log.Printf("[helios] resumen diario ya enviado u omitido")
 		}
 		e.ScheduleResumenDiario(kpisFn)
 	})
