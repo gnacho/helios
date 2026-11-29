@@ -37,8 +37,12 @@ const (
 	resumenReintento = 15 * time.Minute
 	recheckBoot      = 30 * time.Second
 
-	kvResumenHora    = "resumen_hora"
-	kvResumenFecha   = "resumen_ultimo_envio"
+	kvResumenHora = "resumen_hora"
+	// kvResumenInforme guarda la última fecha informada. Clave propia, no la
+	// heredada `resumen_ultimo_envio`: en 1.2.x esa clave guardaba la fecha de
+	// envío y tras el salto coincidía con el día a informar, así que el primer
+	// informe de 1.3.0 se dio por enviado y no salió.
+	kvResumenInforme = "resumen_ultimo_informe"
 	kvAnochecerFecha = "resumen_anochecer_fecha"
 )
 
@@ -373,25 +377,25 @@ func (e *Engine) EnviarResumenAnochecer(kpisFn KpisFn, corte time.Time) error {
 // EjecutarResumenSiToca envía el informe del día cerrado si la hora ya pasó y
 // no se ha enviado todavía. La ventana de recuperación evita que un arranque a
 // deshora mande un informe viejo.
-func (e *Engine) EjecutarResumenSiToca(kpisFn KpisFn, ahora time.Time) (bool, error) {
+func (e *Engine) EjecutarResumenSiToca(kpisFn KpisFn, ahora time.Time) (bool, string, error) {
 	fecha := ahora.AddDate(0, 0, -1).Format("2006-01-02")
-	if prev, err := e.DB.KVGet(kvResumenFecha); err == nil && prev == fecha {
-		return false, nil
+	if prev, err := e.DB.KVGet(kvResumenInforme); err == nil && prev == fecha {
+		return false, "ya enviado el " + fecha, nil
 	}
 	h, m := e.HoraResumen()
 	programado := time.Date(ahora.Year(), ahora.Month(), ahora.Day(), h, m, 0, 0, ahora.Location())
 	if ahora.Before(programado) {
-		return false, nil
+		return false, "aún no toca (programado " + programado.Format("15:04") + ")", nil
 	}
 	if ahora.Sub(programado) > resumenVentanaRecuperacion {
-		log.Printf("[helios] resumen diario %s fuera de ventana (programado %s), omitido", fecha, programado.Format(time.RFC3339))
-		return false, nil
+		motivo := fmt.Sprintf("fuera de ventana (programado %s, margen %s)", programado.Format(time.RFC3339), resumenVentanaRecuperacion)
+		return false, motivo, nil
 	}
 	if err := e.EnviarResumenDiario(kpisFn, fecha); err != nil {
-		return false, err
+		return false, "", err
 	}
-	e.DB.KVSet(kvResumenFecha, fecha)
-	return true, nil
+	e.DB.KVSet(kvResumenInforme, fecha)
+	return true, "informe del " + fecha, nil
 }
 
 // ProximoEnvioAnochecer: anochecer + offset, o hora fija como fallback. El
@@ -415,11 +419,13 @@ func (e *Engine) ProximoEnvioAnochecer(ahora time.Time) (time.Time, bool) {
 // ScheduleResumenDiario programa el informe diario y se reprograma.
 func (e *Engine) ScheduleResumenDiario(kpisFn KpisFn) {
 	ahora := time.Now()
-	enviado, err := e.EjecutarResumenSiToca(kpisFn, ahora)
+	enviado, motivo, err := e.EjecutarResumenSiToca(kpisFn, ahora)
 	if err != nil {
 		log.Printf("[helios] resumen diario error: %v", err)
 	} else if enviado {
-		log.Printf("[helios] resumen diario enviado (recuperación)")
+		log.Printf("[helios] resumen diario %s (recuperación)", motivo)
+	} else {
+		log.Printf("[helios] resumen diario %s", motivo)
 	}
 
 	next := e.ProximoEnvioResumen(ahora)
@@ -429,16 +435,16 @@ func (e *Engine) ScheduleResumenDiario(kpisFn KpisFn) {
 	}
 	log.Printf("[helios] resumen diario programado para %s", next.Format(time.RFC3339))
 	time.AfterFunc(delay, func() {
-		enviado, err := e.EjecutarResumenSiToca(kpisFn, time.Now())
+		enviado, motivo, err := e.EjecutarResumenSiToca(kpisFn, time.Now())
 		if err != nil {
 			log.Printf("[helios] resumen diario error: %v (reintento en %s)", err, resumenReintento)
 			time.AfterFunc(resumenReintento, func() { e.ScheduleResumenDiario(kpisFn) })
 			return
 		}
 		if enviado {
-			log.Printf("[helios] resumen diario enviado")
+			log.Printf("[helios] resumen diario %s", motivo)
 		} else {
-			log.Printf("[helios] resumen diario ya enviado u omitido")
+			log.Printf("[helios] resumen diario %s", motivo)
 		}
 		e.ScheduleResumenDiario(kpisFn)
 	})

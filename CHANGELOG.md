@@ -5,6 +5,16 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Fixed
+
+- **El primer informe diario tras actualizar a 1.3.0 no salió.** La clave que
+  guarda lo ya enviado se reutilizó de 1.2.x, donde significaba la fecha de
+  envío, así que su valor coincidía con el día a informar y el proceso lo dio
+  por enviado. Ahora usa una clave propia y el journal dice el motivo cuando no
+  envía (ya enviado, aún no toca, fuera de ventana).
+
 ## [1.3.0] - 2026-11-29
 
 ### Changed

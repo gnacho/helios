@@ -243,7 +243,7 @@ func TestResumenDiarioCubreDiaCerrado(t *testing.T) {
 	}
 
 	ahora := time.Date(2026, 11, 29, 0, 10, 0, 0, time.Local)
-	ok, err := e.EjecutarResumenSiToca(kpis, ahora)
+	ok, _, err := e.EjecutarResumenSiToca(kpis, ahora)
 	if err != nil || !ok {
 		t.Fatalf("primero: enviado=%v err=%v", ok, err)
 	}
@@ -261,7 +261,7 @@ func TestResumenDiarioCubreDiaCerrado(t *testing.T) {
 	}
 
 	// No se duplica dentro del mismo día.
-	rep, err := e.EjecutarResumenSiToca(kpis, ahora.Add(10*time.Minute))
+	rep, _, err := e.EjecutarResumenSiToca(kpis, ahora.Add(10*time.Minute))
 	if err != nil || rep {
 		t.Fatalf("segundo: no debería enviar (enviado=%v err=%v)", rep, err)
 	}
@@ -271,7 +271,7 @@ func TestResumenDiarioCubreDiaCerrado(t *testing.T) {
 
 	// Al día siguiente vuelve a enviar, ahora con el día 29.
 	manana := time.Date(2026, 11, 30, 0, 10, 0, 0, time.Local)
-	if ok, err := e.EjecutarResumenSiToca(kpis, manana); err != nil || !ok {
+	if ok, _, err := e.EjecutarResumenSiToca(kpis, manana); err != nil || !ok {
 		t.Fatalf("al día siguiente: enviado=%v err=%v", ok, err)
 	}
 	if pedidas[1] != "2026-11-29" {
@@ -291,11 +291,11 @@ func TestResumenDiarioRespetaHoraConfigurada(t *testing.T) {
 	}
 
 	antes := time.Date(2026, 11, 29, 9, 0, 0, 0, time.Local)
-	if ok, err := e.EjecutarResumenSiToca(kpis, antes); err != nil || ok {
+	if ok, _, err := e.EjecutarResumenSiToca(kpis, antes); err != nil || ok {
 		t.Fatalf("antes de la hora no debe enviar (enviado=%v err=%v)", ok, err)
 	}
 	despues := time.Date(2026, 11, 29, 9, 31, 0, 0, time.Local)
-	if ok, err := e.EjecutarResumenSiToca(kpis, despues); err != nil || !ok {
+	if ok, _, err := e.EjecutarResumenSiToca(kpis, despues); err != nil || !ok {
 		t.Fatalf("tras la hora debe enviar (enviado=%v err=%v)", ok, err)
 	}
 	if got := rec.list(); len(got) != 1 {
@@ -312,7 +312,7 @@ func TestResumenDiarioFueraDeVentanaNoEnvia(t *testing.T) {
 
 	// Hora por defecto 00:05: a las 14:00 el informe del día anterior ya no vale.
 	tarde := time.Date(2026, 11, 29, 14, 0, 0, 0, time.Local)
-	if ok, err := e.EjecutarResumenSiToca(kpis, tarde); err != nil || ok {
+	if ok, _, err := e.EjecutarResumenSiToca(kpis, tarde); err != nil || ok {
 		t.Fatalf("fuera de ventana no debe enviar (enviado=%v err=%v)", ok, err)
 	}
 	if len(rec.list()) != 0 {
@@ -411,3 +411,32 @@ type disconnectedHA struct{}
 
 func (d *disconnectedHA) GetState(string) (ha.EntityState, bool) { return ha.EntityState{}, false }
 func (d *disconnectedHA) IsConnected() bool                      { return false }
+
+// Regresión 1.3.0: la clave heredada `resumen_ultimo_envio` guardaba la fecha de
+// envío con la semántica vieja. Tras el salto coincidía con el día a informar y
+// el primer informe se dio por enviado sin salir. La clave nueva no colisiona.
+func TestResumenDiarioIgnoraLaClaveHeredada(t *testing.T) {
+	e, _, rec := newEngine(t, LiveSnapshot{})
+	if err := e.DB.KVSet("resumen_ultimo_envio", "2026-11-29"); err != nil {
+		t.Fatalf("kv: %v", err)
+	}
+	kpis := func(string) (KpisResumen, error) { return KpisResumen{ProductionKwh: 1}, nil }
+
+	ahora := time.Date(2026, 11, 30, 0, 10, 0, 0, time.Local)
+	ok, motivo, err := e.EjecutarResumenSiToca(kpis, ahora)
+	if err != nil || !ok {
+		t.Fatalf("debe enviar pese a la clave vieja (ok=%v motivo=%q err=%v)", ok, motivo, err)
+	}
+	if got := rec.list(); len(got) != 1 {
+		t.Fatalf("eventos = %v", got)
+	}
+
+	// Y ahora sí queda marcado: un segundo intento no repite.
+	ok2, motivo2, err2 := e.EjecutarResumenSiToca(kpis, ahora)
+	if err2 != nil || ok2 {
+		t.Fatalf("no debe repetir (ok=%v motivo=%q err=%v)", ok2, motivo2, err2)
+	}
+	if motivo2 != "ya enviado el 2026-11-29" {
+		t.Fatalf("motivo = %q", motivo2)
+	}
+}
