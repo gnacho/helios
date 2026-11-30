@@ -5,6 +5,19 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.4.0] - 2026-11-30
+
+### Added
+
+- **Página del coche en la UI Go.** El backend ya calculaba el estado del BYD y
+  exponía las acciones, pero no había vista: solo el panel de ajustes. Ahora hay
+  página `/coche` con gauge de SOC por tramos, autonomía, cuentakilómetros,
+  temperaturas, estado de puertas, ventanas y centinela, acciones de admin
+  (bloqueo, carga al máximo, programación, forzar consulta, luces, localizar,
+  ventanas), horario de carga, presiones, consumos (recientes, 50 km, hoy y
+  total) y mapa. Aparece en el menú solo si el módulo BYD está activado, y
+  muestra un esqueleto "Sin conexión" cuando el coche no responde.
+
 ## [1.3.2] - 2026-11-30
 
 ### Fixed
