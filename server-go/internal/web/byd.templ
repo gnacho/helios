@@ -1,0 +1,305 @@
+package web
+
+// /coche page (port of Coche.tsx from the Node overlay). Renders the $byd
+// signal subtree (patched by /ui/stream); actions call the existing
+// POST /api/byd/action with $action/$value signals and $bydBusy as indicator.
+// Press-action labels stay Spanish literals (same reason as ajustes.go).
+
+templ CochePage(v bydView) {
+	@shellLayout(v.pageProps) {
+		<div data-signals={ v.Signals } data-init={ "@get('/ui/stream')" } class="flex w-full flex-col gap-4 lg:gap-5">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<h1 class="flex items-center gap-2 text-xl font-semibold text-app">
+					@iconCar("h-5 w-5 text-brand")
+					{ T(v.Lang, "nav.coche") }
+				</h1>
+				<span
+					data-text="$byd.stateText"
+					data-attr:class="$byd.charging ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : ($byd.online ? 'border-app bg-surface text-muted' : 'border-app bg-surface text-faint')"
+					class="inline-flex h-7 items-center whitespace-nowrap rounded-full border border-app bg-surface px-3 text-xs font-medium text-muted"
+				></span>
+			</div>
+
+			<div data-show="!$byd.online" class="flex items-center gap-2 rounded-xl border border-app bg-surface p-3 text-sm text-muted">
+				@iconTriangleAlert("h-4 w-4 shrink-0 text-amber-500")
+				{ T(v.Lang, "coche.offlineHint") }
+			</div>
+
+			<div class="grid gap-4 lg:grid-cols-2">
+				@bydGaugeCard(v)
+				@bydStatsCard(v)
+			</div>
+
+			@bydChips(v)
+
+			if v.IsAdmin {
+				@bydActions(v)
+			}
+
+			<section data-show="$byd.mapSrc != ''" class="flex flex-col gap-2 rounded-xl border border-app bg-surface p-4">
+				<h2 class="flex items-center gap-2 text-sm font-semibold text-app">
+					@iconMapPin("h-4 w-4 text-brand")
+					{ T(v.Lang, "coche.location") }
+				</h2>
+				<p data-text="$byd.locText" class="text-xs text-muted"></p>
+				<iframe
+					data-attr:src="$byd.mapSrc"
+					title={ T(v.Lang, "coche.location") }
+					loading="lazy"
+					class="h-64 w-full rounded-lg border border-app"
+				></iframe>
+				<a
+					data-attr:href="'https://www.openstreetmap.org/?mlat=' + $byd.lat + '&mlon=' + $byd.lon + '#map=16/' + $byd.lon + '/' + $byd.lat"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="w-fit text-xs text-brand hover:underline"
+				>
+					{ T(v.Lang, "coche.openMap") }
+				</a>
+			</section>
+
+			if v.HasTires {
+				@bydTires(v)
+			}
+
+			<section class="flex flex-col gap-2 rounded-xl border border-app bg-surface p-4">
+				<h2 class="text-sm font-semibold text-app">{ T(v.Lang, "coche.consumptions") }</h2>
+				<div class="grid grid-cols-2 gap-2 lg:grid-cols-4">
+					@bydTile(T(v.Lang, "coche.consRecent"), "$byd.consRecent")
+					@bydTile(T(v.Lang, "coche.cons50"), "$byd.cons50")
+					@bydTile(T(v.Lang, "coche.consToday"), "$byd.consToday")
+					@bydTile(T(v.Lang, "coche.consLife"), "$byd.consLife")
+				</div>
+			</section>
+		</div>
+	}
+}
+
+// bydGaugeCard is the SOC ring plus range and remaining charge time.
+templ bydGaugeCard(v bydView) {
+	<section class="flex items-center justify-center gap-6 rounded-xl border border-app bg-surface p-4">
+		<div class="relative h-44 w-44 shrink-0">
+			<svg viewBox="0 0 120 120" class="h-full w-full -rotate-90" aria-hidden="true">
+				<circle cx="60" cy="60" r="52" fill="none" stroke-width="10" class="stroke-[var(--surface-2)]"></circle>
+				<circle
+					cx="60"
+					cy="60"
+					r="52"
+					fill="none"
+					stroke-width="10"
+					stroke-linecap="round"
+					pathLength="100"
+					stroke-dasharray="0 100"
+					data-attr:stroke-dasharray="`${$byd.soc} ${100 - $byd.soc}`"
+					data-attr:class="$byd.soc > 50 ? 'stroke-emerald-500' : ($byd.soc > 20 ? 'stroke-amber-500' : 'stroke-rose-500')"
+				></circle>
+			</svg>
+			<div class="absolute inset-0 flex flex-col items-center justify-center">
+				<span data-text="$byd.socText" class="text-2xl font-semibold text-app"></span>
+				<span class="text-[11px] text-faint">{ T(v.Lang, "coche.soc") }</span>
+			</div>
+		</div>
+		<div class="flex flex-col gap-1">
+			<div class="flex items-center gap-2">
+				if v.Live != nil && v.Live.Charging {
+					@iconBatteryCharging("h-4 w-4 text-emerald-500")
+				}
+				<span data-text="$byd.rangeText" class="text-sm font-medium text-app"></span>
+			</div>
+			<p class="text-xs text-muted">{ T(v.Lang, "coche.range") }</p>
+			<p data-text="$byd.remainingText" class="mt-2 text-lg font-semibold text-app"></p>
+			<p class="text-xs text-muted">{ T(v.Lang, "coche.remaining") }</p>
+		</div>
+	</section>
+}
+
+// bydStatsCard is the odometer, temperatures and GPS freshness rows.
+templ bydStatsCard(v bydView) {
+	<section class="flex flex-col justify-center gap-1 rounded-xl border border-app bg-surface p-4">
+		@bydStatRow("gauge", T(v.Lang, "coche.odo"), "$byd.odoText")
+		@bydStatRow("cabin", T(v.Lang, "coche.cabin"), "$byd.cabinText")
+		@bydStatRow("ext", T(v.Lang, "coche.ext"), "$byd.extText")
+		@bydStatRow("gps", T(v.Lang, "coche.gpsAge"), "$byd.gpsAgeText")
+		@bydStatRow("upd", T(v.Lang, "coche.lastUpdate"), "$byd.updText")
+	</section>
+}
+
+templ bydStatRow(iconKey string, label string, sig string) {
+	<div class="flex items-center justify-between gap-2 border-b border-app/60 py-1.5 last:border-0">
+		<span class="flex items-center gap-2 text-xs text-muted">
+			@bydStatIcon(iconKey, "h-3.5 w-3.5 shrink-0 text-faint")
+			{ label }
+		</span>
+		<span data-text={ sig } class="text-xs font-medium text-app"></span>
+	</div>
+}
+
+// bydStatIcon maps the stat row key to its icon.
+func bydStatIcon(key string, class string) templ.Component {
+	switch key {
+	case "gauge":
+		return iconGauge(class)
+	case "cabin":
+		return iconThermometer(class)
+	case "ext":
+		return iconThermometerSun(class)
+	case "gps":
+		return iconMapPin(class)
+	}
+	return iconHistory(class)
+}
+
+// bydChips is the state chip row: plugged, open doors/windows, sentry, lock.
+templ bydChips(v bydView) {
+	<div class="flex flex-wrap items-center gap-2">
+		<span data-show="$byd.plugged" class="inline-flex h-6 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+			@iconPlugZap("h-3 w-3")
+			{ T(v.Lang, "coche.plugged") }
+		</span>
+		<span data-show="$byd.doorsOpen" class="inline-flex h-6 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+			@iconTriangleAlert("h-3 w-3")
+			{ T(v.Lang, "coche.doors") }
+		</span>
+		<span data-show="$byd.windowsOpen" class="inline-flex h-6 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+			@iconTriangleAlert("h-3 w-3")
+			{ T(v.Lang, "coche.windows") }
+		</span>
+		if v.HasSentry {
+			<span data-show="$byd.sentry" class="inline-flex h-6 items-center gap-1 rounded-full border border-brand/30 bg-brand/10 px-2.5 text-[11px] font-medium text-brand">
+				@iconShieldCheck("h-3 w-3")
+				{ "Sentry" }
+			</span>
+		}
+		if v.HasLock {
+			<span data-text="$byd.lockText" class="inline-flex h-6 items-center rounded-full border border-app bg-surface px-2.5 text-[11px] font-medium text-muted"></span>
+		}
+	</div>
+}
+
+// bydActions is the admin control panel: press actions, lock/unlock, toggles
+// and the schedule time inputs. Hidden for non-admin users (the API is
+// admin-only and answers 403 anyway).
+templ bydActions(v bydView) {
+	<section class="flex flex-col gap-3 rounded-xl border border-app bg-surface p-4">
+		<h2 class="text-sm font-semibold text-app">{ T(v.Lang, "coche.actionsAria") }</h2>
+		<div class="flex flex-wrap items-center gap-2" role="group" aria-label={ T(v.Lang, "coche.actionsAria") }>
+			for _, a := range bydCarActions() {
+				<button
+					type="button"
+					data-on:click={ "$action = '" + a.Action + "'; @post('/api/byd/action')" }
+					data-indicator="$bydBusy"
+					data-attr:disabled="$bydBusy"
+					class="inline-flex h-8 items-center rounded-full border border-app bg-surface px-3 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app disabled:opacity-50"
+				>
+					{ a.Label }
+				</button>
+			}
+			if v.HasLock {
+				<button
+					type="button"
+					data-show="!$byd.lockUnlocked"
+					data-on:click="$action = 'unlock'; @post('/api/byd/action')"
+					data-indicator="$bydBusy"
+					data-attr:disabled="$bydBusy"
+					class="inline-flex h-8 items-center rounded-full border border-app bg-surface px-3 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app disabled:opacity-50"
+				>
+					{ T(v.Lang, "coche.unlock") }
+				</button>
+				<button
+					type="button"
+					data-show="$byd.lockUnlocked"
+					data-on:click="$action = 'lock'; @post('/api/byd/action')"
+					data-indicator="$bydBusy"
+					data-attr:disabled="$bydBusy"
+					class="inline-flex h-8 items-center rounded-full border border-app bg-surface px-3 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app disabled:opacity-50"
+				>
+					{ T(v.Lang, "coche.lock") }
+				</button>
+			}
+		</div>
+		<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+			@bydSwitch(T(v.Lang, "coche.chargeToFull"), "$byd.ctf", "charge_to_full")
+			@bydSwitch(T(v.Lang, "coche.repeat"), "$byd.repeat", "repeat_daily")
+			if v.HasAc {
+				@bydSwitch(T(v.Lang, "coche.ac"), "$byd.acOn", "ac")
+			}
+			@bydSwitch(T(v.Lang, "coche.schedule"), "$byd.schedOn", "schedule_enabled")
+		</div>
+		<div class="flex flex-wrap items-end gap-3">
+			<div class="flex flex-col gap-1">
+				<span class="text-[11px] text-faint">{ T(v.Lang, "coche.schedStart") }</span>
+				<input type="time" data-bind="byd.schedStart" aria-label={ T(v.Lang, "coche.schedStart") } class="h-8 rounded-lg border border-app bg-surface-2 px-2 text-xs text-app outline-none focus:border-brand"/>
+			</div>
+			<button
+				type="button"
+				data-on:click="$action = 'schedule_start'; $value = $byd.schedStart; @post('/api/byd/action')"
+				data-indicator="$bydBusy"
+				data-attr:disabled="$bydBusy"
+				class="inline-flex h-8 items-center rounded-full border border-app bg-surface px-3 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app disabled:opacity-50"
+			>
+				{ T(v.Lang, "coche.save") }
+			</button>
+			<div class="flex flex-col gap-1">
+				<span class="text-[11px] text-faint">{ T(v.Lang, "coche.schedEnd") }</span>
+				<input type="time" data-bind="byd.schedEnd" aria-label={ T(v.Lang, "coche.schedEnd") } class="h-8 rounded-lg border border-app bg-surface-2 px-2 text-xs text-app outline-none focus:border-brand"/>
+			</div>
+			<button
+				type="button"
+				data-on:click="$action = 'schedule_end'; $value = $byd.schedEnd; @post('/api/byd/action')"
+				data-indicator="$bydBusy"
+				data-attr:disabled="$bydBusy"
+				class="inline-flex h-8 items-center rounded-full border border-app bg-surface px-3 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app disabled:opacity-50"
+			>
+				{ T(v.Lang, "coche.save") }
+			</button>
+		</div>
+	</section>
+}
+
+// bydSwitch is a Datastar-driven switch: the click posts the flipped signal
+// value as the action payload.
+templ bydSwitch(label string, sigPath string, action string) {
+	<div class="flex items-center gap-2 text-xs font-medium text-muted">
+		<button
+			type="button"
+			role="switch"
+			data-indicator="$bydBusy"
+			data-attr:disabled="$bydBusy"
+			data-attr:aria-checked={ sigPath + " ? 'true' : 'false'" }
+			data-on:click={ "$action = '" + action + "'; $value = !" + sigPath + "; @post('/api/byd/action')" }
+			data-class={ "{ 'border-brand bg-brand': " + sigPath + " }" }
+			class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-app bg-surface-2 transition-colors"
+		>
+			<span data-class={ "{ 'translate-x-4': " + sigPath + " }" } class="absolute left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform"></span>
+		</button>
+		<span>{ label }</span>
+	</div>
+}
+
+// bydTires is the pressure grid (FL/FR/RL/RR) with the average.
+templ bydTires(v bydView) {
+	<section class="flex flex-col gap-2 rounded-xl border border-app bg-surface p-4">
+		<div class="flex items-center justify-between">
+			<h2 class="text-sm font-semibold text-app">{ T(v.Lang, "coche.tires") }</h2>
+			<span class="text-[11px] text-faint">
+				<span data-text="$byd.tireAvgText"></span>
+				{ " · " }
+				{ T(v.Lang, "coche.tireAvg") }
+			</span>
+		</div>
+		<div class="grid grid-cols-4 gap-2">
+			@bydTile("FL", "$byd.tireFlText")
+			@bydTile("FR", "$byd.tireFrText")
+			@bydTile("RL", "$byd.tireRlText")
+			@bydTile("RR", "$byd.tireRrText")
+		</div>
+	</section>
+}
+
+// bydTile is one label + signal-driven value cell.
+templ bydTile(label string, sig string) {
+	<div class="rounded-lg border border-app bg-surface-2/50 p-2.5">
+		<p class="text-[11px] text-faint">{ label }</p>
+		<p data-text={ sig } class="text-sm font-semibold text-app"></p>
+	</div>
+}

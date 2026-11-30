@@ -82,7 +82,7 @@ type navEntry struct {
 	IconKey string // activity | zap | battery | chart | car
 }
 
-func navEntriesFor(chargerOn bool) []navEntry {
+func navEntriesFor(chargerOn, bydOn bool) []navEntry {
 	items := []navEntry{
 		{"/", "nav.dashboard", "activity"},
 		{"/inversores", "nav.inversores", "zap"},
@@ -91,6 +91,9 @@ func navEntriesFor(chargerOn bool) []navEntry {
 	}
 	if chargerOn {
 		items = append(items, navEntry{"/cargador", "nav.cargador", "car"})
+	}
+	if bydOn {
+		items = append(items, navEntry{"/coche", "nav.coche", "carSide"})
 	}
 	return items
 }
@@ -107,6 +110,8 @@ func iconForNav(key string, class string) templ.Component {
 		return iconChartColumn(class)
 	case "car":
 		return iconCarFront(class)
+	case "carSide":
+		return iconCar(class)
 	}
 	return iconActivity(class)
 }
@@ -151,7 +156,7 @@ templ sidebar(p pageProps, collapsed bool) {
 			<!--#nav-primary-->
 			@logo(p, true)
 			<nav class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
-				for _, item := range navEntriesFor(p.ChargerOn) {
+				for _, item := range navEntriesFor(p.ChargerOn, p.BydOn) {
 					@iconNavLink(p, item)
 				}
 			</nav>
@@ -166,7 +171,7 @@ templ sidebar(p pageProps, collapsed bool) {
 			<!--#nav-primary-->
 			@logo(p, false)
 			<nav class="flex-1 space-y-1 overflow-y-auto p-3" aria-label={ T(p.Lang, "nav.dashboard") }>
-				for _, item := range navEntriesFor(p.ChargerOn) {
+				for _, item := range navEntriesFor(p.ChargerOn, p.BydOn) {
 					@navSideLink(p, item)
 				}
 			</nav>
@@ -231,7 +236,7 @@ templ rail(p pageProps) {
 		<!--#nav-rail-->
 		@logo(p, true)
 		<nav class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
-			for _, item := range navEntriesFor(p.ChargerOn) {
+			for _, item := range navEntriesFor(p.ChargerOn, p.BydOn) {
 				@iconNavLink(p, item)
 			}
 		</nav>
@@ -279,7 +284,7 @@ templ bottomNav(p pageProps) {
 	<nav data-nav="bottom" id="nav-bottom" class="fixed bottom-0 left-0 right-0 z-50 border-t border-app bg-surface/85 pb-safe backdrop-blur-[16px] md:hidden [view-transition-name:helios-nav]" aria-label={ T(p.Lang, "nav.dashboard") }>
 		<!--#nav-bottom-->
 		<div class="flex h-16 overflow-x-auto no-scrollbar">
-			for _, item := range navEntriesFor(p.ChargerOn) {
+			for _, item := range navEntriesFor(p.ChargerOn, p.BydOn) {
 				@bottomNavItem(p, item)
 			}
 		</div>

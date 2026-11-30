@@ -264,11 +264,15 @@ func nowPct(kwp, nowKw float64) float64 {
 }
 
 // streamSignals composes the full signal tree of /ui/stream: the dashboard
-// subtree plus the charger subtree (ignored by pages without bindings).
+// subtree plus the charger and car subtrees (ignored by pages without
+// bindings).
 func (u *UI) streamSignals(lang string, m dashboardModel) map[string]any {
 	signals := dashboardSignals(lang, m)
 	if chg := u.chargerSignals(lang); chg != nil {
 		signals["chg"] = chg
+	}
+	if byd := u.bydStreamSignals(lang); byd != nil {
+		signals["byd"] = byd
 	}
 	return signals
 }
