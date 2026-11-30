@@ -597,6 +597,8 @@
       "panels": "Panels",
       "powerId": "Power sensor",
       "powerUnit": "Unit",
+      "gridPowerUnit": "Grid sensor unit",
+      "powerUnitAuto": "Automatic (from Home Assistant)",
       "backupPowerId": "Backup power sensor",
       "energyCap": "Daily cap (kWh)",
       "energyId": "Today's energy sensor",

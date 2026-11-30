@@ -58,6 +58,10 @@ type GridConfig struct {
 	SensorID *string `json:"sensorId"`
 	ImportID *string `json:"importId"`
 	ExportID *string `json:"exportId"`
+	// PowerUnit: unidad de los sensores de potencia. Vacío = automático (la que
+	// publique Home Assistant). Sin esto, un sensor en vatios multiplicaba por
+	// 1000 todo el balance (#237).
+	PowerUnit PowerUnit `json:"powerUnit"`
 }
 
 type ConsumptionConfig struct {
@@ -336,6 +340,13 @@ func ValidateTopologyInput(cfg TopologyInput) error {
 	for _, inv := range cfg.Inverters {
 		if inv.Key != "" && !validInverterKey(inv.Key) {
 			return errors.New("clave de inversor inválida")
+		}
+	}
+	if cfg.Grid != nil {
+		switch cfg.Grid.PowerUnit {
+		case "", UnitKW, UnitW:
+		default:
+			return errors.New("unidad de potencia de red inválida")
 		}
 	}
 	return nil

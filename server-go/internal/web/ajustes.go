@@ -917,6 +917,17 @@ func (u *UI) handleAjustesTopology(w http.ResponseWriter, r *http.Request) {
 		SensorID: spOrNil(f.Get("grid.sensorId")),
 		ImportID: spOrNil(f.Get("grid.importId")),
 		ExportID: spOrNil(f.Get("grid.exportId")),
+		// Mismo criterio que cons.PowerUnit: si el formulario no trae el campo
+		// (editor React antiguo) se conserva lo guardado.
+		PowerUnit: u.Install.Get().Grid.PowerUnit,
+	}
+	if raw, ok := f["grid.powerUnit"]; ok && len(raw) > 0 {
+		switch unit := install.PowerUnit(raw[0]); unit {
+		case install.UnitKW, install.UnitW:
+			input.Grid.PowerUnit = unit
+		default:
+			input.Grid.PowerUnit = ""
+		}
 	}
 	statusAttrs := spOrNil(f.Get("statusAttrsId"))
 	input.StatusAttrsID = statusAttrs

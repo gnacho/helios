@@ -5,6 +5,17 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Un sensor de red en vatios se usaba como kilovatios.** Con la red leída de
+  un sensor de potencia, la app asumía kW, así que un sensor en W multiplicaba
+  por 1000 la red y, con ella, el consumo de la casa y todo lo que sale del
+  balance. Ahora la topología admite la unidad de los sensores de red, y si no
+  se declara se toma la que publica Home Assistant. Los sensores ya en kW no
+  cambian de comportamiento.
+
 ## [1.3.1] - 2026-11-30
 
 ### Fixed

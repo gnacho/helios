@@ -218,3 +218,14 @@ func TestStoreIsolatesMutations(t *testing.T) {
 		t.Fatalf("pvSolis genérico = %q", after)
 	}
 }
+
+func TestValidateTopologyGridUnit(t *testing.T) {
+	for _, unit := range []PowerUnit{"", UnitKW, UnitW} {
+		if err := ValidateTopologyInput(TopologyInput{Grid: &GridConfig{PowerUnit: unit}}); err != nil {
+			t.Fatalf("unidad %q rechazada: %v", unit, err)
+		}
+	}
+	if err := ValidateTopologyInput(TopologyInput{Grid: &GridConfig{PowerUnit: "vatios"}}); err == nil {
+		t.Fatal("una unidad inventada debe rechazarse")
+	}
+}
