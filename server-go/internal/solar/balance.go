@@ -2,6 +2,7 @@ package solar
 
 import (
 	"math"
+	"strings"
 
 	"helios-server/internal/install"
 )
@@ -81,15 +82,15 @@ func readGrid(g install.GridConfig, h HAReader) (grid float64, down bool) {
 			grid = 0
 		}
 	} else if g.SensorID != nil && *g.SensorID != "" {
-		grid = entityNum(h, *g.SensorID, 1)
+		grid = gridPowerKw(h, *g.SensorID, g.PowerUnit, entityNum(h, *g.SensorID, 1))
 	} else {
 		imp := 0.0
 		if g.ImportID != nil {
-			imp = entityNum(h, *g.ImportID, 1)
+			imp = gridPowerKw(h, *g.ImportID, g.PowerUnit, entityNum(h, *g.ImportID, 1))
 		}
 		exp := 0.0
 		if g.ExportID != nil {
-			exp = entityNum(h, *g.ExportID, 1)
+			exp = gridPowerKw(h, *g.ExportID, g.PowerUnit, entityNum(h, *g.ExportID, 1))
 		}
 		if imp > 0 {
 			grid = imp
@@ -120,6 +121,29 @@ func readGrid(g install.GridConfig, h HAReader) (grid float64, down bool) {
 		}
 	}
 	return grid, false
+}
+
+// gridPowerKw pasa la lectura de un sensor de red a kW. Manda la unidad
+// declarada en la topología y, si no hay, la que publica Home Assistant: un
+// sensor en vatios dividía por uno y multiplicaba por 1000 el balance entero
+// (#237).
+func gridPowerKw(h HAReader, id string, unit install.PowerUnit, raw float64) float64 {
+	switch unit {
+	case install.UnitW:
+		return raw / 1000
+	case install.UnitKW:
+		return raw
+	}
+	if id != "" {
+		if st, ok := h.GetState(id); ok {
+			if u, ok := st.Attributes["unit_of_measurement"].(string); ok {
+				if strings.EqualFold(strings.TrimSpace(u), "W") {
+					return raw / 1000
+				}
+			}
+		}
+	}
+	return raw
 }
 
 // HouseConsumption convierte las lecturas en el consumo de la casa. metersKw es

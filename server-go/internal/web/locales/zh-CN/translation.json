@@ -594,6 +594,8 @@
       "panels": "面板",
       "powerId": "功率传感器",
       "powerUnit": "单位",
+      "gridPowerUnit": "电网传感器单位",
+      "powerUnitAuto": "自动（按 Home Assistant）",
       "backupPowerId": "备用功率传感器",
       "energyCap": "每日上限 (kWh)",
       "energyId": "今日能量传感器",

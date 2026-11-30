@@ -549,6 +549,8 @@ templ topologyEditor(v ajustesView) {
 							@ajField(T(v.Lang, "ajustes.topology.sensorId"), "grid.sensorId", ajPtr(v.Topo.Grid.SensorID), "sensor.grid_power")
 							@ajField(T(v.Lang, "ajustes.topology.importId"), "grid.importId", ajPtr(v.Topo.Grid.ImportID), "sensor.grid_import_power")
 							@ajField(T(v.Lang, "ajustes.topology.exportId"), "grid.exportId", ajPtr(v.Topo.Grid.ExportID), "sensor.grid_export_power")
+							{{ gridUnitOpts := []ajOption{{Value: "", Label: T(v.Lang, "ajustes.topology.powerUnitAuto")}, {Value: "kW", Label: "kW"}, {Value: "W", Label: "W"}} }}
+							@ajSelect(T(v.Lang, "ajustes.topology.gridPowerUnit"), "grid.powerUnit", string(v.Topo.Grid.PowerUnit), gridUnitOpts)
 						}
 					</div>
 				</div>

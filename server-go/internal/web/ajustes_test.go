@@ -527,3 +527,54 @@ func TestAjustesLogoutPideConfirmacion(t *testing.T) {
 		t.Fatal("no debe usarse el confirm nativo")
 	}
 }
+
+// La unidad de los sensores de red se guarda y se vuelve a pintar (#237).
+func TestAjustesTopologyGridUnitRoundTrip(t *testing.T) {
+	u, r := ajustesTestUI(t)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	form := url.Values{
+		"inv.count":           {"1"},
+		"inv.0.key":           {"solis"},
+		"inv.0.name":          {"Solis"},
+		"inv.0.powerId":       {"sensor.solis_potencia_actual"},
+		"inv.0.powerUnit":     {"kW"},
+		"inv.0.energyCap":     {"35"},
+		"inv.0.energyId":      {"sensor.solis_energia_hoy"},
+		"inv.0.energyAcc":     {"sum"},
+		"battery.enabled":     {"1"},
+		"battery.powerId":     {"sensor.solis_bateria_potencia"},
+		"battery.capacityKwh": {"5.12"},
+		"grid.mode":           {"sensor"},
+		"grid.sensorId":       {"sensor.inversor_solis_a8c4a3_red_potencia"},
+		"grid.powerUnit":      {"W"},
+		"cons.powerIds":       {"sensor.medidor_respaldo_power"},
+		"env.sun":             {"sun.sun"},
+	}
+	rec := ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "saved=topology") {
+		t.Fatalf("Location = %q (esperado saved=topology)", loc)
+	}
+	if got := u.Install.Get().Grid.PowerUnit; got != "W" {
+		t.Fatalf("unidad guardada = %q (esperado W)", got)
+	}
+
+	body := ajustesGet(t, r, cookie).Body.String()
+	if !strings.Contains(body, `value="W" selected`) {
+		t.Fatal("la página no marca W en la unidad de red")
+	}
+
+	// Sin el campo (editor React antiguo) se conserva lo guardado.
+	form.Del("grid.powerUnit")
+	ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
+	if got := u.Install.Get().Grid.PowerUnit; got != "W" {
+		t.Fatalf("unidad tras guardar sin el campo = %q (esperado W)", got)
+	}
+
+	// Un valor inventado cae a automático en vez de guardarse.
+	form.Set("grid.powerUnit", "caballos")
+	ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
+	if got := u.Install.Get().Grid.PowerUnit; got != "" {
+		t.Fatalf("unidad basura = %q (esperado vacío)", got)
+	}
+}

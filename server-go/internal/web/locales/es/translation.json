@@ -597,6 +597,8 @@
       "panels": "Placas",
       "powerId": "Sensor de potencia",
       "powerUnit": "Unidad",
+      "gridPowerUnit": "Unidad de los sensores de red",
+      "powerUnitAuto": "Automática (según Home Assistant)",
       "backupPowerId": "Sensor de potencia de respaldo",
       "energyCap": "Límite diario (kWh)",
       "energyId": "Sensor de energía de hoy",
