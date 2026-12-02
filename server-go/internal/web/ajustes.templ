@@ -13,6 +13,20 @@ import (
 // flow call the existing JSON API through Datastar (@post/@get + polling).
 // The deferred pieces (image upload, municipality autocomplete, PWA prompt,
 // localStorage-only settings) are documented in ajustes.go.
+// ajustesHub replaces the installation block when this instance only
+// aggregates other installations.
+templ ajustesHub(v ajustesView) {
+	<section class="helios-card p-5 sm:p-6">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			<div>
+				<h2 class="text-base font-semibold text-app">{ T(v.Lang, "hub.sitesTitle") }</h2>
+				<p class="text-sm text-muted">{ T(v.Lang, "hub.sitesSubtitle") }</p>
+			</div>
+			<a href="/hub/sites" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white">{ T(v.Lang, "hub.manage") }</a>
+		</div>
+	</section>
+}
+
 templ AjustesPage(v ajustesView) {
 	@shellLayout(v.pageProps) {
 		<div data-signals={ ajustesSignals(v) } class="w-full">
@@ -23,18 +37,26 @@ templ AjustesPage(v ajustesView) {
 				</header>
 				@ajustesSavedBanner(v)
 				<div class="flex w-full flex-col gap-5">
-					@ajustesInstall(v)
+					if v.HubOnly {
+						@ajustesHub(v)
+					} else {
+						@ajustesInstall(v)
+					}
 					@ajustesAppearance(v)
-					@ajustesConnection(v)
-					if v.IsAdmin {
-						@ajustesExtensions(v)
+					if !v.HubOnly {
+						@ajustesConnection(v)
+						if v.IsAdmin {
+							@ajustesExtensions(v)
+						}
 					}
 					@ajustesProfile(v)
 					@ajustesTokens(v)
 					if v.IsAdmin {
 						@ajustesAdmin(v)
 					}
-					@ajustesPrices(v)
+					if !v.HubOnly {
+						@ajustesPrices(v)
+					}
 					@ajustesAbout(v)
 				</div>
 			</div>

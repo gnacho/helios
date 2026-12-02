@@ -25,6 +25,7 @@ import (
 	"helios-server/internal/auth"
 	"helios-server/internal/db"
 	"helios-server/internal/extensions"
+	"helios-server/internal/hub"
 	"helios-server/internal/install"
 	"helios-server/internal/push"
 	"helios-server/internal/solar"
@@ -85,6 +86,8 @@ type pageProps struct {
 	Collapsed  bool
 	ChargerOn  bool
 	BydOn      bool
+	HubOn      bool
+	HubOnly    bool
 	DateText   string
 	InvCount   []string
 	BatKwh     float64 // installed battery capacity (0 = no battery)
@@ -120,9 +123,13 @@ type UI struct {
 	ExtHA    extensions.HA
 	Prices   solar.PriceConfig
 	Hub      *sse.Hub
-	DataDir  string
-	Push     *push.Service
-	assets   http.Handler
+	HubSites *hub.Registry
+	Board    *hub.Board
+	// HubMode hides every installation page: the instance only aggregates.
+	HubMode bool
+	DataDir string
+	Push    *push.Service
+	assets  http.Handler
 }
 
 func New(a *auth.Auth, database *db.DB, sol *solar.Solar, ha solar.HAReader, installStore *install.Store, extStore *extensions.Store, ext *extensions.Ext, extHA extensions.HA, prices solar.PriceConfig, hub *sse.Hub) *UI {
@@ -362,6 +369,36 @@ func noStorePrivate(next http.Handler) http.Handler {
 	})
 }
 
+// hubAllowedPath lists what a hub-only instance may serve. Everything else is
+// an installation page and goes back to the board.
+func hubAllowedPath(path string) bool {
+	switch {
+	case path == "/hub", strings.HasPrefix(path, "/hub/"):
+		return true
+	case path == "/ajustes", strings.HasPrefix(path, "/ajustes/"):
+		return true
+	case path == "/logout":
+		return true
+	case path == "/ui/nav", path == "/ui/municipios":
+		return true
+	}
+	return false
+}
+
+// hubGuard keeps a hub instance from showing (or loading) installation pages.
+func (u *UI) hubGuard(next http.Handler) http.Handler {
+	if !u.HubMode {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !hubAllowedPath(r.URL.Path) {
+			http.Redirect(w, r, "/hub", http.StatusFound)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (u *UI) Mount(parent chi.Router) {
 	parent.Group(func(r chi.Router) {
 		r.Use(noStorePrivate)
@@ -390,6 +427,7 @@ func (u *UI) mount(r chi.Router) {
 
 	r.Group(func(r chi.Router) {
 		r.Use(u.Auth.RequireAuthRedirect)
+		r.Use(u.hubGuard)
 		r.Get("/", u.handleDashboard)
 		r.Get("/ui/stream", u.handleStream)
 		r.Get("/ui/chg-curve", u.handleChgCurvePatch)
@@ -413,6 +451,14 @@ func (u *UI) mount(r chi.Router) {
 		r.Post("/cargador/charger-image", u.handleChargerImageUpload)
 		r.Post("/ui/charger/action", u.handleChargerAction)
 		r.Get("/ajustes", u.handleAjustes)
+
+		// Hub: tablero agregado y registro de instalaciones (solo admin).
+		r.Get("/hub", u.handleHub)
+		r.Get("/hub/sites", u.handleHubSites)
+		r.Post("/hub/sites", u.handleHubSiteCreate)
+		r.Post("/hub/sites/{id}", u.handleHubSiteUpdate)
+		r.Post("/hub/sites/{id}/delete", u.handleHubSiteDelete)
+		r.Post("/hub/sites/{id}/test", u.handleHubSiteTest)
 
 		// Ajustes form wrappers (PRG): llaman a los mismos servicios en
 		// proceso que los endpoints JSON (ver ajustes.go).
@@ -854,6 +900,12 @@ func (u *UI) baseProps(r *http.Request, userID, path, lang string) pageProps {
 		p.ChargerOn = cfg.Enabled && cfg.CarCharger.Enabled
 		p.BydOn = extensions.BydActive(cfg)
 	}
+	p.HubOnly = u.HubMode
+	if u.HubSites != nil {
+		if n, err := u.HubSites.Count(); err == nil && n > 0 {
+			p.HubOn = true
+		}
+	}
 	p.Alerts, p.AlertLevel = u.liveAlerts(userID)
 	p.AlertCount = len(p.Alerts)
 	if loc, _ := u.townFromKV(); loc != "" {
@@ -1008,7 +1060,7 @@ func navDirFrom(p pageProps, r *http.Request) (dir string, shift int) {
 		return "", 0
 	}
 	idx := func(path string) int {
-		for i, item := range navEntriesFor(p.ChargerOn, p.BydOn) {
+		for i, item := range navEntriesFor(p.ChargerOn, p.BydOn, p.HubOn, p.HubOnly) {
 			if navIsActive(path, item.Path) {
 				return i
 			}

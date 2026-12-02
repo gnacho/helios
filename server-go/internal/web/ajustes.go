@@ -167,6 +167,7 @@ type updateStepView struct {
 }
 
 type ajustesView struct {
+	HubOnly bool
 	pageProps
 	IsAdmin bool
 
@@ -548,6 +549,7 @@ func (u *UI) buildAjustes(r *http.Request, userID string) ajustesView {
 
 	v := ajustesView{
 		pageProps: p,
+		HubOnly:   u.HubMode,
 		IsAdmin:   isAdmin,
 		Languages: profileLanguages(),
 	}

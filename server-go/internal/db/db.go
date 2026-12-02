@@ -176,6 +176,17 @@ CREATE TABLE IF NOT EXISTS notification_quiet_hours (
   updated_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS hub_sites (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  url TEXT NOT NULL UNIQUE,
+  token TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS notification_queue (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -27,15 +27,21 @@ type PriceConfig struct {
 	Co2PerKwh   float64
 }
 
+// DayPercentages computes self-consumption and self-sufficiency for a day.
+// Self-consumption is the part of production not exported, self-sufficiency the
+// part of consumption not imported. Both are clamped at 100.
+func DayPercentages(production, consumption, gridImport, gridExport float64) (autoconsumo, autosuficiencia float64) {
+	if production > 0 {
+		autoconsumo = math.Min(100, ((production-gridExport)/production)*100)
+	}
+	if consumption > 0 {
+		autosuficiencia = math.Min(100, ((consumption-gridImport)/consumption)*100)
+	}
+	return autoconsumo, autosuficiencia
+}
+
 func (s *Solar) decorateKpis(k Kpis, soc, peakKw float64, peakAt int, pc PriceConfig) DayKpis {
-	autoconsumo := 0.0
-	if k.ProductionKwh > 0 {
-		autoconsumo = math.Min(100, ((k.ProductionKwh-k.GridExportKwh)/k.ProductionKwh)*100)
-	}
-	autosuf := 0.0
-	if k.ConsumptionKwh > 0 {
-		autosuf = math.Min(100, ((k.ConsumptionKwh-k.GridImportKwh)/k.ConsumptionKwh)*100)
-	}
+	autoconsumo, autosuf := DayPercentages(k.ProductionKwh, k.ConsumptionKwh, k.GridImportKwh, k.GridExportKwh)
 	directFv := math.Max(0, math.Min(k.ProductionKwh, k.ConsumptionKwh))
 	ahorro := (directFv+k.BatteryDischargedKwh)*pc.PriceImport + k.GridExportKwh*pc.PriceExport
 

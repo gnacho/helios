@@ -111,6 +111,24 @@ alongside it, set `.release-id` back to that version and start the service. The
 database is never downgraded, so a rollback across a schema change is not safe:
 check the release notes before doing it.
 
+## Hub mode
+
+One instance can aggregate the summaries of several independent installations.
+It is a normal deployment with the environment variable `HELIOS_MODE` set to
+`hub`:
+
+- The landing page is `/hub`, and `/inversores`, `/bateria`, `/historico`,
+  `/cargador` and `/coche` redirect back to it. Settings keep the profile,
+  users, tokens and updater, and lose the installation sections.
+- Each installation is registered from `/hub/sites` with its URL and an API
+  token with read scope created in that installation (Settings > Tokens). The
+  token is stored encrypted with the instance key.
+- The hub asks every installation for `GET /api/site/summary` every 60 seconds,
+  with a 1.5 s timeout and a 30 s in-memory cache. Nothing is stored: a restart
+  starts with an empty board.
+- Installations must be reachable from the hub. Home is published through frp.
+  A LAN-only installation needs frp or the push work tracked in #250.
+
 ## Backups
 
 The database is the only data that cannot be rebuilt.

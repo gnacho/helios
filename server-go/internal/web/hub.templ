@@ -1,0 +1,268 @@
+package web
+
+import "strconv"
+
+// /hub: aggregated board. One card per installation, painted from what each
+// installation reports. No persistence: a restart empties the board.
+templ HubPage(v hubView) {
+	@shellLayout(v.pageProps) {
+		<div class="w-full space-y-4">
+			<header class="flex flex-wrap items-end justify-between gap-3">
+				<div>
+					<h1 class="text-xl font-semibold text-app">{ T(v.Lang, "hub.title") }</h1>
+					<p class="text-sm text-muted">{ T(v.Lang, "hub.subtitle") }</p>
+				</div>
+				if v.IsAdmin {
+					<a href="/hub/sites" class="inline-flex items-center gap-2 rounded-lg border border-app bg-surface px-3 py-1.5 text-sm text-app transition-colors hover:bg-surface-2">
+						@iconLayoutGrid("h-4 w-4")
+						{ T(v.Lang, "hub.manage") }
+					</a>
+				}
+			</header>
+
+			if v.Error != "" {
+				<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">{ v.Error }</p>
+			}
+
+			if v.Empty {
+				<section class="helios-card flex flex-col items-center gap-3 p-8 text-center">
+					@iconLayoutGrid("h-8 w-8 text-faint")
+					<p class="text-sm text-muted">{ T(v.Lang, "hub.empty") }</p>
+					if v.IsAdmin {
+						<a href="/hub/sites" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white">
+							{ T(v.Lang, "hub.create") }
+						</a>
+					}
+				</section>
+			} else {
+				if v.Missing > 0 {
+					<p class="inline-flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-1.5 text-sm text-amber-500">
+						@iconTriangleAlert("h-4 w-4")
+						{ T(v.Lang, "hub.missing", map[string]string{"n": strconv.Itoa(v.Missing)}) }
+					</p>
+				}
+				<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+					for _, c := range v.Cards {
+						@hubCard(c, v.Lang)
+					}
+				</div>
+				<section class="helios-card p-4 sm:p-5">
+					<h2 class="text-sm font-semibold text-app">{ T(v.Lang, "hub.totals") }</h2>
+					<div class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+						@hubMetric("hub.production", todayTotal(v.Lang, v.HasToday, v.Totals.ProductionKwh), "text-emerald-500")
+						@hubMetric("hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand")
+						@hubMetric("hub.days7", fmtEnergy(v.Lang, v.TotalsD7.ProductionKwh), "text-muted")
+						@hubMetric("hub.days30", fmtEnergy(v.Lang, v.TotalsD30.ProductionKwh), "text-muted")
+					</div>
+				</section>
+			}
+		</div>
+	}
+}
+
+// todayTotal hides a zero that means "no data" instead of printing it as a
+// real measurement.
+func todayTotal(lang string, hasToday int, v float64) string {
+	if hasToday == 0 {
+		return "—"
+	}
+	return fmtEnergy(lang, v)
+}
+
+templ hubMetric(labelKey string, value string, cls string) {
+	<div>
+		<p class="text-xs uppercase tracking-wide text-faint">{ T("es", labelKey) }</p>
+		<p class={ "text-lg font-semibold tabular-nums", cls }>{ value }</p>
+	</div>
+}
+
+templ hubCard(c hubCardView, lang string) {
+	<a href={ templ.URL(c.URL) } target="_blank" rel="noopener" class="helios-card group flex flex-col gap-3 p-4 transition-colors hover:border-brand/40 hover:bg-surface-2/40 sm:p-5" aria-label={ c.Name + " - " + T(lang, "hub.open") }>
+		<header class="flex items-start justify-between gap-2">
+			<div class="flex min-w-0 items-center gap-2">
+				<span class="h-2.5 w-2.5 shrink-0 rounded-full" style={ "background-color: " + siteColor(c.Color) }></span>
+				<div class="min-w-0">
+					<h2 class="truncate text-base font-semibold text-app">{ c.Name }</h2>
+					if c.Version != "" {
+						<p class="text-xs text-faint">v{ c.Version }</p>
+					}
+				</div>
+			</div>
+			<span class={ "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", c.StateClass }>
+				if c.State == "ok" {
+					{ T(lang, "hub.stateOk") }
+				} else if c.State == "stale" {
+					{ T(lang, "hub.stateStale") }
+				} else {
+					{ T(lang, "hub.stateOffline") }
+				}
+			</span>
+		</header>
+
+		if c.State == "offline" && !c.HasToday {
+			<p class="text-sm text-muted">{ T(lang, "hub.noData") }</p>
+			if c.Error != "" {
+				<p class="truncate text-xs text-faint" title={ c.Error }>{ c.Error }</p>
+			}
+		} else {
+			if c.HasToday {
+				<div class="grid grid-cols-2 gap-3">
+					@hubMetric("hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-500")
+					@hubMetric("hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand")
+				</div>
+			} else {
+				<p class="text-sm text-muted">{ T(lang, "hub.todayNoData") }</p>
+			}
+			<div class="flex flex-wrap gap-2 text-xs text-muted">
+				if c.HasToday {
+					<span class="rounded-md bg-surface-2 px-2 py-1">
+						{ T(lang, "hub.autoconsumo") } { fmtPct(lang, c.Today.AutoconsumoPct) }
+					</span>
+					<span class="rounded-md bg-surface-2 px-2 py-1">
+						{ T(lang, "hub.grid") } { fmtEnergy(lang, c.Today.GridImportKwh) }
+					</span>
+				}
+				if c.Live != nil {
+					<span class="rounded-md bg-surface-2 px-2 py-1">
+						{ T(lang, "hub.battery") } { fmtInt(lang, c.Live.Soc) }%
+					</span>
+				}
+			</div>
+			<dl class="grid grid-cols-2 gap-3 border-t border-app pt-3 text-sm">
+				<div>
+					<dt class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days7") }</dt>
+					<dd class="font-semibold tabular-nums text-app">{ fmtEnergy(lang, c.D7.ProductionKwh) }</dd>
+				</div>
+				<div>
+					<dt class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days30") }</dt>
+					<dd class="font-semibold tabular-nums text-app">{ fmtEnergy(lang, c.D30.ProductionKwh) }</dd>
+				</div>
+			</dl>
+		}
+
+		<footer class="mt-auto flex items-center justify-between gap-2 pt-1">
+			if c.LastUpdate != "" {
+				<span class="text-xs text-faint">{ T(lang, "hub.lastUpdate") }: { c.LastUpdate }</span>
+			} else {
+				<span></span>
+			}
+			<span class="inline-flex items-center gap-1 text-xs font-medium text-brand group-hover:underline">
+				{ T(lang, "hub.open") }
+				@iconArrowRight("h-3.5 w-3.5")
+			</span>
+		</footer>
+	</a>
+}
+
+templ HubSitesPage(v hubView) {
+	@shellLayout(v.pageProps) {
+		<div class="w-full space-y-4">
+			<header class="flex flex-wrap items-end justify-between gap-3">
+				<div>
+					<h1 class="text-xl font-semibold text-app">{ T(v.Lang, "hub.sitesTitle") }</h1>
+					<p class="text-sm text-muted">{ T(v.Lang, "hub.sitesSubtitle") }</p>
+				</div>
+				<a href="/hub" class="text-sm font-medium text-brand hover:underline">← { T(v.Lang, "hub.title") }</a>
+			</header>
+
+			if v.Error != "" {
+				<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">{ v.Error }</p>
+			}
+			if v.Saved {
+				<p class="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-500">{ T(v.Lang, "hub.saved") }</p>
+			}
+			if v.Deleted {
+				<p class="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-500">{ T(v.Lang, "hub.deleted") }</p>
+			}
+			if v.TestMsg != "" {
+				<p class="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-500">{ T(v.Lang, "hub.testOk", map[string]string{"name": v.TestMsg}) }</p>
+			}
+			if v.TestFail != "" {
+				<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">{ T(v.Lang, "hub.testFail", map[string]string{"e": v.TestFail}) }</p>
+			}
+
+			for _, s := range v.Sites {
+				<section class="helios-card space-y-3 p-4 sm:p-5">
+					<div class="flex items-center justify-between gap-2">
+						<h2 class="flex items-center gap-2 text-base font-semibold text-app">
+							<span class="h-2.5 w-2.5 rounded-full" style={ "background-color: " + siteColor(s.Color) }></span>
+							{ s.Name }
+						</h2>
+						<span class="text-xs text-faint">{ s.URL }</span>
+					</div>
+					<form method="post" action={ templ.URL("/hub/sites/" + s.ID) } class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+						<label class="block text-sm">
+							<span class="mb-1 block text-muted">{ T(v.Lang, "hub.name") }</span>
+							<input name="name" value={ s.Name } class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+						</label>
+						<label class="block text-sm">
+							<span class="mb-1 block text-muted">{ T(v.Lang, "hub.url") }</span>
+							<input name="url" value={ s.URL } class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+						</label>
+						<label class="block text-sm">
+							<span class="mb-1 block text-muted">{ T(v.Lang, "hub.token") }</span>
+							<input name="token" type="password" placeholder={ T(v.Lang, "hub.tokenKeep") } class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+						</label>
+						<label class="block text-sm">
+							<span class="mb-1 block text-muted">{ T(v.Lang, "hub.color") }</span>
+							<input name="color" value={ s.Color } class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+						</label>
+						<label class="flex items-center gap-2 text-sm text-muted">
+							<input type="checkbox" name="enabled" checked?={ s.Enabled } class="h-4 w-4"/>
+							{ T(v.Lang, "hub.enabled") }
+						</label>
+						<div class="flex items-end justify-end gap-2">
+							<button type="submit" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white">{ T(v.Lang, "hub.save") }</button>
+						</div>
+					</form>
+					<div class="flex flex-wrap items-center gap-2 border-t border-app pt-3">
+						<form method="post" action={ templ.URL("/hub/sites/" + s.ID + "/test") }>
+							<button type="submit" class="rounded-lg border border-app bg-surface px-3 py-1.5 text-sm text-app hover:bg-surface-2">{ T(v.Lang, "hub.test") }</button>
+						</form>
+						<form method="post" action={ templ.URL("/hub/sites/" + s.ID + "/delete") }>
+							<button type="submit" class="rounded-lg border border-red-500/40 px-3 py-1.5 text-sm text-red-500 hover:bg-red-500/10">{ T(v.Lang, "hub.delete") }</button>
+						</form>
+					</div>
+				</section>
+			}
+
+			<section class="helios-card space-y-3 p-4 sm:p-5">
+				<h2 class="text-base font-semibold text-app">{ T(v.Lang, "hub.create") }</h2>
+				<form method="post" action="/hub/sites" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					<label class="block text-sm">
+						<span class="mb-1 block text-muted">{ T(v.Lang, "hub.name") }</span>
+						<input name="name" placeholder="Casa" class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+					</label>
+					<label class="block text-sm">
+						<span class="mb-1 block text-muted">{ T(v.Lang, "hub.url") }</span>
+						<input name="url" placeholder="https://panelsolar.example.org" class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+					</label>
+					<label class="block text-sm">
+						<span class="mb-1 block text-muted">{ T(v.Lang, "hub.token") }</span>
+						<input name="token" type="password" class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+					</label>
+					<label class="block text-sm">
+						<span class="mb-1 block text-muted">{ T(v.Lang, "hub.color") }</span>
+						<input name="color" placeholder="#10b981" class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+					</label>
+					<label class="flex items-center gap-2 text-sm text-muted">
+						<input type="checkbox" name="enabled" checked class="h-4 w-4"/>
+						{ T(v.Lang, "hub.enabled") }
+					</label>
+					<div class="flex items-end justify-end">
+						<button type="submit" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white">{ T(v.Lang, "hub.create") }</button>
+					</div>
+				</form>
+				<p class="text-xs text-faint">{ T(v.Lang, "hub.tokenHint") }</p>
+			</section>
+		</div>
+	}
+}
+
+// siteColor falls back to the brand colour when the installation has none.
+func siteColor(c string) string {
+	if c == "" {
+		return "var(--brand)"
+	}
+	return c
+}
