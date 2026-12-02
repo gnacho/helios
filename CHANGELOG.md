@@ -5,6 +5,36 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.5.0] - 2026-12-02
+
+### Added
+
+- **Hub de instalaciones.** Cada instalación sigue siendo independiente, con su
+  base de datos, su usuario y su login. Una instancia más, en otra URL, puede
+  agregarlas todas sin tocar ninguna de ellas:
+  - **Contrato de resumen.** `GET /api/site/summary` (versión 1) devuelve
+    producción y consumo de hoy, estado en vivo y ventanas de 7 y 30 días con
+    serie diaria y `days_with_data`. Funciona solo con la base de datos para
+    días cerrados, y devuelve `null` en vez de ceros cuando no hay dato o no hay
+    Home Assistant. Se autentica con sesión o con un token de API de lectura.
+  - **Registro de instalaciones.** Tabla `hub_sites` con nombre, URL, color,
+    orden y token de API cifrado con AES-GCM. La API nunca devuelve el token.
+    Alta, edición, prueba de conexión y borrado desde `/hub/sites`.
+  - **Tablero `/hub`.** Una tarjeta por instalación con producción y consumo de
+    hoy, autoconsumo, red, batería, totales de 7 y 30 días, versión y estado.
+    La tarjeta entera abre el Helios de esa instalación. Consulta en paralelo
+    con 1,5 s de timeout por sitio, caché de 30 s en memoria y estados `ok`,
+    `stale` y `offline`. Los totales solo suman las instalaciones que responden.
+    No se guarda nada.
+  - **Modo hub.** `HELIOS_MODE=hub` convierte la raíz en el tablero: las páginas
+    de instalación redirigen a `/hub` y los ajustes pierden topología, conexión,
+    extensiones y precios.
+
+### Changed
+
+- La CI se puede lanzar a mano con `workflow_dispatch` cuando un evento no
+  llega.
+
 ## [1.4.0] - 2026-11-30
 
 ### Added
