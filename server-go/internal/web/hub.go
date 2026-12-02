@@ -1,0 +1,248 @@
+package web
+
+import (
+	"context"
+	"math"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"helios-server/internal/auth"
+	"helios-server/internal/hub"
+)
+
+// /hub is the aggregated view: one card per installation, painted from what
+// each of them reports. Nothing is stored, so a restart starts with an empty
+// board that refills on the next request.
+
+type hubCardView struct {
+	ID         string
+	Name       string
+	URL        string
+	Color      string
+	State      string
+	StateClass string
+	Error      string
+	Version    string
+
+	HasToday   bool
+	Today      hub.Day
+	Live       *hub.Live
+	D7         hub.Window
+	D30        hub.Window
+	LastUpdate string
+}
+
+type hubView struct {
+	pageProps
+	IsAdmin   bool
+	Cards     []hubCardView
+	Empty     bool
+	Sites     []hub.SiteView
+	Totals    hub.Day
+	TotalsD7  hub.Window
+	TotalsD30 hub.Window
+	HasToday  int
+	Missing   int
+	Saved     bool
+	Deleted   bool
+	TestMsg   string
+	TestFail  string
+	Error     string
+}
+
+func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	p := u.baseProps(r, userID, "/hub", "")
+	p.Title = T(lang, "hub.title")
+	p.HubOn = true
+
+	v := hubView{pageProps: p, IsAdmin: u.isAdmin(userID)}
+
+	var cards []hub.Card
+	if u.HubSites != nil && u.Board != nil {
+		targets, err := u.HubSites.Targets()
+		if err != nil {
+			v.Error = err.Error()
+		} else {
+			cards = u.Board.Snapshot(r.Context(), targets)
+		}
+	}
+	v.Empty = len(cards) == 0
+	for _, c := range cards {
+		card := hubCardView{
+			ID: c.Target.ID, Name: c.Target.Name, URL: c.Target.URL,
+			Color: c.Target.Color, State: c.State, Error: c.Err,
+		}
+		switch c.State {
+		case hub.StateOK:
+			card.StateClass = "bg-emerald-500/10 text-emerald-500"
+		case hub.StateStale:
+			card.StateClass = "bg-amber-500/10 text-amber-500"
+		default:
+			card.StateClass = "bg-red-500/10 text-red-500"
+		}
+		if c.State != hub.StateOK {
+			v.Missing++
+		}
+		if c.Summary != nil {
+			card.Version = c.Summary.Site.Version
+			if card.Name == "" {
+				card.Name = c.Summary.Site.Name
+			}
+			card.Live = c.Summary.Live
+			card.D7 = c.Summary.WindowFor("7")
+			card.D30 = c.Summary.WindowFor("30")
+			if c.Summary.Today != nil {
+				card.HasToday = true
+				card.Today = *c.Summary.Today
+				v.HasToday++
+				v.Totals.ProductionKwh += card.Today.ProductionKwh
+				v.Totals.ConsumptionKwh += card.Today.ConsumptionKwh
+				v.Totals.GridImportKwh += card.Today.GridImportKwh
+				v.Totals.GridExportKwh += card.Today.GridExportKwh
+			}
+			v.TotalsD7.ProductionKwh += card.D7.ProductionKwh
+			v.TotalsD7.ConsumptionKwh += card.D7.ConsumptionKwh
+			v.TotalsD30.ProductionKwh += card.D30.ProductionKwh
+			v.TotalsD30.ConsumptionKwh += card.D30.ConsumptionKwh
+		}
+		if !c.FetchedAt.IsZero() {
+			card.LastUpdate = c.FetchedAt.Format("15:04")
+		}
+		v.Cards = append(v.Cards, card)
+	}
+	v.Totals.ProductionKwh = roundTo(v.Totals.ProductionKwh, 2)
+	v.Totals.ConsumptionKwh = roundTo(v.Totals.ConsumptionKwh, 2)
+	v.Totals.GridImportKwh = roundTo(v.Totals.GridImportKwh, 2)
+	v.Totals.GridExportKwh = roundTo(v.Totals.GridExportKwh, 2)
+	v.TotalsD7.ProductionKwh = roundTo(v.TotalsD7.ProductionKwh, 2)
+	v.TotalsD7.ConsumptionKwh = roundTo(v.TotalsD7.ConsumptionKwh, 2)
+	v.TotalsD30.ProductionKwh = roundTo(v.TotalsD30.ProductionKwh, 2)
+	v.TotalsD30.ConsumptionKwh = roundTo(v.TotalsD30.ConsumptionKwh, 2)
+
+	_ = HubPage(v).Render(r.Context(), w)
+}
+
+func (u *UI) handleHubSites(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	if !u.isAdmin(userID) {
+		http.Redirect(w, r, "/", http.StatusFound)
+		return
+	}
+	lang := u.userLang(userID)
+	p := u.baseProps(r, userID, "/hub", "")
+	p.Title = T(lang, "hub.sitesTitle")
+
+	v := hubView{pageProps: p, IsAdmin: true, Saved: r.URL.Query().Get("saved") == "1", Deleted: r.URL.Query().Get("deleted") == "1"}
+	if u.HubSites != nil {
+		sites, err := u.HubSites.List()
+		if err != nil {
+			v.Error = err.Error()
+		} else {
+			v.Sites = sites
+		}
+	}
+	switch r.URL.Query().Get("test") {
+	case "ok":
+		v.TestMsg = r.URL.Query().Get("detail")
+	case "fail":
+		v.TestFail = r.URL.Query().Get("detail")
+	}
+	_ = HubSitesPage(v).Render(r.Context(), w)
+}
+
+func (u *UI) handleHubSiteCreate(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	if !u.isAdmin(userID) || u.HubSites == nil {
+		http.Redirect(w, r, "/", http.StatusFound)
+		return
+	}
+	_, err := u.HubSites.Create(hub.SaveInput{
+		Name:    r.PostFormValue("name"),
+		URL:     r.PostFormValue("url"),
+		Token:   r.PostFormValue("token"),
+		Color:   r.PostFormValue("color"),
+		Enabled: r.PostFormValue("enabled") == "on",
+	})
+	if err != nil {
+		http.Redirect(w, r, "/hub/sites?test=fail&detail="+queryEscape(err.Error()), http.StatusFound)
+		return
+	}
+	http.Redirect(w, r, "/hub/sites?saved=1", http.StatusFound)
+}
+
+func (u *UI) handleHubSiteUpdate(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	if !u.isAdmin(userID) || u.HubSites == nil {
+		http.Redirect(w, r, "/", http.StatusFound)
+		return
+	}
+	_, err := u.HubSites.Update(chi.URLParam(r, "id"), hub.SaveInput{
+		Name:    r.PostFormValue("name"),
+		URL:     r.PostFormValue("url"),
+		Token:   r.PostFormValue("token"),
+		Color:   r.PostFormValue("color"),
+		Enabled: r.PostFormValue("enabled") == "on",
+	})
+	if err != nil {
+		http.Redirect(w, r, "/hub/sites?test=fail&detail="+queryEscape(err.Error()), http.StatusFound)
+		return
+	}
+	http.Redirect(w, r, "/hub/sites?saved=1", http.StatusFound)
+}
+
+func (u *UI) handleHubSiteDelete(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	if !u.isAdmin(userID) || u.HubSites == nil {
+		http.Redirect(w, r, "/", http.StatusFound)
+		return
+	}
+	if err := u.HubSites.Delete(chi.URLParam(r, "id")); err != nil {
+		http.Redirect(w, r, "/hub/sites?test=fail&detail="+queryEscape(err.Error()), http.StatusFound)
+		return
+	}
+	http.Redirect(w, r, "/hub/sites?deleted=1", http.StatusFound)
+}
+
+// handleHubSiteTest asks one installation for its summary and reports back
+// through the URL, so the page stays a plain form with a redirect.
+func (u *UI) handleHubSiteTest(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	if !u.isAdmin(userID) || u.HubSites == nil {
+		http.Redirect(w, r, "/", http.StatusFound)
+		return
+	}
+	url, token, err := u.HubSites.Credentials(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Redirect(w, r, "/hub/sites?test=fail&detail="+queryEscape(err.Error()), http.StatusFound)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	sum, err := hub.Fetch(ctx, nil, url, token)
+	if err != nil {
+		http.Redirect(w, r, "/hub/sites?test=fail&detail="+queryEscape(err.Error()), http.StatusFound)
+		return
+	}
+	detail := sum.Site.Name + " (" + sum.Site.Version + ")"
+	http.Redirect(w, r, "/hub/sites?test=ok&detail="+queryEscape(detail), http.StatusFound)
+}
+
+func (u *UI) isAdmin(userID string) bool {
+	if userID == "" {
+		return false
+	}
+	usr, err := u.DB.GetUserByID(userID)
+	return err == nil && usr != nil && usr.Role == "admin"
+}
+
+func roundTo(v float64, digits int) float64 {
+	f := math.Pow(10, float64(digits))
+	return math.Round(v*f) / f
+}
+
+func queryEscape(s string) string { return url.QueryEscape(s) }

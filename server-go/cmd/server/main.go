@@ -17,8 +17,10 @@ import (
 	"helios-server/internal/db"
 	"helios-server/internal/extensions"
 	"helios-server/internal/ha"
+	hubpkg "helios-server/internal/hub"
 	"helios-server/internal/install"
 	"helios-server/internal/push"
+	"helios-server/internal/secrets"
 	"helios-server/internal/solar"
 	"helios-server/internal/sse"
 	"helios-server/internal/web"
@@ -174,11 +176,20 @@ func main() {
 	srv := api.NewServer(a, database, cfg.DataDir, sol, haReader, ext, extStore, extHA, prices, store)
 	srv.Push = pushSvc
 	srv.SSE = hub
+	cipher, err := secrets.LoadOrCreate(cfg.DataDir)
+	if err != nil {
+		log.Fatalf("secrets: %v", err)
+	}
+	srv.Hub = &hubpkg.Registry{DB: database, Cipher: cipher}
+	srv.Board = hubpkg.NewBoard()
 
 	// La UI es la de templ: la SPA React se retiró (ya no hay vuelta atrás).
 	ui := web.New(a, database, sol, haReader, store, extStore, ext, extHA, prices, hub)
 	ui.DataDir = cfg.DataDir
 	ui.Push = pushSvc
+	ui.HubSites = srv.Hub
+	ui.Board = srv.Board
+	ui.HubMode = cfg.IsHub()
 	// Las fotos heredadas del React solo se escalaron: recorta el aire
 	// sobrante una vez para que ocupen el alto de la tarjeta.
 	ui.OptimizeStoredChargerImages()

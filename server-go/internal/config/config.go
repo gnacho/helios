@@ -13,6 +13,10 @@ type Config struct {
 	DBPath  string
 	DataDir string
 
+	// Mode is "installation" (default) or "hub". A hub has no site of its own:
+	// its landing page is the aggregated board.
+	Mode string
+
 	HAOSURL           string
 	HAOSToken         string
 	HAOSAllowInsecure bool
@@ -91,10 +95,16 @@ func Load() (*Config, error) {
 		haosURL = "http://192.168.10.244:8123"
 	}
 
+	mode := strings.ToLower(strings.TrimSpace(os.Getenv("HELIOS_MODE")))
+	if mode != "hub" {
+		mode = "installation"
+	}
+
 	return &Config{
 		Port:      port,
 		DBPath:    dbPath,
 		DataDir:   dataDir,
+		Mode:      mode,
 		HAOSURL:   haosURL,
 		HAOSToken: os.Getenv("HAOS_TOKEN"),
 
@@ -112,3 +122,7 @@ func Load() (*Config, error) {
 		VAPIDSubject:    os.Getenv("VAPID_SUBJECT"),
 	}, nil
 }
+
+// IsHub reports whether this instance is the aggregated hub instead of an
+// installation.
+func (c *Config) IsHub() bool { return c.Mode == "hub" }

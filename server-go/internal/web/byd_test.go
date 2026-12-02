@@ -61,8 +61,8 @@ func TestBydSignalMapFormatting(t *testing.T) {
 		Soc: &soc, RangeKm: &rangeKm, OdometerKm: &odo, PowerKw: &power,
 		Locked: &locked, ChargeToFullOn: &ctf,
 		Lat: &lat, Lon: &lon,
-		ScheduleStart: &start,
-		Tires:         extensions.BydTires{Fl: &fl, Fr: &fr, Rl: &rl, Rr: &rr},
+		ScheduleStart:     &start,
+		Tires:             extensions.BydTires{Fl: &fl, Fr: &fr, Rl: &rl, Rr: &rr},
 		ConsumptionRecent: &cons,
 	}
 	s := bydSignalMap("es", &live)
@@ -95,25 +95,25 @@ func TestBydSignalMapFormatting(t *testing.T) {
 
 func bydStubStates() map[string]ha.EntityState {
 	return map[string]ha.EntityState{
-		"sensor.byd_atto_3_nivel_de_bateria":    {State: "72.4"},
-		"sensor.byd_atto_3_autonomia":           {State: "410"},
-		"sensor.byd_atto_3_cuentakilometros":    {State: "12345.6"},
-		"sensor.byd_atto_3_battery_power":       {State: "45300"},
-		"binary_sensor.byd_atto_3_cargando":     {State: "on"},
-		"binary_sensor.byd_atto_3_enchufe":      {State: "on"},
-		"binary_sensor.byd_atto_3_en_linea":     {State: "on"},
-		"binary_sensor.byd_atto_3_bloqueado":    {State: "off"},
-		"binary_sensor.byd_atto_3_puertas_abiertas":  {State: "off"},
-		"binary_sensor.byd_atto_3_ventanas_abiertas": {State: "off"},
-		"sensor.byd_atto_3_temperatura_de_la_cabina": {State: "21.5"},
-		"sensor.byd_atto_3_temperatura_exterior":     {State: "14.2"},
-		"sensor.byd_atto_3_presion_neumatico_delantero_izquierdo":  {State: "2.45"},
-		"sensor.byd_atto_3_presion_neumatico_delantero_derecho":    {State: "2.5"},
-		"sensor.byd_atto_3_presion_neumatico_trasero_izquierdo":    {State: "2.4"},
-		"sensor.byd_atto_3_presion_neumatico_trasero_derecho":      {State: "2.48"},
-		"device_tracker.byd_atto_3_ubicacion": {State: "home", Attributes: map[string]any{"latitude": 39.47, "longitude": -0.75}},
-		"time.byd_atto_3_start_time":          {State: "08:00:00"},
-		"switch.byd_atto_3_charge_to_full":    {State: "off"},
+		"sensor.byd_atto_3_nivel_de_bateria":                      {State: "72.4"},
+		"sensor.byd_atto_3_autonomia":                             {State: "410"},
+		"sensor.byd_atto_3_cuentakilometros":                      {State: "12345.6"},
+		"sensor.byd_atto_3_battery_power":                         {State: "45300"},
+		"binary_sensor.byd_atto_3_cargando":                       {State: "on"},
+		"binary_sensor.byd_atto_3_enchufe":                        {State: "on"},
+		"binary_sensor.byd_atto_3_en_linea":                       {State: "on"},
+		"binary_sensor.byd_atto_3_bloqueado":                      {State: "off"},
+		"binary_sensor.byd_atto_3_puertas_abiertas":               {State: "off"},
+		"binary_sensor.byd_atto_3_ventanas_abiertas":              {State: "off"},
+		"sensor.byd_atto_3_temperatura_de_la_cabina":              {State: "21.5"},
+		"sensor.byd_atto_3_temperatura_exterior":                  {State: "14.2"},
+		"sensor.byd_atto_3_presion_neumatico_delantero_izquierdo": {State: "2.45"},
+		"sensor.byd_atto_3_presion_neumatico_delantero_derecho":   {State: "2.5"},
+		"sensor.byd_atto_3_presion_neumatico_trasero_izquierdo":   {State: "2.4"},
+		"sensor.byd_atto_3_presion_neumatico_trasero_derecho":     {State: "2.48"},
+		"device_tracker.byd_atto_3_ubicacion":                     {State: "home", Attributes: map[string]any{"latitude": 39.47, "longitude": -0.75}},
+		"time.byd_atto_3_start_time":                              {State: "08:00:00"},
+		"switch.byd_atto_3_charge_to_full":                        {State: "off"},
 	}
 }
 
@@ -203,10 +203,10 @@ func TestCochePageRendersSkeletonWithoutHA(t *testing.T) {
 }
 
 func TestNavEntriesIncludeCoche(t *testing.T) {
-	if got := navEntriesFor(false, false); len(got) != 4 {
+	if got := navEntriesFor(false, false, false, false); len(got) != 4 {
 		t.Fatalf("sin módulos: %d entradas", len(got))
 	}
-	items := navEntriesFor(false, true)
+	items := navEntriesFor(false, true, false, false)
 	last := items[len(items)-1]
 	if last.Path != "/coche" || last.IconKey != "carSide" {
 		t.Fatalf("última entrada = %+v", last)

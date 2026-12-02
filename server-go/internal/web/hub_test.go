@@ -1,0 +1,280 @@
+package web
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+
+	"helios-server/internal/hub"
+	"helios-server/internal/secrets"
+)
+
+func hubTestUI(t *testing.T) *UI {
+	t.Helper()
+	u, _ := ajustesTestUI(t)
+	key := make([]byte, 32)
+	cipher, err := secrets.New(key)
+	if err != nil {
+		t.Fatalf("cipher: %v", err)
+	}
+	u.HubSites = &hub.Registry{DB: u.DB, Cipher: cipher}
+	u.Board = hub.NewBoard()
+	return u
+}
+
+func hubRouter(u *UI) *chi.Mux {
+	r := chi.NewRouter()
+	u.Mount(r)
+	r.NotFound(u.NotFound)
+	return r
+}
+
+func sampleSummary() *hub.Summary {
+	return &hub.Summary{
+		Contract: hub.Contract,
+		Site:     hub.SiteInfo{Name: "Casa", Version: "1.4.0"},
+		Today: &hub.Day{
+			Date: "2026-12-02", ProductionKwh: 7.5, ConsumptionKwh: 9.2,
+			GridImportKwh: 3.1, GridExportKwh: 1.4, AutoconsumoPct: 81.3,
+		},
+		Live: &hub.Live{Soc: 76, HaOnline: true},
+		Windows: map[string]hub.Window{
+			"7":  {From: "2026-11-26", To: "2026-12-02", ProductionKwh: 52.1, ConsumptionKwh: 64.3, DaysWithData: 7},
+			"30": {From: "2026-11-03", To: "2026-12-02", ProductionKwh: 220.5, ConsumptionKwh: 300.2, DaysWithData: 30},
+		},
+	}
+}
+
+func TestHubPageEmptyWithoutRegistry(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	rec := ajustesGetPath(t, r, cookie, "/hub")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "No hay instalaciones registradas") {
+		t.Fatal("falta el estado vacío")
+	}
+	// Sin instalaciones el hub no aparece en la navegación.
+	rec = ajustesGetPath(t, r, cookie, "/")
+	if strings.Contains(rec.Body.String(), `href="/hub"`) {
+		t.Fatal("el hub no debe salir en la navegación sin instalaciones")
+	}
+}
+
+func TestHubPageCardsAndNav(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	if _, err := u.HubSites.Create(hub.SaveInput{Name: "Casa", URL: "http://casa", Token: "t", Color: "#0af", Enabled: true}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	u.Board.SetFetch(func(context.Context, *http.Client, string, string) (*hub.Summary, error) {
+		return sampleSummary(), nil
+	})
+
+	rec := ajustesGetPath(t, r, cookie, "/hub")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"Casa", "En línea", "7,5", "9,2", "81,3", "Abrir instalación", `href="http://casa"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("falta %q en el tablero", want)
+		}
+	}
+	// Con una instalación, el hub aparece en la navegación.
+	rec = ajustesGetPath(t, r, cookie, "/")
+	if !strings.Contains(rec.Body.String(), `href="/hub"`) {
+		t.Fatal("el hub debería salir en la navegación")
+	}
+}
+
+func TestHubPageOfflineIsHonest(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	if _, err := u.HubSites.Create(hub.SaveInput{Name: "Caída", URL: "http://caida", Token: "t", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	u.Board.SetFetch(func(context.Context, *http.Client, string, string) (*hub.Summary, error) {
+		return nil, context.DeadlineExceeded
+	})
+
+	rec := ajustesGetPath(t, r, cookie, "/hub")
+	body := rec.Body.String()
+	if !strings.Contains(body, "Sin conexión") {
+		t.Fatal("la tarjeta caída debe decirlo")
+	}
+	if strings.Contains(body, "0 kWh") {
+		t.Fatal("una instalación caída no debe pintar ceros como si fueran datos")
+	}
+}
+
+func TestHubSitesOnlyAdmin(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "pepe", "password2")
+
+	rec := ajustesGetPath(t, r, cookie, "/hub/sites")
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/" {
+		t.Fatalf("un usuario normal debería ser redirigido: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	rec = ajustesPostForm(t, r, cookie, "/hub/sites", url.Values{"name": {"X"}, "url": {"http://x"}, "token": {"t"}})
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/" {
+		t.Fatalf("un usuario normal no debe dar de alta: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	if n, _ := u.HubSites.Count(); n != 0 {
+		t.Fatalf("se ha colado una instalación: %d", n)
+	}
+}
+
+func TestHubSiteCreateUpdateDelete(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	rec := ajustesPostForm(t, r, cookie, "/hub/sites", url.Values{
+		"name": {"Casa"}, "url": {"http://casa"}, "token": {"hx_abc_def"}, "color": {"#0af"}, "enabled": {"on"},
+	})
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/hub/sites?saved=1" {
+		t.Fatalf("create = %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	sites, _ := u.HubSites.List()
+	if len(sites) != 1 || !sites[0].HasToken || !sites[0].Enabled {
+		t.Fatalf("registro = %+v", sites)
+	}
+
+	rec = ajustesPostForm(t, r, cookie, "/hub/sites/"+sites[0].ID, url.Values{
+		"name": {"Vivienda"}, "url": {"http://casa:8080"},
+	})
+	if rec.Code != http.StatusFound {
+		t.Fatalf("update = %d", rec.Code)
+	}
+	got, _ := u.HubSites.Get(sites[0].ID)
+	if got.Name != "Vivienda" || got.URL != "http://casa:8080" || got.Enabled || !got.HasToken {
+		t.Fatalf("tras editar = %+v", got)
+	}
+
+	rec = ajustesPostForm(t, r, cookie, "/hub/sites/"+sites[0].ID+"/delete", nil)
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/hub/sites?deleted=1" {
+		t.Fatalf("delete = %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	if n, _ := u.HubSites.Count(); n != 0 {
+		t.Fatalf("quedan %d", n)
+	}
+}
+
+func TestHubSiteCreateRejectsBadURL(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	rec := ajustesPostForm(t, r, cookie, "/hub/sites", url.Values{
+		"name": {"Mala"}, "url": {"no-es-una-url"}, "token": {"t"},
+	})
+	loc := rec.Header().Get("Location")
+	if rec.Code != http.StatusFound || !strings.HasPrefix(loc, "/hub/sites?test=fail") {
+		t.Fatalf("create malo = %d %s", rec.Code, loc)
+	}
+	if n, _ := u.HubSites.Count(); n != 0 {
+		t.Fatalf("se ha guardado: %d", n)
+	}
+}
+
+func TestHubSiteTestReportsResult(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"contract":1,"site":{"name":"Casa","version":"1.4.0"},"today":null,"live":null,"windows":{}}`))
+	}))
+	defer fake.Close()
+
+	site, err := u.HubSites.Create(hub.SaveInput{Name: "Casa", URL: fake.URL, Token: "t", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := ajustesPostForm(t, r, cookie, "/hub/sites/"+site.ID+"/test", nil)
+	loc := rec.Header().Get("Location")
+	decoded, err := url.QueryUnescape(loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(loc, "test=ok") || !strings.Contains(decoded, "Casa") {
+		t.Fatalf("test = %s", decoded)
+	}
+	// La página pinta el resultado.
+	rec = ajustesGetPath(t, r, cookie, loc)
+	if !strings.Contains(rec.Body.String(), "Conexión correcta") {
+		t.Fatal("falta el mensaje de conexión correcta")
+	}
+}
+
+func TestHubModeHidesInstallation(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	// La raíz es el resumen.
+	rec := ajustesGetPath(t, r, cookie, "/")
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/hub" {
+		t.Fatalf("raíz = %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	for _, path := range []string{"/inversores", "/bateria", "/historico", "/cargador", "/coche"} {
+		rec = ajustesGetPath(t, r, cookie, path)
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/hub" {
+			t.Fatalf("%s = %d %s", path, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+
+	// El tablero no ofrece las páginas de la instalación.
+	rec = ajustesGetPath(t, r, cookie, "/hub")
+	body := rec.Body.String()
+	for _, hidden := range []string{`href="/inversores"`, `href="/bateria"`, `href="/historico"`, `href="/cargador"`} {
+		if strings.Contains(body, hidden) {
+			t.Fatalf("el hub no debe enlazar %s", hidden)
+		}
+	}
+	if !strings.Contains(body, `href="/hub"`) {
+		t.Fatal("falta la entrada del hub en la navegación")
+	}
+
+	// Los ajustes no muestran topología, conexión, extensiones ni precios.
+	rec = ajustesGetPath(t, r, cookie, "/ajustes")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("ajustes = %d", rec.Code)
+	}
+	ajustes := rec.Body.String()
+	if !strings.Contains(ajustes, "Instalaciones del hub") {
+		t.Fatal("los ajustes del hub deben ofrecer el registro de instalaciones")
+	}
+	for _, hidden := range []string{"Topología", "Conexión con Home Assistant", "Extensiones", "Precios"} {
+		if strings.Contains(ajustes, hidden) {
+			t.Fatalf("los ajustes del hub no deben mostrar %q", hidden)
+		}
+	}
+}
+
+func TestInstallationModeKeepsPages(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+	rec := ajustesGetPath(t, r, cookie, "/bateria")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("una instalación debe seguir sirviendo /bateria: %d", rec.Code)
+	}
+}

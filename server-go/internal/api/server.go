@@ -12,6 +12,7 @@ import (
 	"helios-server/internal/auth"
 	"helios-server/internal/db"
 	"helios-server/internal/extensions"
+	"helios-server/internal/hub"
 	"helios-server/internal/install"
 	"helios-server/internal/push"
 	"helios-server/internal/solar"
@@ -30,6 +31,8 @@ type Server struct {
 	SSE      http.Handler
 	Prices   solar.PriceConfig
 	Install  *install.Store
+	Hub      *hub.Registry
+	Board    *hub.Board
 	UI       *web.UI
 	dataDir  string
 }
@@ -103,6 +106,8 @@ func (s *Server) Routes() chi.Router {
 		r.Get("/api/solar/live", s.handleSolarLive)
 		r.Get("/api/solar/day", s.handleSolarDay)
 		r.Get("/api/solar/kpis", s.handleSolarKpis)
+		// Contrato para un hub: resumen de esta instalación, sin series propias.
+		r.Get("/api/site/summary", s.handleSiteSummary)
 		r.Get("/api/solar/history", s.handleSolarHistory)
 
 		r.Get("/api/install", s.handleGetInstall)
@@ -127,6 +132,15 @@ func (s *Server) Routes() chi.Router {
 		r.Delete("/api/push/unsubscribe", s.handlePushUnsubscribe)
 		r.Get("/api/push/preferences", s.handleGetPushPreferences)
 		r.Put("/api/push/preferences", s.handlePutPushPreferences)
+
+		// Hub: registro de instalaciones y tablero agregado. En una instalación
+		// sin registro el listado sale vacío y no se pinta nada.
+		r.Get("/api/hub/sites", s.handleHubSites)
+		r.Post("/api/hub/sites", s.handleHubSiteCreate)
+		r.Put("/api/hub/sites/{id}", s.handleHubSiteUpdate)
+		r.Delete("/api/hub/sites/{id}", s.handleHubSiteDelete)
+		r.Post("/api/hub/test", s.handleHubTest)
+		r.Get("/api/hub/summary", s.handleHubSummary)
 	})
 
 	// UI: páginas HTML, assets propios y auth de página.

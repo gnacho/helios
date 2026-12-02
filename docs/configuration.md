@@ -24,6 +24,7 @@ accepts it too, which is what this document describes.
 | `HELIOS_DATA_DIR` | `~/.local/share/helios` | Where the database lives. `DATA_DIR` is still accepted for compatibility with the old Node deployment. |
 | `HELIOS_DB_PATH` | `<data dir>/helios.db` | Full path to the SQLite file, when you want it somewhere else. |
 | `PORT` | `8080` | HTTP port. |
+| `HELIOS_MODE` | `installation` | `installation` behaves as always. `hub` turns the instance into an aggregator: the landing page is the board `/hub` and the installation pages are not served. |
 | `SESSION_SECRET` | empty | Secret used to sign session cookies. If it changes, every open session is invalidated. |
 | `TRUSTED_PROXIES` | empty | Comma-separated IPs or CIDR ranges of reverse proxies. Empty means `X-Forwarded-For` is ignored and the direct peer address is used. Behind a proxy, set it to the proxy address so login rate limiting sees the real client IP. The proxy must also preserve the original `Host` header: mutating browser requests are rejected when `Origin` or `Referer` points to a different host. |
 | `AUTH_USER` / `AUTH_PASS` | empty | Only used to create the first admin account on an empty database. Ignored once a user exists. |
