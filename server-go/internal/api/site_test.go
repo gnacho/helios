@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -166,7 +167,8 @@ func TestSiteSummaryAcceptsReadToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const prefix, secret = "a1b2c3d4e5f6", "0123456789abcdef0123"
+	// Formato válido de token, contenido de mentira y entropía baja.
+	prefix, secret := strings.Repeat("ab", 6), strings.Repeat("cd", 12)
 	if _, err := d.CreateAPIToken(user.ID, "hub", prefix, auth.HashTokenSecret(secret), "read", 0); err != nil {
 		t.Fatalf("token: %v", err)
 	}

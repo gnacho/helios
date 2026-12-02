@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,7 +18,9 @@ import (
 	"helios-server/internal/web"
 )
 
-const hubToken = "hx_a1b2c3d4e5f6_0123456789abcdef0123"
+// Token de mentira, de entropía baja a propósito: no es un secreto y no debe
+// parecerlo a un escáner.
+var hubToken = "hx_" + strings.Repeat("ab", 6) + "_" + strings.Repeat("cd", 12)
 
 // fakeInstallation answers the summary contract and checks the bearer token.
 func fakeInstallation(t *testing.T) *httptest.Server {

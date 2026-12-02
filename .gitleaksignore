@@ -1,0 +1,5 @@
+# Falsos positivos del commit 4fd0a66: tokens de mentira en tests del hub.
+# Se cambiaron a cadenas de baja entropía en el commit siguiente; estas huellas
+# silencian el escaneo del historial.
+4fd0a6666da85553e16ef22f7b3a1eb35fc1a5cb:server-go/internal/api/hub_test.go:generic-api-key:20
+4fd0a6666da85553e16ef22f7b3a1eb35fc1a5cb:server-go/internal/api/site_test.go:generic-api-key:169
