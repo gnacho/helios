@@ -58,13 +58,13 @@ func invHistLink(v inversoresView) string {
 	return u
 }
 
-// invTabsTop is the tab row of the page. The per-inverter history is the last
-// entry of the same row (it follows the active tab), so the page has a single
-// segmented control. It only appears as the plain bar when there is a single
-// inverter (no comparison tab).
+// invTabsTop is the tab row of the page: the segmented control on the left and,
+// on the same row but as its own widget (it navigates to another page instead
+// of swapping the panel), the per-inverter history aligned to the right. It
+// follows the active tab, so the history opens with that inverter fixed.
 templ invTabsTop(v inversoresView) {
-	<div data-swipe-tabs class="sticky top-14 z-30 -mx-4 bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] px-4 py-2 backdrop-blur-[16px] lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-		<div class="flex h-10 w-full items-center gap-1 overflow-x-auto rounded-full border border-app bg-surface p-1 no-scrollbar lg:w-fit" role="tablist" aria-label={ T(v.Lang, "inversores.tabAria") }>
+	<div data-swipe-tabs class="sticky top-14 z-30 -mx-4 flex items-center gap-2 bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] px-4 py-2 backdrop-blur-[16px] lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+		<div class="flex h-10 min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-full border border-app bg-surface p-1 no-scrollbar lg:flex-none" role="tablist" aria-label={ T(v.Lang, "inversores.tabAria") }>
 			for _, tb := range v.Tabs {
 				<a
 					href={ templ.URL("/inversores?inv=" + tb.Key) }
@@ -88,21 +88,19 @@ templ invTabsTop(v inversoresView) {
 					</span>
 				</a>
 			}
-			<!-- Histórico por inversor: ultima entrada de la misma fila. No
-			     entra en el deslizador (abre otra pagina) y hereda el inversor
-			     de la pestana activa. -->
-			<a
-				href={ templ.URL(invHistLink(v)) }
-				data-no-swipe
-				class="relative flex h-full flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium text-faint transition-colors hover:text-muted lg:flex-none"
-				aria-label={ T(v.Lang, "invhistorico.open") }
-			>
-				<span class="relative z-10 flex items-center gap-1.5">
-					@iconHistory("h-3.5 w-3.5")
-					{ T(v.Lang, "invhistorico.historyTab") }
-				</span>
-			</a>
 		</div>
+		<!-- Histórico por inversor: misma fila, widget aparte y a la derecha.
+		     Lleva a otra pagina (no cambia el panel), asi que no es una
+		     pestana del control segmentado ni entra en el deslizador. -->
+		<a
+			href={ templ.URL(invHistLink(v)) }
+			data-no-swipe
+			class="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-app bg-surface px-3 text-xs font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-app"
+			aria-label={ T(v.Lang, "invhistorico.open") }
+		>
+			@iconHistory("h-3.5 w-3.5")
+			<span class="hidden sm:inline">{ T(v.Lang, "invhistorico.historyTab") }</span>
+		</a>
 	</div>
 }
 
