@@ -799,7 +799,6 @@ type historicoView struct {
 	Palette Palette
 
 	Period     Period
-	Subtitle   string
 	ChartTitle string
 	IsDay      bool
 	Empty      bool
@@ -865,7 +864,6 @@ func (u *UI) buildHistoricoView(r *http.Request) historicoView {
 		pageProps:   p,
 		Palette:     pal,
 		Period:      period,
-		Subtitle:    periodSubtitle(period, anchor, lang),
 		IsDay:       period == PeriodDia,
 		Selector:    buildPeriodSelector(lang, period, anchor, today, revNum),
 		BackToToday: histURL(period, initialAnchor(period, today)),

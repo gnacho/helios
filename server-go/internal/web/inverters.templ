@@ -91,7 +91,10 @@ templ invTabsTop(v inversoresView) {
 		</div>
 		<!-- Histórico por inversor: misma fila, widget aparte y a la derecha.
 		     Lleva a otra pagina (no cambia el panel), asi que no es una
-		     pestana del control segmentado ni entra en el deslizador. -->
+		     pestana del control segmentado ni entra en el deslizador. Con un
+		     solo inversor no aporta nada (no hay nada que comparar), asi que
+		     no se pinta. -->
+		if v.Multi {
 		<a
 			href={ templ.URL(invHistLink(v)) }
 			data-no-swipe
@@ -101,6 +104,7 @@ templ invTabsTop(v inversoresView) {
 			@iconHistory("h-3.5 w-3.5")
 			<span class="hidden sm:inline">{ T(v.Lang, "invhistorico.historyTab") }</span>
 		</a>
+		}
 	</div>
 }
 

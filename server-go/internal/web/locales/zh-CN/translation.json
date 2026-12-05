@@ -865,6 +865,7 @@
     "shareEmpty": "该时段没有记录发电量。",
     "dayMark": "今天",
     "rowTotal": "当日合计",
-    "historyTab": "历史"
+    "historyTab": "历史",
+    "chartSubDay": "当天每台逆变器的功率。"
   }
 }

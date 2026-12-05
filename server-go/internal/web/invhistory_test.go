@@ -169,7 +169,6 @@ func TestInvHistoricoPageWithData(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"Histórico por inversor",
 		"Reparto entre inversores",
 		"Reparto entre inversores",
 		"Producción total",
@@ -209,7 +208,7 @@ func TestInvHistoricoInSpaNav(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"invh-body", "Histórico por inversor"} {
+	for _, want := range []string{"invh-body", "Producción por inversor"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("la navegación sin recargar no trae %q", want)
 		}

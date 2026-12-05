@@ -868,6 +868,7 @@
     "shareEmpty": "Sin producción registrada en este periodo.",
     "dayMark": "Hoy",
     "rowTotal": "Total del día",
-    "historyTab": "Histórico"
+    "historyTab": "Histórico",
+    "chartSubDay": "Potencia de cada inversor a lo largo del día."
   }
 }

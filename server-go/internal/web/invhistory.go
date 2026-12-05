@@ -675,7 +675,6 @@ func (u *UI) buildInvHistoryView(r *http.Request) invHistoryView {
 	v.Invs = invs
 	v.FixKey = fixKey
 	v.Selector = buildInvHistSelector(lang, period, anchor, today, revNum, fixKey)
-	v.Subtitle = periodSubtitle(period, anchor, lang)
 	v.TodayAnchor = initialAnchor(period, today)
 
 	days := rowsInWindow(period, anchor, hist)

@@ -16,12 +16,8 @@ templ invHistoryBody(v invHistoryView) {
 	<div id="invh-body">
 		<div id={ "invh-rev-" + v.Rev } class={ "flex w-full flex-col gap-4 lg:gap-5", v.RevClass }>
 			<header class="flex flex-wrap items-center gap-3">
-				<div class="mr-auto">
-					<h1 class="font-display text-2xl font-semibold tracking-[-0.01em] text-app">{ T(v.Lang, "invhistorico.title") }</h1>
-					<p class="text-sm capitalize text-muted">{ v.Subtitle }</p>
-				</div>
 				<a href="/inversores" class="inline-flex h-9 items-center gap-1.5 rounded-full border border-app bg-surface px-3.5 text-[13px] font-semibold text-muted transition-colors hover:text-app">
-					@iconArrowLeftRight("h-3.5 w-3.5")
+					@iconChevronLeft("h-3.5 w-3.5")
 					{ T(v.Lang, "inversores.title") }
 				</a>
 			</header>
@@ -177,13 +173,9 @@ templ invHistChartCard(v invHistoryView) {
 		<div class="flex flex-wrap items-center gap-2 px-4 pb-2 pt-4 sm:px-5">
 			<div class="mr-auto">
 				<h2 class="text-[15px] font-semibold text-app">{ T(v.Lang, "invhistorico.chartTitle") }</h2>
-				<p class="text-xs capitalize text-faint">
-					if v.IsDay {
-						{ T(v.Lang, "invhistorico.powerCurves") }
-					} else {
-						{ v.Subtitle }
-					}
-				</p>
+				if v.IsDay {
+					<p class="text-xs text-faint">{ T(v.Lang, "invhistorico.chartSubDay") }</p>
+				}
 			</div>
 			for _, inv := range v.Invs {
 				<span class="inline-flex items-center gap-1.5 text-xs text-muted">
@@ -223,7 +215,6 @@ templ invHistDayCard(v invHistoryView) {
 		<div class="flex flex-wrap items-center gap-2 px-4 pb-2 pt-4 sm:px-5">
 			<div class="mr-auto">
 				<h2 class="text-[15px] font-semibold text-app">{ T(v.Lang, "invhistorico.powerCurves") }</h2>
-				<p class="text-xs capitalize text-faint">{ v.Subtitle }</p>
 			</div>
 			for _, inv := range v.Invs {
 				<span class="inline-flex items-center gap-1.5 text-xs text-muted">
@@ -328,7 +319,6 @@ templ invHistShareCard(v invHistoryView) {
 		<div class="flex flex-wrap items-center gap-2 px-4 pb-2 pt-4 sm:px-5">
 			<div class="mr-auto">
 				<h2 class="text-[15px] font-semibold text-app">{ T(v.Lang, "invhistorico.shareTitle") }</h2>
-				<p class="text-xs capitalize text-faint">{ v.Subtitle }</p>
 			</div>
 		</div>
 		<div class="flex flex-1 flex-col justify-center px-4 pb-3 sm:px-5">

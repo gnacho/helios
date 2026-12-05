@@ -181,6 +181,9 @@ type inversoresView struct {
 	Single      *invSingleView
 	Compare     *invCompareView
 	Note        string
+	// Multi: hay más de un inversor (la página compara y ofrece el histórico
+	// por inversor). Con uno solo la comparativa y ese histórico no aportan.
+	Multi bool
 }
 
 // invPanelView is one tab of the inverters page as painted inside the track.
@@ -252,6 +255,7 @@ func (u *UI) handleInversores(w http.ResponseWriter, r *http.Request) {
 		Signals:   string(sigJSON),
 		Palette:   pal,
 		Note:      T(lang, "inversores.localData"),
+		Multi:     len(metas) > 1,
 	}
 	for _, k := range tabKeys {
 		isCompare := k == "compare"

@@ -868,6 +868,7 @@
     "shareEmpty": "No production recorded in this period.",
     "dayMark": "Today",
     "rowTotal": "Day total",
-    "historyTab": "History"
+    "historyTab": "History",
+    "chartSubDay": "Each inverter's power through the day."
   }
 }
