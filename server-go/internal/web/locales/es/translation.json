@@ -867,6 +867,7 @@
     "shareNoSplit": "Estas filas no guardan el reparto por inversor: solo hay producción total.",
     "shareEmpty": "Sin producción registrada en este periodo.",
     "dayMark": "Hoy",
-    "rowTotal": "Total del día"
+    "rowTotal": "Total del día",
+    "historyTab": "Histórico"
   }
 }

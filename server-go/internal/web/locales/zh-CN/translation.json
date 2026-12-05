@@ -864,6 +864,7 @@
     "shareNoSplit": "这些记录没有逆变器明细，只有总发电量。",
     "shareEmpty": "该时段没有记录发电量。",
     "dayMark": "今天",
-    "rowTotal": "当日合计"
+    "rowTotal": "当日合计",
+    "historyTab": "历史"
   }
 }

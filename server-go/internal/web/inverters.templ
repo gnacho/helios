@@ -10,15 +10,7 @@ templ InversoresPage(v inversoresView) {
 			<!-- Panel activo (inversor o comparativa): /ui/inv parchea solo esto. -->
 			<div id="inv-body" class="flex flex-col gap-4 lg:gap-5">
 				<!--#inv-body-->
-				<div class="-mb-1 flex flex-wrap items-center justify-end gap-2">
-					<a href={ templ.URL(invHistLink(v)) } class="inline-flex h-8 items-center gap-1.5 rounded-full border border-app bg-surface px-3 text-xs font-semibold text-muted transition-colors hover:text-app">
-						@iconHistory("h-3.5 w-3.5")
-						{ T(v.Lang, "invhistorico.open") }
-					</a>
-				</div>
-				if len(v.Tabs) > 1 {
-					@invTabs(v)
-				}
+				@invTabsTop(v)
 				<!-- Track de los paneles: en movil se desliza con el dedo y ya
 				     tiene pintada la vecina; en escritorio solo se ve la activa. -->
 				if len(v.Panels) > 1 {
@@ -66,8 +58,11 @@ func invHistLink(v inversoresView) string {
 	return u
 }
 
-// invTabs is the segmented control (sticky on mobile, like the React page).
-templ invTabs(v inversoresView) {
+// invTabsTop is the tab row of the page. The per-inverter history is the last
+// entry of the same row (it follows the active tab), so the page has a single
+// segmented control. It only appears as the plain bar when there is a single
+// inverter (no comparison tab).
+templ invTabsTop(v inversoresView) {
 	<div data-swipe-tabs class="sticky top-14 z-30 -mx-4 bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] px-4 py-2 backdrop-blur-[16px] lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
 		<div class="flex h-10 w-full items-center gap-1 overflow-x-auto rounded-full border border-app bg-surface p-1 no-scrollbar lg:w-fit" role="tablist" aria-label={ T(v.Lang, "inversores.tabAria") }>
 			for _, tb := range v.Tabs {
@@ -93,6 +88,20 @@ templ invTabs(v inversoresView) {
 					</span>
 				</a>
 			}
+			<!-- Histórico por inversor: ultima entrada de la misma fila. No
+			     entra en el deslizador (abre otra pagina) y hereda el inversor
+			     de la pestana activa. -->
+			<a
+				href={ templ.URL(invHistLink(v)) }
+				data-no-swipe
+				class="relative flex h-full flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium text-faint transition-colors hover:text-muted lg:flex-none"
+				aria-label={ T(v.Lang, "invhistorico.open") }
+			>
+				<span class="relative z-10 flex items-center gap-1.5">
+					@iconHistory("h-3.5 w-3.5")
+					{ T(v.Lang, "invhistorico.historyTab") }
+				</span>
+			</a>
 		</div>
 	</div>
 }

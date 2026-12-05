@@ -867,6 +867,7 @@
     "shareNoSplit": "These rows have no per-inverter split: only total production.",
     "shareEmpty": "No production recorded in this period.",
     "dayMark": "Today",
-    "rowTotal": "Day total"
+    "rowTotal": "Day total",
+    "historyTab": "History"
   }
 }

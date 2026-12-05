@@ -410,9 +410,6 @@
   .mr-auto {
     margin-right: auto;
   }
-  .-mb-1 {
-    margin-bottom: calc(var(--spacing) * -1);
-  }
   .mb-1 {
     margin-bottom: var(--spacing);
   }
