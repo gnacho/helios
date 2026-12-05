@@ -5,6 +5,23 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Added
+
+- **Histórico por inversor.** Página nueva `/inversores/historico`, con el
+  mismo selector de periodo que el histórico (día, semana, mes y año, con
+  flechas y "hoy"): producción de cada inversor en el periodo con barras
+  apiladas, la producción total del día como línea discontinua, tarjetas por
+  inversor con su aportación y el reparto en donut. En el día se pinta además
+  la potencia de cada inversor tomada de la serie del día. Se abre desde el
+  botón "Histórico por inversor" de `/inversores` y conserva el inversor
+  elegido al cambiar de periodo.
+- **Iconos de marca nuevos.** Sol con rayo recortado, en versión clara y
+  oscura: favicon dual (el navegador pinta el que cuadra con su tema), PWA,
+  icono de iOS y el set completo en `helios-icons/`. La landing estrena
+  `favicon.svg`.
+
 ## [1.5.0] - 2026-12-02
 
 ### Added
