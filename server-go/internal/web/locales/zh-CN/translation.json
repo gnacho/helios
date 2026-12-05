@@ -841,5 +841,29 @@
     "deleted": "安装已从中心移除",
     "error": "错误",
     "todayNoData": "今天：暂无数据"
+  },
+  "invhistorico": {
+    "title": "按逆变器查看历史",
+    "subtitle": "每台逆变器的发电量",
+    "open": "按逆变器查看历史",
+    "chartTitle": "每台逆变器发电量",
+    "chartAria": "每台逆变器发电量",
+    "powerCurves": "每台逆变器的功率",
+    "dayAria": "每台逆变器的功率",
+    "totalLine": "总发电量",
+    "total": "合计",
+    "allInverters": "所有逆变器",
+    "bestDay": "最佳日：",
+    "shareTitle": "逆变器占比",
+    "shareAria": "逆变器占比",
+    "shareInsight": "可见期内每台逆变器发电量的占比。",
+    "produced": "按逆变器发电",
+    "summaryAria": "每台逆变器汇总",
+    "emptyDetail": "该时间段内没有记录到逆变器发电量。",
+    "lead": "{{name}} 占该时段发电量的 {{pct}} %（{{kwh}} kWh）。",
+    "shareNoSplit": "这些记录没有逆变器明细，只有总发电量。",
+    "shareEmpty": "该时段没有记录发电量。",
+    "dayMark": "今天",
+    "rowTotal": "当日合计"
   }
 }

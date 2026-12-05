@@ -207,6 +207,8 @@ func (u *UI) pageHandler(path string) http.HandlerFunc {
 		return u.handleDashboard
 	case "/inversores":
 		return u.handleInversores
+	case "/inversores/historico":
+		return u.handleInversoresHistorico
 	case "/bateria":
 		return u.handleBateria
 	case "/historico":
@@ -411,7 +413,7 @@ func (u *UI) mount(r chi.Router) {
 
 	// Root files come from the embed too: the binary is self-contained.
 	for _, name := range []string{
-		"/favicon.svg", "/favicon-32.png", "/apple-touch-icon.png",
+		"/favicon.svg", "/favicon-32.png", "/apple-touch-icon.png", "/helios-icon-dark.svg",
 		"/pwa-icon-192.png", "/pwa-icon-512.png", "/manifest.webmanifest",
 		"/sw.js", "/empty-solar.svg", "/offline.html",
 	} {
@@ -437,6 +439,7 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/ui/historico", u.handleHistoricoPatch)
 		r.Get("/ui/chg", u.handleChgPatch)
 		r.Get("/ui/inv", u.handleInvPatch)
+		r.Get("/ui/inv-historico", u.handleInvHistoryPatch)
 		r.Get("/ui/heat", u.handleHeatMetric)
 		r.Get("/ui/heat-day", u.handleHeatDay)
 		r.Post("/ui/alerts/dismiss", u.handleAlertDismiss)
@@ -444,6 +447,7 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/ui/municipios", u.handleMunicipios)
 
 		r.Get("/inversores", u.handleInversores)
+		r.Get("/inversores/historico", u.handleInversoresHistorico)
 		r.Get("/bateria", u.handleBateria)
 		r.Get("/historico", u.handleHistorico)
 		r.Get("/cargador", u.handleCargador)

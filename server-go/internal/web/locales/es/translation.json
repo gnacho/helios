@@ -844,5 +844,29 @@
     "deleted": "Instalación borrada del hub",
     "error": "Error",
     "todayNoData": "Hoy: sin datos todavía"
+  },
+  "invhistorico": {
+    "title": "Histórico por inversor",
+    "subtitle": "Producción de cada inversor",
+    "open": "Histórico por inversor",
+    "chartTitle": "Producción por inversor",
+    "chartAria": "Producción por inversor",
+    "powerCurves": "Potencia de cada inversor",
+    "dayAria": "Potencia por inversor",
+    "totalLine": "Producción total",
+    "total": "Total",
+    "allInverters": "Todos los inversores",
+    "bestDay": "Mejor día:",
+    "shareTitle": "Reparto entre inversores",
+    "shareAria": "Reparto entre inversores",
+    "shareInsight": "Parte de la producción de cada inversor en el periodo visible.",
+    "produced": "producidos por inversor",
+    "summaryAria": "Resumen por inversor",
+    "emptyDetail": "No hay producción por inversor registrada en este periodo.",
+    "lead": "{{name}} aporta el {{pct}} % de la producción del periodo ({{kwh}} kWh).",
+    "shareNoSplit": "Estas filas no guardan el reparto por inversor: solo hay producción total.",
+    "shareEmpty": "Sin producción registrada en este periodo.",
+    "dayMark": "Hoy",
+    "rowTotal": "Total del día"
   }
 }

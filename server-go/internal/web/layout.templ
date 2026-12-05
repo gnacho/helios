@@ -13,7 +13,11 @@ templ head(p pageProps) {
 	<meta charset="utf-8"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1"/>
 	<title>{ p.Title }</title>
+	<!-- Icono de marca dual: el navegador pinta en la pestana el que el
+	     usuario prefiere (claro con sol sobre fondo claro, oscuro con halo). -->
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+	<link rel="icon" type="image/svg+xml" href="/helios-icon-dark.svg" media="(prefers-color-scheme: dark)"/>
+	<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"/>
 	<!-- PWA: mismo manifest y mismo start_url que la SPA (las paginas templ se
 	     sirven desde /, asi que la app instalada sigue apuntando ahi). -->
 	<link rel="manifest" href="/manifest.webmanifest"/>

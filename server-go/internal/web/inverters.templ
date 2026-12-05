@@ -10,6 +10,12 @@ templ InversoresPage(v inversoresView) {
 			<!-- Panel activo (inversor o comparativa): /ui/inv parchea solo esto. -->
 			<div id="inv-body" class="flex flex-col gap-4 lg:gap-5">
 				<!--#inv-body-->
+				<div class="-mb-1 flex flex-wrap items-center justify-end gap-2">
+					<a href={ templ.URL(invHistLink(v)) } class="inline-flex h-8 items-center gap-1.5 rounded-full border border-app bg-surface px-3 text-xs font-semibold text-muted transition-colors hover:text-app">
+						@iconHistory("h-3.5 w-3.5")
+						{ T(v.Lang, "invhistorico.open") }
+					</a>
+				</div>
 				if len(v.Tabs) > 1 {
 					@invTabs(v)
 				}
@@ -42,6 +48,22 @@ templ InversoresPage(v inversoresView) {
 			</div>
 		</div>
 	}
+}
+
+// invHistLink points at the per-inverter history of the active tab (the
+// comparison tab has no single inverter, so it opens the whole page).
+func invHistLink(v inversoresView) string {
+	key := ""
+	for _, tb := range v.Tabs {
+		if tb.Active && !tb.IsCompare {
+			key = tb.Key
+		}
+	}
+	u := "/inversores/historico"
+	if key != "" {
+		u += "?inv=" + key
+	}
+	return u
 }
 
 // invTabs is the segmented control (sticky on mobile, like the React page).
