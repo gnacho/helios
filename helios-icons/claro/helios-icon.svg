@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Helios">
+<defs>
+<linearGradient id="sun" x1="0.18" y1="0.05" x2="0.82" y2="0.95"><stop offset="0" stop-color="#FCC020"/><stop offset="0.5" stop-color="#FA9E1B"/><stop offset="1" stop-color="#F9710F"/></linearGradient>
+<mask id="bolt"><rect width="512" height="512" fill="#fff"/><path d="M284 132 L172 282 H244 L228 372 L340 222 H268 Z" fill="#000" stroke="#000" stroke-width="38" stroke-linejoin="round"/></mask>
+</defs>
+<rect width="512" height="512" rx="112" fill="#F4F6FA"/>
+  <g fill="url(#sun)">
+    <path d="M452.0 290.0 L518.0 262.0 L452.0 234.0 Z"/>
+    <path d="M439.7 188.2 L482.9 131.0 L411.7 139.8 Z"/>
+    <path d="M378.2 106.3 L387.0 35.1 L329.8 78.3 Z"/>
+    <path d="M182.2 78.3 L125.0 35.1 L133.8 106.3 Z"/>
+    <path d="M100.3 139.8 L29.1 131.0 L72.3 188.2 Z"/>
+    <path d="M60.0 234.0 L-6.0 262.0 L60.0 290.0 Z"/>
+    <path d="M72.3 335.8 L29.1 393.0 L100.3 384.2 Z"/>
+    <path d="M411.7 384.2 L482.9 393.0 L439.7 335.8 Z"/>
+  </g>
+  <g mask="url(#bolt)"><circle cx="256" cy="256" r="166" fill="url(#sun)"/></g>
+</svg>

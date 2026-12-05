@@ -2,12 +2,17 @@ package web
 
 import (
 	"math"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
+	"helios-server/internal/auth"
 	"helios-server/internal/db"
+	"helios-server/internal/extensions"
 	"helios-server/internal/install"
 	"helios-server/internal/solar"
 )
@@ -316,5 +321,59 @@ func TestBuildCompareChartNormalized(t *testing.T) {
 	}
 	if m.W != geomCompare.W || m.H != geomCompare.H {
 		t.Fatalf("viewBox = %v x %v", m.W, m.H)
+	}
+}
+
+// Con un solo inversor no hay nada que comparar ni histórico que consultar por
+// inversor: la pestaña de comparativa y el botón de histórico no se pintan.
+func TestInversoresSingleHidesCompareAndHistory(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "single.db"))
+	if err != nil {
+		t.Fatalf("db: %v", err)
+	}
+	t.Cleanup(func() { d.Close() })
+	if err := d.UpsertDaily(db.DailyRow{Date: solar.TodayStr(), ProductionKwh: f64Ptr(5)}); err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	a := &auth.Auth{DB: d, SessionTTL: time.Hour, SessionSecret: "test-secret"}
+	if _, err := a.RegisterUser("nacho", "password1", "es", "admin"); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	store := install.NewStore()
+	topo := store.Get()
+	topo.Inverters = []install.Inverter{{Key: "solis", Name: "Solis", Kwp: 4.4}}
+	store.Set(topo)
+
+	u := New(a, d, nil, nil, store, extensions.NewStore(), nil, nil, solar.PriceConfig{}, nil)
+	r := chi.NewRouter()
+	u.Mount(r)
+	r.NotFound(u.NotFound)
+	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
+
+	req := httptest.NewRequest("GET", "/inversores", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "/inversores/historico") {
+		t.Fatal("con un solo inversor no debería ofrecerse el histórico por inversor")
+	}
+	if strings.Contains(body, "Comparativa") {
+		t.Fatal("con un solo inversor no debería haber pestaña de comparativa")
+	}
+
+	// Con dos inversores aparecen las dos cosas.
+	topo.Inverters = append(topo.Inverters, install.Inverter{Key: "fox", Name: "Fox", Kwp: 2.7})
+	store.Set(topo)
+	rec2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest("GET", "/inversores", nil)
+	req2.AddCookie(cookie)
+	r.ServeHTTP(rec2, req2)
+	body2 := rec2.Body.String()
+	if !strings.Contains(body2, "/inversores/historico") || !strings.Contains(body2, "Comparativa") {
+		t.Fatal("con dos inversores deberían aparecer la comparativa y el histórico")
 	}
 }

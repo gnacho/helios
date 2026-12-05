@@ -844,5 +844,31 @@
     "deleted": "Installation removed from the hub",
     "error": "Error",
     "todayNoData": "Today: no data yet"
+  },
+  "invhistorico": {
+    "title": "Per-inverter history",
+    "subtitle": "Production of each inverter",
+    "open": "Per-inverter history",
+    "chartTitle": "Production per inverter",
+    "chartAria": "Production per inverter",
+    "powerCurves": "Power of each inverter",
+    "dayAria": "Power per inverter",
+    "totalLine": "Total production",
+    "total": "Total",
+    "allInverters": "All inverters",
+    "bestDay": "Best day:",
+    "shareTitle": "Share between inverters",
+    "shareAria": "Share between inverters",
+    "shareInsight": "Each inverter's share of the production in the visible period.",
+    "produced": "produced per inverter",
+    "summaryAria": "Summary per inverter",
+    "emptyDetail": "No per-inverter production recorded in this period.",
+    "lead": "{{name}} accounts for {{pct}} % of the period's production ({{kwh}} kWh).",
+    "shareNoSplit": "These rows have no per-inverter split: only total production.",
+    "shareEmpty": "No production recorded in this period.",
+    "dayMark": "Today",
+    "rowTotal": "Day total",
+    "historyTab": "History",
+    "chartSubDay": "Each inverter's power through the day."
   }
 }

@@ -119,3 +119,19 @@ func ttlFor(dateKey string) time.Duration {
 	}
 	return 6 * time.Hour
 }
+
+// Has devuelve true si la clave está en caché y no ha caducado.
+func (c *seriesCache) Has(key string) bool {
+	_, ok := c.get(key)
+	return ok
+}
+
+// CachedDaySeries dice si la serie de ese día ya está en la caché en memoria
+// (la usan las páginas que recorren muchos días: no deben disparar una lectura
+// de Home Assistant por cada uno).
+func (s *Solar) CachedDaySeries(dateStr string) bool {
+	if s == nil || s.cache == nil {
+		return false
+	}
+	return s.cache.Has(dateStr)
+}

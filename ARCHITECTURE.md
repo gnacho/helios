@@ -107,8 +107,11 @@ No hay SPA ni capa de datos en el cliente. El servidor manda HTML y parchea frag
   `data-on-interval__duration.60s`, que pide el fragmento a `/ui/day-chart`,
   `/ui/chg-curve`, `/ui/bat-charts` o `/ui/inv-charts` y lo sustituye en el sitio.
 - Navegación y pestañas: los enlaces hacen `history.pushState` y piden `/ui/nav`,
-  `/ui/chg`, `/ui/inv` o `/ui/historico`. El servidor reutiliza el handler de la página,
-  extrae el fragmento entre marcadores y lo parchea, sin recargar el documento.
+  `/ui/chg`, `/ui/inv`, `/ui/historico` o `/ui/inv-historico`. El servidor reutiliza el
+  handler de la página, extrae el fragmento entre marcadores y lo parchea, sin recargar
+  el documento. El histórico por inversor (`/inversores/historico`) comparte el selector
+  de periodo con el histórico y lee el reparto de `daily.inverters_kwh` (con las columnas
+  `solis_kwh`/`fox_kwh` como respaldo) y, en el día, la potencia de `day_series`.
 - Formularios: `@post` con señales y autoguardado. El handler responde con el fragmento
   a refrescar o con un 204.
 - i18n y formato se resuelven en el servidor, así que el navegador solo recibe texto

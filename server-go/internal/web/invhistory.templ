@@ -1,0 +1,356 @@
+package web
+
+import "strconv"
+
+// /inversores/historico: producción POR inversor con el mismo lenguaje visual
+// que /historico (selector de periodo, tarjeta de gráfica, récords).
+templ InvHistoryPage(v invHistoryView) {
+	@shellLayout(v.pageProps) {
+		@invHistoryBody(v)
+	}
+}
+
+// invHistoryBody is the patchable region: /ui/inv-historico replaces it in
+// place (no reload) when the period or the anchor changes.
+templ invHistoryBody(v invHistoryView) {
+	<div id="invh-body">
+		<div id={ "invh-rev-" + v.Rev } class={ "flex w-full flex-col gap-4 lg:gap-5", v.RevClass }>
+			<header class="flex flex-wrap items-center gap-3">
+				<a href="/inversores" class="inline-flex h-9 items-center gap-1.5 rounded-full border border-app bg-surface px-3.5 text-[13px] font-semibold text-muted transition-colors hover:text-app">
+					@iconChevronLeft("h-3.5 w-3.5")
+					{ T(v.Lang, "inversores.title") }
+				</a>
+			</header>
+			<div class="sticky top-14 z-30 -mx-4 bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] px-4 py-2 backdrop-blur-[16px] lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+				@periodSelector(v.Selector)
+			</div>
+			if v.Empty {
+				@invHistoryEmpty(v)
+			} else {
+				<div class="flex w-full flex-col gap-4 lg:gap-5">
+					@invHistSummary(v)
+					<div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+						<div class="lg:col-span-8">
+							@invHistChartCard(v)
+						</div>
+						<div class="lg:col-span-4">
+							@invHistShareCard(v)
+						</div>
+					</div>
+					if v.IsDay && len(v.DayLines) > 0 {
+						@invHistDayCard(v)
+					}
+					<p class="flex items-center gap-1.5 text-xs text-faint">
+						@iconActivity("h-3 w-3")
+						{ v.Note }
+					</p>
+				</div>
+			}
+		</div>
+	</div>
+}
+
+templ invHistoryEmpty(v invHistoryView) {
+	<div class="helios-card flex flex-col items-center gap-4 p-10 text-center shadow-card dark:shadow-card-dark">
+		<img src="/empty-solar.svg" alt="" class="w-full max-w-[300px]"/>
+		<p class="text-sm font-medium text-muted">{ T(v.Lang, "historico.empty") }</p>
+		<p class="max-w-xs text-xs text-faint">{ T(v.Lang, "invhistorico.emptyDetail") }</p>
+		<a href={ templ.URL(invHistURL(v.Period, v.TodayAnchor, v.FixKey)) } class="bg-brand-gradient rounded-full px-5 py-2 text-[13px] font-semibold text-white shadow-md transition-transform hover:scale-[1.03] active:scale-95">
+			{ T(v.Lang, "historico.backToToday") }
+		</a>
+	</div>
+}
+
+// invHistSummary paints one card per inverter (total kWh of the window, share
+// and peak of the window) plus the total and the best day.
+templ invHistSummary(v invHistoryView) {
+	<div class="flex snap-x snap-mandatory gap-4 overflow-x-auto no-scrollbar lg:grid lg:snap-none lg:overflow-visible" style={ invHistSummaryCols(len(v.Legend) + 1) } aria-label={ T(v.Lang, "invhistorico.summaryAria") }>
+		for _, it := range v.Legend {
+			<div class="w-[42%] shrink-0 snap-center lg:w-auto">
+				<div class="helios-card flex h-full flex-col gap-2 p-4 shadow-card dark:shadow-card-dark">
+					<div class="flex items-center gap-2">
+						<span class="h-2.5 w-2.5 shrink-0 rounded-full" style={ "background-color: " + it.Color }></span>
+						<p class="truncate text-[13px] font-semibold text-app">{ it.Name }</p>
+					</div>
+					<div>
+						<p class="text-[11px] font-medium uppercase tracking-[0.08em] text-faint">{ T(v.Lang, "common.production") }</p>
+						<p class="mt-0.5 font-display text-[22px] font-semibold leading-none tracking-[-0.01em] text-app">
+							{ it.KwhText } <span class="ml-1 text-[0.6em] font-medium text-faint">kWh</span>
+						</p>
+					</div>
+					<div class="mt-1.5 flex h-2 w-full overflow-hidden rounded-full bg-surface-2" role="img" aria-label={ it.Name + " " + it.ShareText + " %" }>
+						<div class="anim-share h-full rounded-full" style={ "width: " + fmtInt(v.Lang, it.SharePct) + "%; background-color: " + it.Color }></div>
+					</div>
+					<p class="text-[11px] font-medium text-muted">{ it.ShareText } % { T(v.Lang, "inversores.contribution") }</p>
+				</div>
+			</div>
+		}
+		<div class="w-[42%] shrink-0 snap-center lg:w-auto">
+			<div class="helios-card flex h-full flex-col gap-2 p-4 shadow-card dark:shadow-card-dark">
+				<div class="flex items-center gap-2">
+					<span class="flex h-6 w-6 items-center justify-center rounded-lg" style={ "background-color: " + colorSoft(v.Palette.Solar) + "; color: " + v.Palette.Solar }>
+						@iconSun("h-3.5 w-3.5")
+					</span>
+					<p class="truncate text-[13px] font-semibold text-app">{ T(v.Lang, "invhistorico.total") }</p>
+				</div>
+				<div>
+					<p class="text-[11px] font-medium uppercase tracking-[0.08em] text-faint">{ T(v.Lang, "invhistorico.allInverters") }</p>
+					<p class="mt-0.5 font-display text-[22px] font-semibold leading-none tracking-[-0.01em] text-app">
+						{ v.TotalText } <span class="ml-1 text-[0.6em] font-medium text-faint">kWh</span>
+					</p>
+				</div>
+				if v.PeakText != "" {
+					<p class="text-[11px] leading-snug text-muted">
+						{ T(v.Lang, "invhistorico.bestDay") } <span class="font-semibold text-app">{ v.PeakText } kWh</span>
+						if v.IsDay {
+							{ " · " }<span class="capitalize">{ v.PeakDay }</span>
+						} else {
+							{ " · " }<span class="capitalize">{ v.PeakDay }</span>
+						}
+					</p>
+				}
+			</div>
+		</div>
+	</div>
+}
+
+// skipFirst drops the first tick (the grid line sits just above the base).
+func skipFirst(ticks []chartTick) []chartTick {
+	if len(ticks) < 2 {
+		return nil
+	}
+	return ticks[1:]
+}
+
+// invHistSingleBarSVG is the day view of the production card: one wide
+// stacked bar with each inverter's kWh and the total of the daily row (the
+// summary cards read the same row, so the numbers always agree).
+templ invHistSingleBarSVG(v invHistoryView) {
+	@invHistSingleBarInner(v.Bars, v.Lang)
+}
+
+templ invHistSingleBarInner(m invHistBarsModel, lang string) {
+	if len(m.Rows) == 0 || m.BarsTotal <= 0 {
+		<div class="flex h-32 items-center justify-center text-sm text-faint">{ T(lang, "invhistorico.shareEmpty") }</div>
+	} else {
+		<div class="flex flex-col gap-3 px-4 pb-2 pt-1 sm:px-5">
+			<div class="flex h-4 w-full overflow-hidden rounded-full bg-surface-2" role="img" aria-label={ T(lang, "invhistorico.chartAria") }>
+				for _, seg := range m.Rows[0].Segments {
+					<div class="anim-share h-full" style={ "width: " + fmtInt(lang, seg.Value/m.BarsTotal*100) + "%; background-color: " + seg.Color }></div>
+				}
+			</div>
+			<div class="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+				for _, seg := range m.Rows[0].Segments {
+					<span class="inline-flex items-center gap-1.5 text-muted">
+						<span class="h-2.5 w-2.5 rounded-full" style={ "background-color: " + seg.Color }></span>
+						{ fmtEnergy(lang, seg.Value) } <span class="text-xs text-faint">kWh</span>
+					</span>
+				}
+				if m.RawTotal > 0 {
+					<span class="ml-auto inline-flex items-center gap-1.5 text-xs text-faint">
+						{ T(lang, "invhistorico.rowTotal") }
+						<b class="font-semibold text-app">{ fmtEnergy(lang, m.RawTotal) } kWh</b>
+					</span>
+				}
+			</div>
+		</div>
+	}
+}
+
+// invHistSummaryCols keeps the summary cards on one row on desktop.
+func invHistSummaryCols(n int) string {
+	if n < 2 {
+		n = 2
+	}
+	if n > 5 {
+		n = 5
+	}
+	return "grid-template-columns: repeat(" + strconv.Itoa(n) + ", minmax(0, 1fr))"
+}
+
+templ invHistChartCard(v invHistoryView) {
+	<section id="grafico" class="helios-card scroll-mt-24 overflow-hidden shadow-card dark:shadow-card-dark" aria-label={ T(v.Lang, "invhistorico.chartAria") }>
+		<div class="flex flex-wrap items-center gap-2 px-4 pb-2 pt-4 sm:px-5">
+			<div class="mr-auto">
+				<h2 class="text-[15px] font-semibold text-app">{ T(v.Lang, "invhistorico.chartTitle") }</h2>
+				if v.IsDay {
+					<p class="text-xs text-faint">{ T(v.Lang, "invhistorico.chartSubDay") }</p>
+				}
+			</div>
+			for _, inv := range v.Invs {
+				<span class="inline-flex items-center gap-1.5 text-xs text-muted">
+					<span class="h-2 w-2 rounded-full" style={ "background-color: " + inv.Color }></span>
+					{ inv.Name }
+				</span>
+			}
+			if v.IsDay {
+				<span class="inline-flex items-center gap-1.5 text-xs text-muted">
+					@iconCalendarCheck("h-3.5 w-3.5")
+					{ T(v.Lang, "invhistorico.rowTotal") }
+				</span>
+			} else {
+				<span class="inline-flex items-center gap-1.5 text-xs text-muted">
+					<span class="inline-block h-0 w-4 border-t-2 border-dashed border-current opacity-60"></span>
+					{ T(v.Lang, "invhistorico.totalLine") }
+				</span>
+			}
+		</div>
+		<div class="px-1 pb-2">
+			if v.IsDay {
+				@invHistSingleBarSVG(v)
+			} else {
+				@invHistBarsSVG(v)
+			}
+		</div>
+		if v.DrillHint != "" {
+			<p class="px-5 pb-3 text-[11px] text-faint">{ v.DrillHint }</p>
+		}
+	</section>
+}
+
+// invHistDayCard is the power curves of the day, one per inverter (read from
+// the day series, the same source the dashboard uses).
+templ invHistDayCard(v invHistoryView) {
+	<section class="helios-card overflow-hidden shadow-card dark:shadow-card-dark" aria-label={ T(v.Lang, "invhistorico.dayAria") }>
+		<div class="flex flex-wrap items-center gap-2 px-4 pb-2 pt-4 sm:px-5">
+			<div class="mr-auto">
+				<h2 class="text-[15px] font-semibold text-app">{ T(v.Lang, "invhistorico.powerCurves") }</h2>
+			</div>
+			for _, inv := range v.Invs {
+				<span class="inline-flex items-center gap-1.5 text-xs text-muted">
+					<span class="h-2 w-2 rounded-full" style={ "background-color: " + inv.Color }></span>
+					{ inv.Name }
+				</span>
+			}
+		</div>
+		<div class="px-1 pb-2">
+			@invHistDaySVG(v)
+		</div>
+		if v.Day.Estimated {
+			<p class="px-5 pb-3 text-[11px] font-medium text-amber-600 dark:text-amber-400">{ T(v.Lang, "historico.estimatedNote") }</p>
+		}
+	</section>
+}
+
+templ invHistDaySVG(v invHistoryView) {
+	@invHistDayInner(v, v.Day)
+}
+
+templ invHistDayInner(v invHistoryView, m invHistDayModel) {
+	if m.Empty {
+		<div class="flex h-40 items-center justify-center text-sm text-faint">{ T(v.Lang, "historico.empty") }</div>
+	} else {
+		<svg viewBox={ "0 0 " + r2s(invHistW) + " " + r2s(invHistH) } class="anim-draw h-auto w-full min-w-[420px]" role="img" aria-hidden="true">
+			<defs>
+				for _, ln := range m.Lines {
+					<linearGradient id={ "invh-area-" + ln.Key } x1="0" y1="0" x2="0" y2="1">
+						<stop offset="0%" stop-color={ ln.Color } stop-opacity="0.18"></stop>
+						<stop offset="100%" stop-color={ ln.Color } stop-opacity="0"></stop>
+					</linearGradient>
+				}
+				<linearGradient id="invh-now" x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0%" stop-color="#F59E0B"></stop>
+					<stop offset="100%" stop-color="#F97316"></stop>
+				</linearGradient>
+			</defs>
+			for _, t := range skipFirst(m.TicksY) {
+				<line x1={ r2s(invHistSideL) } x2={ r2s(m.PlotRightX) } y1={ r2s(t.Y - 4) } y2={ r2s(t.Y - 4) } stroke="var(--line)" stroke-opacity="0.6" stroke-dasharray="3 6"></line>
+			}
+			for _, t := range m.TicksY {
+				<text x={ r2s(t.X) } y={ r2s(t.Y) } text-anchor="end" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
+			}
+			for i, t := range m.TicksX {
+				if i == len(m.TicksX)-1 {
+					<text x={ r2s(invHistW) } y={ r2s(t.Y) } text-anchor="end" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
+				} else {
+					<text x={ r2s(t.X) } y={ r2s(t.Y) } text-anchor="middle" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
+				}
+			}
+			for _, ln := range m.Lines {
+				<path d={ ln.Area } fill={ "url(#invh-area-" + ln.Key + ")" }></path>
+				<path d={ ln.Stroke } fill="none" stroke={ ln.Color } stroke-width="2.5" stroke-linejoin="round"></path>
+			}
+			if m.HasNow {
+				<line x1={ r2s(m.NowX) } x2={ r2s(m.NowX) } y1={ r2s(invHistTop) } y2={ r2s(m.PlotBottomY) } stroke="url(#invh-now)" stroke-width="2"></line>
+				<text x={ r2s(m.NowX + 4) } y={ r2s(invHistTop + 10) } font-size="10" font-weight="700" fill="#F59E0B" font-family="Inter">{ T(v.Lang, "chart.now") }</text>
+			}
+			@chartHoverLayer(m.Hover)
+		</svg>
+	}
+}
+
+templ invHistBarsSVG(v invHistoryView) {
+	@invHistBarsInner(v.Bars)
+}
+
+templ invHistBarsInner(m invHistBarsModel) {
+	<svg viewBox={ "0 0 " + r2s(invHistW) + " " + r2s(invHistH) } class="anim-bars h-auto w-full min-w-[420px]" role="img" aria-hidden="true">
+		for _, t := range skipFirst(m.TicksY) {
+			<line x1={ r2s(invHistSideL) } x2={ r2s(m.PlotRightX) } y1={ r2s(t.Y - 4) } y2={ r2s(t.Y - 4) } stroke="var(--line)" stroke-opacity="0.6" stroke-dasharray="3 6"></line>
+		}
+		for _, t := range m.TicksY {
+			<text x={ r2s(t.X) } y={ r2s(t.Y) } text-anchor="end" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
+		}
+		for _, row := range m.Rows {
+			for _, seg := range row.Segments {
+				if row.IsToday {
+					<path class="bar-up" d={ seg.D } fill={ seg.Color }></path>
+				} else {
+					<path class="bar-up" d={ seg.D } fill={ seg.Color } opacity="0.72"></path>
+				}
+			}
+		}
+		if m.HasTotal {
+			<path d={ m.TotalPath } fill="none" stroke="var(--text-faint)" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4 4"></path>
+		}
+		for _, row := range m.Rows {
+			if row.ShowLabel {
+				<text x={ r2s(row.BarX + row.BarW/2) } y={ r2s(invHistH - 6) } text-anchor="middle" font-size="11" fill="var(--text-faint)" font-family="Inter">{ row.Label }</text>
+			}
+		}
+		@chartHoverLayer(m.Hover)
+	</svg>
+}
+
+// invHistShareCard ports the donut of the histórico with the per-inverter
+// share of the window.
+templ invHistShareCard(v invHistoryView) {
+	<section class="helios-card flex h-full flex-col shadow-card dark:shadow-card-dark" aria-label={ T(v.Lang, "invhistorico.shareAria") }>
+		<div class="flex flex-wrap items-center gap-2 px-4 pb-2 pt-4 sm:px-5">
+			<div class="mr-auto">
+				<h2 class="text-[15px] font-semibold text-app">{ T(v.Lang, "invhistorico.shareTitle") }</h2>
+			</div>
+		</div>
+		<div class="flex flex-1 flex-col justify-center px-4 pb-3 sm:px-5">
+			<div class="relative mx-auto w-full max-w-[220px]" data-signals={ "{ donutTip: -1 }" }>
+				<svg viewBox="0 0 200 200" class="anim-pie mx-auto w-full max-w-[220px]" role="img" aria-label={ T(v.Lang, "invhistorico.shareAria") }>
+					for i, s := range v.Donut.Slices {
+						<path d={ s.Path } fill={ s.Color } data-on:mouseenter={ "$donutTip = " + strconv.Itoa(i) } data-on:mouseleave="$donutTip = -1"></path>
+					}
+				</svg>
+				if len(v.Donut.Slices) > 1 {
+				<div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+					<div data-show="$donutTip === -1" class="flex flex-col items-center">
+						<p class="font-display text-2xl font-semibold leading-none text-app">
+							{ v.TotalText } <span class="text-[0.6em] font-medium text-faint">kWh</span>
+						</p>
+						<p class="mt-1 text-xs text-faint">{ T(v.Lang, "invhistorico.produced") }</p>
+					</div>
+					@donutHoverSlices(v.Donut)
+				</div>
+				}
+			</div>
+			<ul class="mt-4 flex flex-col gap-1.5">
+				for _, it := range v.Legend {
+					<li class="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-[13px]">
+						<span class="h-2.5 w-2.5 shrink-0 rounded-full" style={ "background-color: " + it.Color }></span>
+						<span class="text-muted">{ it.Name }</span>
+						<span class="ml-auto font-semibold tabular-nums text-app">{ it.KwhText } kWh</span>
+						<span class="w-10 text-right text-xs tabular-nums text-faint">@animNum("invhDonutP"+animID(it.Key), it.SharePct, 0, v.Lang) %</span>
+					</li>
+				}
+			</ul>
+			<p class="mt-4 text-sm text-muted">{ v.Insight }</p>
+		</div>
+	</section>
+}

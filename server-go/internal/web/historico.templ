@@ -23,12 +23,6 @@ templ historicoBody(v historicoView) {
 		     parche y, al no poder emparejar este nodo, lo recrea entero (así
 		     se reinician TODAS las animaciones: barras, areas, donut). -->
 		<div id={ "hist-rev-" + v.Rev } class={ "flex w-full flex-col gap-4 lg:gap-5", v.RevClass }>
-			<header class="flex flex-wrap items-center gap-3">
-				<div class="mr-auto">
-					<h1 class="font-display text-2xl font-semibold tracking-[-0.01em] text-app">{ T(v.Lang, "historico.title") }</h1>
-					<p class="text-sm capitalize text-muted">{ v.Subtitle }</p>
-				</div>
-			</header>
 			<div class="sticky top-14 z-30 -mx-4 bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] px-4 py-2 backdrop-blur-[16px] lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
 				@periodSelector(v.Selector)
 			</div>
@@ -191,13 +185,9 @@ templ historicoChartCard(v historicoView) {
 		<div class="flex flex-wrap items-center gap-2 px-4 pb-2 pt-4 sm:px-5">
 			<div class="mr-auto">
 				<h2 class="text-[15px] font-semibold text-app">{ v.ChartTitle }</h2>
-				<p class="text-xs capitalize text-faint">
-					if v.IsDay {
-						{ T(v.Lang, "historico.powerCurves") }
-					} else {
-						{ v.Subtitle }
-					}
-				</p>
+				if v.IsDay {
+					<p class="text-xs text-faint">{ T(v.Lang, "historico.powerCurves") }</p>
+				}
 			</div>
 			if v.IsBars {
 				<span class="inline-flex items-center gap-1.5 text-xs text-muted">
@@ -328,7 +318,6 @@ templ historicoDonutCard(v historicoView) {
 		<div class="flex flex-wrap items-center gap-2 px-4 pb-2 pt-4 sm:px-5">
 			<div class="mr-auto">
 				<h2 class="text-[15px] font-semibold text-app">{ T(v.Lang, "historico.donutTitle") }</h2>
-				<p class="text-xs capitalize text-faint">{ v.Subtitle }</p>
 			</div>
 		</div>
 		<div class="flex flex-1 flex-col justify-center px-4 pb-3 sm:px-5">
