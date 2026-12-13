@@ -92,7 +92,9 @@ func BuildDayChart(lang string, points []solar.DayPoint, nowMin int, invKeys []s
 	g := geomDashboard
 	m := DayChartModel{Lang: lang, Now: roundStep(nowMin), W: g.W, H: g.H}
 
-	// yMax replica: max de producción/consumo/inversores +0.3, ceil, min 5.
+	// yMax: max de producción/consumo/inversores +0.3, ceil. El dominio se
+	// adapta al pico del día con un suelo de 1 kW para que un día casi plano
+	// siga teniendo un eje legible.
 	maxV := 0.5
 	for _, p := range points {
 		if p.Production > maxV {
@@ -107,7 +109,7 @@ func BuildDayChart(lang string, points []solar.DayPoint, nowMin int, invKeys []s
 			}
 		}
 	}
-	m.YMax = int(math.Max(5, math.Ceil(maxV+0.3)))
+	m.YMax = int(math.Max(1, math.Ceil(maxV+0.3)))
 
 	nowIdx := m.Now / stepMin
 	if nowIdx > len(points) {
@@ -155,8 +157,11 @@ func BuildDayChart(lang string, points []solar.DayPoint, nowMin int, invKeys []s
 	for _, t := range axisTicksX {
 		m.TicksX = append(m.TicksX, chartTick{X: g.x(float64(t)), Y: g.H - 6, Label: fmtTime(t)})
 	}
-	for v := 0; v <= m.YMax; v++ {
-		m.TicksY = append(m.TicksY, chartTick{X: plotLeft - 6, Y: g.y(float64(v), float64(m.YMax)) + 4, Label: fmt.Sprintf("%d", v)})
+	// ~6 labels on the y axis: unit steps on small domains, a round step on
+	// high ones (same rule as the charger curve and the history chart).
+	tickStep := math.Max(1, math.Ceil(float64(m.YMax)/5))
+	for v := 0.0; v <= float64(m.YMax); v += tickStep {
+		m.TicksY = append(m.TicksY, chartTick{X: plotLeft - 6, Y: g.y(v, float64(m.YMax)) + 4, Label: fmt.Sprintf("%d", int(v))})
 	}
 	m.NowX = g.x(float64(m.Now))
 	m.PlotRightX = g.rightX()
