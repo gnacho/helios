@@ -24,9 +24,9 @@ func testSeries() []solar.DayPoint {
 func TestBuildDayChartGeometry(t *testing.T) {
 	m := BuildDayChart("es", testSeries(), 720, []string{"solis", "fox"}, map[string]string{"solis": "Solis", "fox": "Fox"})
 
-	// yMax: max 3.483 + 0.3 → ceil 4 (mínimo 1).
-	if m.YMax != 5 {
-		t.Fatalf("yMax = %d (esperado 5)", m.YMax)
+	// yMax: max 3.483 + 0.3 → ceil 4 (suelo 1, el dominio se adapta al pico).
+	if m.YMax != 4 {
+		t.Fatalf("yMax = %d (esperado 4)", m.YMax)
 	}
 	// Picos en los extremos del eje X (geometría propia de la gráfica).
 	g := geomDashboard
@@ -51,6 +51,46 @@ func TestBuildDayChartGeometry(t *testing.T) {
 	// Ticks Y: 0..yMax.
 	if len(m.TicksY) != m.YMax+1 {
 		t.Fatalf("ticks Y = %d (esperado %d)", len(m.TicksY), m.YMax+1)
+	}
+}
+
+func TestDayChartAdaptiveDomain(t *testing.T) {
+	// Día flojo (pico de consumo 2.8): el eje no se queda en 5.
+	low := []solar.DayPoint{
+		{T: 0, Production: 0, Consumption: 1.2},
+		{T: 720, Production: 1.1, Consumption: 2.8},
+		{T: 1425, Production: 0, Consumption: 0.9},
+	}
+	m := BuildDayChart("es", low, 720, nil, nil)
+	if m.YMax != 4 {
+		t.Fatalf("día flojo: yMax = %d (esperado 4)", m.YMax)
+	}
+	if len(m.TicksY) != 5 || m.TicksY[4].Label != "4" {
+		t.Fatalf("día flojo: ticks Y = %+v (esperado 0..4)", m.TicksY)
+	}
+
+	// Día alto (pico 6.4): el dominio sube y el paso pasa a 2 para no apiñar etiquetas.
+	high := []solar.DayPoint{
+		{T: 0, Production: 0, Consumption: 0.5},
+		{T: 720, Production: 6.4, Consumption: 1.1},
+	}
+	m = BuildDayChart("es", high, 720, nil, nil)
+	if m.YMax != 7 {
+		t.Fatalf("día alto: yMax = %d (esperado 7)", m.YMax)
+	}
+	var labels []string
+	for _, tk := range m.TicksY {
+		labels = append(labels, tk.Label)
+	}
+	if strings.Join(labels, ",") != "0,2,4,6" {
+		t.Fatalf("día alto: ticks Y = %v (esperado 0,2,4,6)", labels)
+	}
+
+	// Día casi plano: suelo de 1 para no colapsar el eje.
+	flat := []solar.DayPoint{{T: 0, Production: 0, Consumption: 0.2}, {T: 720, Production: 0.4, Consumption: 0.3}}
+	m = BuildDayChart("es", flat, 720, nil, nil)
+	if m.YMax != 1 {
+		t.Fatalf("día plano: yMax = %d (esperado 1)", m.YMax)
 	}
 }
 
