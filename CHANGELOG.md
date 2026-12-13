@@ -5,6 +5,16 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.6.1] - 2026-12-13
+
+### Fixed
+
+- **Eje vertical de la gráfica del día adaptativo.** El dominio quedaba clavado
+  en 5 kW aunque el día fuese flojo, así que un día que no pasaba de 3 kW
+  desaprovechaba un tercio del alto del gráfico. Ahora el eje sigue al pico del
+  día (mínimo 1 kW) y el paso de las etiquetas se calcula solo: un día de
+  2,8 kW llega a 4, uno de 6,4 kW a 7 con etiquetas de 2 en 2.
+
 ## [1.6.0] - 2026-12-05
 
 ### Added
