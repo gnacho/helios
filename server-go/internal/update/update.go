@@ -14,10 +14,22 @@ import (
 	"helios-server/internal/db"
 )
 
+// DefaultMarker es el marker de una instalación normal. Un hub convive a
+// menudo con una instalación en la misma máquina y debe apuntar
+// RELEASE_MARKER a su propio fichero.
+const DefaultMarker = "/opt/helios/.release-id"
+
 var (
 	Repo   = getenv("GITHUB_REPO", "gnacho/helios")
-	Marker = getenv("RELEASE_MARKER", "/opt/helios/.release-id")
+	Marker = getenv("RELEASE_MARKER", DefaultMarker)
 )
+
+// MisplacedHubMarker indica que un hub está leyendo el marker por defecto de
+// una instalación: /api/version informaría la versión de otro despliegue y el
+// actualizador compararía esa, no la que corre.
+func MisplacedHubMarker(isHub bool, marker string) bool {
+	return isHub && marker == DefaultMarker
+}
 
 const (
 	cacheKey      = "gh_latest_release"

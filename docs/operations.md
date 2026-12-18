@@ -114,8 +114,13 @@ check the release notes before doing it.
 ## Hub mode
 
 One instance can aggregate the summaries of several independent installations.
-It is a normal deployment with the environment variable `HELIOS_MODE` set to
-`hub`:
+It is a normal deployment whose envfile sets the mode and its own release
+marker:
+
+```
+HELIOS_MODE=hub
+RELEASE_MARKER=/opt/helios-hub/.release-id
+```
 
 - The landing page is `/hub`, and `/inversores`, `/bateria`, `/historico`,
   `/cargador` and `/coche` redirect back to it. Settings keep the profile,
@@ -125,6 +130,12 @@ It is a normal deployment with the environment variable `HELIOS_MODE` set to
   as an app does not claim to be the installation app. The version stays
   shared: the updater compares against `releases/latest` of the repository and
   two version lines would break both the comparison and `/opt/helios-hub/.release-id`.
+- `RELEASE_MARKER` is not optional here. It defaults to
+  `/opt/helios/.release-id`, so a hub that shares the host with an installation
+  reads the marker of the other deployment: `/api/version` reports its `build`
+  and the updater compares a version that is not the one running. A manual
+  deploy of the hub writes `/opt/helios-hub/.release-id` and restarts the
+  service, the same way the installation does.
 - Each installation is registered from `/hub/sites` with its URL and an API
   token with read scope created in that installation (Settings > Tokens). The
   token is stored encrypted with the instance key.

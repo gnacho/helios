@@ -36,7 +36,7 @@ accepts it too, which is what this document describes.
 | `CO2_KG_PER_KWH` | `0.25` | Conversion factor for the CO₂ avoided figure. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | empty | Web push credentials. Without them the app runs, but push notifications are disabled. |
 | `GITHUB_REPO` | `gnacho/helios` | Repository the in-app updater checks for new releases. |
-| `RELEASE_MARKER` | `/opt/helios/.release-id` | File holding the installed release id. `/api/version` reports it as `build`. A manual deploy must update it. |
+| `RELEASE_MARKER` | `/opt/helios/.release-id` | File holding the installed release id. `/api/version` reports it as `build`. A manual deploy must update it. A hub sets it to its own file, usually `/opt/helios-hub/.release-id`, or it reads the marker of the installation next to it. |
 | `HELIOS_HA_DEBUG` | empty | Verbose logging of the Home Assistant connection. |
 | `HELIOS_NAV_LOG` | empty | Logs navigation events, for debugging the UI. |
 | `HELIOS_NETWORK_TESTS` | empty | Enables tests that need real network access. |
