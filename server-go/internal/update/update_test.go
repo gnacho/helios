@@ -125,3 +125,15 @@ func TestWatchProgressEmits(t *testing.T) {
 		t.Fatal("no llegó evento de progreso")
 	}
 }
+
+func TestMisplacedHubMarker(t *testing.T) {
+	if !MisplacedHubMarker(true, DefaultMarker) {
+		t.Fatal("un hub con el marker por defecto debe avisar")
+	}
+	if MisplacedHubMarker(true, "/opt/helios-hub/.release-id") {
+		t.Fatal("un hub con su propio marker no debe avisar")
+	}
+	if MisplacedHubMarker(false, DefaultMarker) {
+		t.Fatal("una instalación con el marker por defecto es lo normal")
+	}
+}

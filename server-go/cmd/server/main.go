@@ -24,6 +24,7 @@ import (
 	"helios-server/internal/secrets"
 	"helios-server/internal/solar"
 	"helios-server/internal/sse"
+	"helios-server/internal/update"
 	"helios-server/internal/web"
 )
 
@@ -191,6 +192,9 @@ func main() {
 	ui.HubSites = srv.Hub
 	ui.Board = srv.Board
 	ui.HubMode = cfg.IsHub()
+	if update.MisplacedHubMarker(cfg.IsHub(), update.Marker) {
+		log.Printf("[hub] RELEASE_MARKER sin definir: se lee %s, el marker de una instalación, así que la versión informada puede ser la de otro despliegue", update.Marker)
+	}
 	// Las fotos heredadas del React solo se escalaron: recorta el aire
 	// sobrante una vez para que ocupen el alto de la tarjeta.
 	ui.OptimizeStoredChargerImages()
