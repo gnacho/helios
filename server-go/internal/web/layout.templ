@@ -12,7 +12,7 @@ import (
 templ head(p pageProps) {
 	<meta charset="utf-8"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1"/>
-	<title>{ p.Title }</title>
+	<title>{ p.DocTitle() }</title>
 	<!-- Icono de marca dual: el navegador pinta en la pestana el que el
 	     usuario prefiere (claro con sol sobre fondo claro, oscuro con halo). -->
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
@@ -281,7 +281,7 @@ templ headerMobile(p pageProps) {
 	<header class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-app bg-app/85 px-4 backdrop-blur-[16px] md:hidden [view-transition-name:helios-header]">
 		<a href="/" data-on:click__prevent={ navPatchExpr("/") } aria-label={ T(p.Lang, "nav.dashboard") } class="flex items-center gap-2">
 			@brandLogo("helios-logo-header", "h-8 w-8")
-			<span class="font-display text-base font-semibold text-app">Helios</span>
+			<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
 		</a>
 		<div class="flex items-center gap-2">
 			@alertsBell(p, "mob")
@@ -356,8 +356,8 @@ templ logo(p pageProps, collapsed bool) {
 		@brandLogo("helios-logo-side", "h-9 w-9 shrink-0")
 		if !collapsed {
 			<div class="min-w-0">
-				<p class="font-display text-lg font-semibold leading-tight tracking-tight text-app">Helios</p>
-				<p class="truncate text-[11px] font-medium text-faint">{ T(p.Lang, "common.tagline") }</p>
+				<p class="font-display text-lg font-semibold leading-tight tracking-tight text-app">{ p.BrandName() }</p>
+				<p class="truncate text-[11px] font-medium text-faint">{ p.Tagline() }</p>
 			</div>
 		}
 	</a>

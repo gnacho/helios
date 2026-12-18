@@ -22,7 +22,10 @@
     "idle": "空闲",
     "confirm": "确认",
     "edit": "编辑",
-    "password": "密码"
+    "password": "密码",
+    "appName": "Helios",
+    "hubName": "Helios Hub",
+    "hubTagline": "站点总览"
   },
   "nav": {
     "dashboard": "今日",
@@ -734,7 +737,8 @@
     "submit": "登录",
     "loading": "登录中…",
     "error": "用户名或密码错误",
-    "rateLimited": "尝试次数过多，请等待5分钟"
+    "rateLimited": "尝试次数过多，请等待5分钟",
+    "hubSubtitle": "你的各个站点总览"
   },
   "admin": {
     "users": {
@@ -856,7 +860,8 @@
     "pushTokenOnce": "请立即复制：仅显示这一次。重新生成后，旧凭据将失效。",
     "pushSetup": "在该站点的 envfile 中加入以下变量，然后重启其服务：",
     "pushTestOk": "最近一次推送于 {{name}} 收到",
-    "pushNoData": "该站点尚未发送任何数据"
+    "pushNoData": "该站点尚未发送任何数据",
+    "manifestDescription": "多个 Helios 站点的总览：各站点的发电、用电与状态，全程不经过云端。"
   },
   "invhistorico": {
     "title": "按逆变器查看历史",

@@ -22,7 +22,10 @@
     "idle": "Idle",
     "confirm": "Confirm",
     "edit": "Edit",
-    "password": "Password"
+    "password": "Password",
+    "appName": "Helios",
+    "hubName": "Helios Hub",
+    "hubTagline": "Installations overview"
   },
   "nav": {
     "dashboard": "Today",
@@ -737,7 +740,8 @@
     "submit": "Sign in",
     "loading": "Signing in…",
     "error": "Incorrect username or password",
-    "rateLimited": "Too many attempts, wait 5 minutes"
+    "rateLimited": "Too many attempts, wait 5 minutes",
+    "hubSubtitle": "Your installations at a glance"
   },
   "admin": {
     "users": {
@@ -859,7 +863,8 @@
     "pushTokenOnce": "Copy it now: this is the only time it is shown. Reissuing it stops the previous one from working.",
     "pushSetup": "On the installation, add these variables to its envfile and restart its service:",
     "pushTestOk": "Last message received at {{name}}",
-    "pushNoData": "The installation has sent nothing"
+    "pushNoData": "The installation has sent nothing",
+    "manifestDescription": "Overview of several Helios installations: production, consumption and state of each one, with no cloud."
   },
   "invhistorico": {
     "title": "Per-inverter history",

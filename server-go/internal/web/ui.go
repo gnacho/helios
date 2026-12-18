@@ -87,7 +87,7 @@ type pageProps struct {
 	ChargerOn  bool
 	BydOn      bool
 	HubOn      bool
-	HubOnly    bool
+	HubOnly    bool // this instance is a hub: HELIOS_MODE=hub
 	DateText   string
 	InvCount   []string
 	BatKwh     float64 // installed battery capacity (0 = no battery)
@@ -104,6 +104,45 @@ type pageProps struct {
 	AccentRGB    string // "" = brand orange
 	Density      string // "comfortable" | "compact"
 	ReduceMotion bool
+}
+
+// BrandName is what this instance calls itself. To the person looking at it, a
+// hub is a different product: it aggregates installations and has none of its
+// own, so it must not present itself as the installation app.
+func (p pageProps) BrandName() string {
+	if p.HubOnly {
+		return T(p.Lang, "common.hubName")
+	}
+	return T(p.Lang, "common.appName")
+}
+
+// Tagline is the line under the brand in the sidebar.
+func (p pageProps) Tagline() string {
+	if p.HubOnly {
+		return T(p.Lang, "common.hubTagline")
+	}
+	return T(p.Lang, "common.tagline")
+}
+
+// DocTitle is the browser title. A hub names itself there, so a window or a
+// bookmark is not mistaken for an installation. An installation keeps the bare
+// page name it has always had.
+func (p pageProps) DocTitle() string {
+	if p.HubOnly && p.Title != "" && p.Title != p.BrandName() {
+		return p.Title + " · " + p.BrandName()
+	}
+	if p.HubOnly {
+		return p.BrandName()
+	}
+	return p.Title
+}
+
+// LoginSubtitle is the line under the brand on the sign-in page.
+func (p pageProps) LoginSubtitle() string {
+	if p.HubOnly {
+		return T(p.Lang, "login.hubSubtitle")
+	}
+	return T(p.Lang, "login.subtitle")
 }
 
 // UI serves the templ pages. Root files (favicon, PWA manifest, service
@@ -414,11 +453,14 @@ func (u *UI) mount(r chi.Router) {
 	// Root files come from the embed too: the binary is self-contained.
 	for _, name := range []string{
 		"/favicon.svg", "/favicon-32.png", "/apple-touch-icon.png", "/helios-icon-dark.svg",
-		"/pwa-icon-192.png", "/pwa-icon-512.png", "/manifest.webmanifest",
+		"/pwa-icon-192.png", "/pwa-icon-512.png",
 		"/sw.js", "/empty-solar.svg", "/offline.html",
 	} {
 		r.Get(name, u.handleRootFile)
 	}
+	// The manifest is the one root file that depends on the mode: an installed
+	// hub must not claim to be the installation app.
+	r.Get("/manifest.webmanifest", u.handleManifest)
 
 	r.Get("/login", u.handleLoginPage)
 	r.Post("/login", u.handleLoginSubmit)
@@ -643,6 +685,39 @@ func (u *UI) handleRootFile(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
 }
 
+// handleManifest serves the PWA manifest. An installation gets the embedded
+// file untouched. A hub gets the same icons, scope and colours with its own
+// name and description, so installing it does not overwrite, or pretend to be,
+// the installation app. The manifest is fetched without a session, so it keeps
+// the catalogue's default language, like the embedded file always did.
+func (u *UI) handleManifest(w http.ResponseWriter, r *http.Request) {
+	data, err := fs.ReadFile(assetsEmbed, "assets/root/manifest.webmanifest")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if u.HubMode {
+		var doc map[string]any
+		if err := json.Unmarshal(data, &doc); err != nil {
+			http.Error(w, "manifest no válido", http.StatusInternalServerError)
+			return
+		}
+		lang := normalizeLang("")
+		doc["name"] = T(lang, "common.hubName")
+		doc["short_name"] = T(lang, "common.hubName")
+		doc["description"] = T(lang, "hub.manifestDescription")
+		patched, err := json.Marshal(doc)
+		if err != nil {
+			http.Error(w, "manifest no válido", http.StatusInternalServerError)
+			return
+		}
+		data = patched
+	}
+	w.Header().Set("Content-Type", "application/manifest+json")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	http.ServeContent(w, r, "manifest.webmanifest", time.Time{}, bytes.NewReader(data))
+}
+
 func (u *UI) handleAssets(w http.ResponseWriter, r *http.Request) {
 	// A versioned URL points at immutable content; the bare one revalidates.
 	if r.URL.Query().Get("v") != "" {
@@ -682,7 +757,9 @@ type loginRender struct {
 func (u *UI) renderLogin(w http.ResponseWriter, r *http.Request, lr loginRender) {
 	p := u.baseProps(r, "", "/login", "es")
 	p.Theme = themeFrom(r)
-	p.Title = T(p.Lang, "login.title")
+	// The sign-in page is titled with the product itself, which on a hub is
+	// the hub and not the installation app.
+	p.Title = p.BrandName()
 	p.Next = safeNext(r.URL.Query().Get("next"))
 	if r.Method == http.MethodPost {
 		_ = r.ParseForm()

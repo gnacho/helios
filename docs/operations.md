@@ -120,6 +120,11 @@ It is a normal deployment with the environment variable `HELIOS_MODE` set to
 - The landing page is `/hub`, and `/inversores`, `/bateria`, `/historico`,
   `/cargador` and `/coche` redirect back to it. Settings keep the profile,
   users, tokens and updater, and lose the installation sections.
+- It names itself **Helios Hub** in the browser title, the sign-in page, the
+  sidebar and the PWA manifest, with the same icons and scope, so installing it
+  as an app does not claim to be the installation app. The version stays
+  shared: the updater compares against `releases/latest` of the repository and
+  two version lines would break both the comparison and `/opt/helios-hub/.release-id`.
 - Each installation is registered from `/hub/sites` with its URL and an API
   token with read scope created in that installation (Settings > Tokens). The
   token is stored encrypted with the instance key.
