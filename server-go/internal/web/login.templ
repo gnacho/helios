@@ -7,8 +7,8 @@ templ LoginPage(p pageProps) {
 			<div class="helios-card w-full max-w-sm p-7 shadow-card dark:shadow-card-dark">
 				<div class="mb-6 flex flex-col items-center gap-2 text-center">
 					@brandLogo("helios-logo-login", "h-16 w-16")
-					<h1 class="font-display text-xl font-semibold tracking-[-0.01em] text-app">{ T(p.Lang, "login.title") }</h1>
-					<p class="text-sm text-muted">{ T(p.Lang, "login.subtitle") }</p>
+					<h1 class="font-display text-xl font-semibold tracking-[-0.01em] text-app">{ p.BrandName() }</h1>
+					<p class="text-sm text-muted">{ p.LoginSubtitle() }</p>
 				</div>
 				<form method="post" action="/login" class="flex flex-col gap-4">
 					<input type="hidden" name="next" value={ p.Next }/>

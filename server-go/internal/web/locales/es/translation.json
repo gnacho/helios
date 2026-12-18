@@ -22,7 +22,10 @@
     "idle": "En reposo",
     "confirm": "Confirmar",
     "edit": "Editar",
-    "password": "Contraseña"
+    "password": "Contraseña",
+    "appName": "Helios",
+    "hubName": "Helios Hub",
+    "hubTagline": "Resumen de instalaciones"
   },
   "nav": {
     "dashboard": "Hoy",
@@ -737,7 +740,8 @@
     "submit": "Entrar",
     "loading": "Entrando…",
     "error": "Usuario o contraseña incorrectos",
-    "rateLimited": "Demasiados intentos, espera 5 minutos"
+    "rateLimited": "Demasiados intentos, espera 5 minutos",
+    "hubSubtitle": "Resumen de tus instalaciones"
   },
   "admin": {
     "users": {
@@ -859,7 +863,8 @@
     "pushTokenOnce": "Cópiala ahora: es la única vez que se muestra. Al regenerarla, la anterior deja de valer.",
     "pushSetup": "En la instalación, añade estas variables a su envfile y reinicia su servicio:",
     "pushTestOk": "Último envío recibido a las {{name}}",
-    "pushNoData": "Sin datos enviados por la instalación"
+    "pushNoData": "Sin datos enviados por la instalación",
+    "manifestDescription": "Resumen de varias instalaciones de Helios: producción, consumo y estado de cada una, sin nube."
   },
   "invhistorico": {
     "title": "Histórico por inversor",
