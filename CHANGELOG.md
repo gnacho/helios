@@ -5,6 +5,30 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.7.0] - 2026-12-18
+
+### Added
+
+- **Instalaciones que el hub no puede llamar (modo envío).** Hasta ahora el hub
+  solo sabía pedir el resumen a cada instalación, así que una casa tras CGNAT, o
+  una que su dueño no quiere publicar, se quedaba fuera. Ahora una instalación
+  se puede dar de alta en modo envío: es ella la que publica su resumen en el
+  hub, solo con conexiones de salida y sin abrir ningún puerto nuevo. La
+  credencial es por instalación, se enseña una sola vez y en el hub solo queda
+  su huella, así que regenerarla invalida la anterior. En el tablero la tarjeta
+  está en línea mientras el último envío sea de hace menos de tres minutos,
+  pasa a datos antiguos hasta los diez y a sin conexión después, retirando las
+  cifras: una instalación que dejó de enviar no sigue enseñando lo de antes
+  como si fuese de ahora. Se configura en la instalación con `HUB_URL`,
+  `HUB_PUSH_TOKEN` y `HUB_PUSH_INTERVAL_SECONDS`.
+- **El hub se presenta como lo que es.** Con `HELIOS_MODE=hub`, la instancia se
+  llama "Helios Hub" en el título del navegador, la pantalla de acceso, la
+  barra lateral y el manifiesto de la PWA, conservando los mismos iconos y
+  alcance. Antes se instalaba como app con el nombre de la aplicación de una
+  instalación. La versión sigue siendo la misma que la de la instalación, a
+  propósito: el actualizador compara contra la última publicada del
+  repositorio.
+
 ## [1.6.1] - 2026-12-13
 
 ### Fixed
