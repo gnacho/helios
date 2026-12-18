@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -196,12 +197,48 @@ func main() {
 	srv.UI = ui
 	log.Printf("[helios] UI templ servida por el binario")
 
+	// Instalación que informa a un hub por envío: nadie la llama, ella abre la
+	// conexión. Un hub no se informa a sí mismo.
+	if cfg.PushesToHub() && !cfg.IsHub() {
+		startHubPushLoop(srv, cfg.HubURL, cfg.HubPushToken, cfg.HubPushInterval)
+	}
+
 	addr := fmt.Sprintf(":%d", cfg.Port)
 	log.Printf("helios-server go listening on %s (db=%s)", addr, cfg.DBPath)
 	httpSrv := newHTTPServer(addr, srv.Routes())
 	if err := httpSrv.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// startHubPushLoop envía el resumen de esta instalación al hub cada intervalo.
+// Es el modo para redes que no admiten conexiones entrantes: solo salida, sin
+// puertos nuevos y sin exponer la app. Un fallo se registra y se reintenta en
+// el siguiente tick: el hub marca el sitio como stale y luego offline solo si
+// dejan de llegar mensajes.
+func startHubPushLoop(srv *api.Server, hubURL, token string, every time.Duration) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	send := func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		summary := srv.BuildSummary()
+		if err := hubpkg.Send(ctx, client, hubURL, token, &summary); err != nil {
+			log.Printf("[hub-push] no se pudo enviar el resumen: %v", err)
+			return
+		}
+		log.Printf("[hub-push] resumen enviado a %s", hubURL)
+	}
+	go func() {
+		// Primer envío inmediato: el tablero del hub no debe esperar un
+		// intervalo entero tras arrancar la instalación.
+		send()
+		ticker := time.NewTicker(every)
+		defer ticker.Stop()
+		for range ticker.C {
+			send()
+		}
+	}()
+	log.Printf("[hub-push] informando a %s cada %s", hubURL, every)
 }
 
 func newHTTPServer(addr string, handler http.Handler) *http.Server {

@@ -184,7 +184,10 @@ CREATE TABLE IF NOT EXISTS hub_sites (
   color TEXT NOT NULL DEFAULT '',
   sort_order INTEGER NOT NULL DEFAULT 0,
   enabled INTEGER NOT NULL DEFAULT 1,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  mode TEXT NOT NULL DEFAULT 'pull',
+  push_prefix TEXT NOT NULL DEFAULT '',
+  push_hash TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS notification_queue (
@@ -196,6 +199,58 @@ CREATE TABLE IF NOT EXISTS notification_queue (
   created_at INTEGER NOT NULL
 );
 `
-	_, err := db.Exec(schema)
-	return err
+	if _, err := db.Exec(schema); err != nil {
+		return err
+	}
+	return ensureColumns(db)
+}
+
+// ensureColumns adds columns that arrived after a table was first created. The
+// schema above only runs CREATE TABLE IF NOT EXISTS, so an existing database
+// would keep the old shape forever without this step.
+func ensureColumns(db *sql.DB) error {
+	type column struct{ table, name, ddl string }
+	wanted := []column{
+		{"hub_sites", "mode", "TEXT NOT NULL DEFAULT 'pull'"},
+		{"hub_sites", "push_prefix", "TEXT NOT NULL DEFAULT ''"},
+		{"hub_sites", "push_hash", "TEXT NOT NULL DEFAULT ''"},
+	}
+	for _, c := range wanted {
+		has, err := hasColumn(db, c.table, c.name)
+		if err != nil {
+			return err
+		}
+		if has {
+			continue
+		}
+		if _, err := db.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", c.table, c.name, c.ddl)); err != nil {
+			return fmt.Errorf("add column %s.%s: %w", c.table, c.name, err)
+		}
+	}
+	return nil
+}
+
+func hasColumn(db *sql.DB, table, column string) (bool, error) {
+	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			cid       int
+			name      string
+			ctype     string
+			notNull   int
+			dfltValue sql.NullString
+			pk        int
+		)
+		if err := rows.Scan(&cid, &name, &ctype, &notNull, &dfltValue, &pk); err != nil {
+			return false, err
+		}
+		if name == column {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }

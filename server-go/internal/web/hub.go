@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -21,6 +22,7 @@ type hubCardView struct {
 	ID         string
 	Name       string
 	URL        string
+	IsPush     bool
 	Color      string
 	State      string
 	StateClass string
@@ -51,6 +53,12 @@ type hubView struct {
 	TestMsg   string
 	TestFail  string
 	Error     string
+
+	// PushToken is shown once, right after it is issued: only its hash is
+	// stored, so there is no second chance to read it.
+	PushToken   string
+	PushSiteID  string
+	PushSiteURL string
 }
 
 func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
@@ -74,8 +82,9 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 	v.Empty = len(cards) == 0
 	for _, c := range cards {
 		card := hubCardView{
-			ID: c.Target.ID, Name: c.Target.Name, URL: c.Target.URL,
-			Color: c.Target.Color, State: c.State, Error: c.Err,
+			ID: c.Target.ID, Name: c.Target.Name, URL: c.Target.LinkURL(),
+			IsPush: c.Target.IsPush(),
+			Color:  c.Target.Color, State: c.State, Error: c.Err,
 		}
 		switch c.State {
 		case hub.StateOK:
@@ -133,6 +142,12 @@ func (u *UI) handleHubSites(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
+	_ = HubSitesPage(u.sitesView(r, userID)).Render(r.Context(), w)
+}
+
+// sitesView builds the installations page, shared by the plain listing and by
+// the answer that shows a freshly issued push token.
+func (u *UI) sitesView(r *http.Request, userID string) hubView {
 	lang := u.userLang(userID)
 	p := u.baseProps(r, userID, "/hub", "")
 	p.Title = T(lang, "hub.sitesTitle")
@@ -152,7 +167,7 @@ func (u *UI) handleHubSites(w http.ResponseWriter, r *http.Request) {
 	case "fail":
 		v.TestFail = r.URL.Query().Get("detail")
 	}
-	_ = HubSitesPage(v).Render(r.Context(), w)
+	return v
 }
 
 func (u *UI) handleHubSiteCreate(w http.ResponseWriter, r *http.Request) {
@@ -166,6 +181,7 @@ func (u *UI) handleHubSiteCreate(w http.ResponseWriter, r *http.Request) {
 		URL:     r.PostFormValue("url"),
 		Token:   r.PostFormValue("token"),
 		Color:   r.PostFormValue("color"),
+		Mode:    r.PostFormValue("mode"),
 		Enabled: r.PostFormValue("enabled") == "on",
 	})
 	if err != nil {
@@ -175,22 +191,65 @@ func (u *UI) handleHubSiteCreate(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/hub/sites?saved=1", http.StatusFound)
 }
 
+// handleHubSitePushToken issues a push credential and renders the page with it
+// in plain text, once. It does not redirect on purpose: a secret has no
+// business travelling in a URL, where it would end up in logs and history.
+func (u *UI) handleHubSitePushToken(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	if !u.isAdmin(userID) || u.HubSites == nil {
+		http.Redirect(w, r, "/", http.StatusFound)
+		return
+	}
+	id := chi.URLParam(r, "id")
+	token, err := u.HubSites.IssuePushToken(id)
+	if err != nil {
+		http.Redirect(w, r, "/hub/sites?test=fail&detail="+queryEscape(err.Error()), http.StatusFound)
+		return
+	}
+	username, actorID, _ := u.currentUserActor(r)
+	_ = u.DB.Audit(username, actorID, "hub.site.push_token", map[string]string{"id": id})
+
+	v := u.sitesView(r, userID)
+	v.PushToken = token
+	v.PushSiteID = id
+	v.PushSiteURL = hubPushEndpoint(r)
+	_ = HubSitesPage(v).Render(r.Context(), w)
+}
+
+// hubPushEndpoint is the address an installation has to post to, built from the
+// request so the hint matches however this hub is published.
+func hubPushEndpoint(r *http.Request) string {
+	scheme := "https"
+	if r.TLS == nil && !strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		scheme = "http"
+	}
+	host := r.Host
+	if fwd := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); fwd != "" {
+		host = fwd
+	}
+	return scheme + "://" + host
+}
+
 func (u *UI) handleHubSiteUpdate(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	if !u.isAdmin(userID) || u.HubSites == nil {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	_, err := u.HubSites.Update(chi.URLParam(r, "id"), hub.SaveInput{
+	site, err := u.HubSites.Update(chi.URLParam(r, "id"), hub.SaveInput{
 		Name:    r.PostFormValue("name"),
 		URL:     r.PostFormValue("url"),
 		Token:   r.PostFormValue("token"),
 		Color:   r.PostFormValue("color"),
+		Mode:    r.PostFormValue("mode"),
 		Enabled: r.PostFormValue("enabled") == "on",
 	})
 	if err != nil {
 		http.Redirect(w, r, "/hub/sites?test=fail&detail="+queryEscape(err.Error()), http.StatusFound)
 		return
+	}
+	if !site.IsPush() && u.Board != nil {
+		u.Board.ForgetPush(site.ID)
 	}
 	http.Redirect(w, r, "/hub/sites?saved=1", http.StatusFound)
 }
@@ -201,9 +260,13 @@ func (u *UI) handleHubSiteDelete(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	if err := u.HubSites.Delete(chi.URLParam(r, "id")); err != nil {
+	id := chi.URLParam(r, "id")
+	if err := u.HubSites.Delete(id); err != nil {
 		http.Redirect(w, r, "/hub/sites?test=fail&detail="+queryEscape(err.Error()), http.StatusFound)
 		return
+	}
+	if u.Board != nil {
+		u.Board.ForgetPush(id)
 	}
 	http.Redirect(w, r, "/hub/sites?deleted=1", http.StatusFound)
 }
@@ -216,7 +279,20 @@ func (u *UI) handleHubSiteTest(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	url, token, err := u.HubSites.Credentials(chi.URLParam(r, "id"))
+	id := chi.URLParam(r, "id")
+	// A push installation is not called: the check is whether its last message
+	// arrived and how long ago.
+	if site, err := u.HubSites.Get(id); err == nil && site != nil && site.IsPush() {
+		at, ok := u.Board.LastPush(id)
+		if !ok {
+			http.Redirect(w, r, "/hub/sites?test=fail&detail="+queryEscape("sin datos enviados por la instalación"), http.StatusFound)
+			return
+		}
+		detail := at.Format("15:04:05") + " (" + time.Since(at).Round(time.Second).String() + ")"
+		http.Redirect(w, r, "/hub/sites?test=ok&detail="+queryEscape(detail), http.StatusFound)
+		return
+	}
+	url, token, err := u.HubSites.Credentials(id)
 	if err != nil {
 		http.Redirect(w, r, "/hub/sites?test=fail&detail="+queryEscape(err.Error()), http.StatusFound)
 		return

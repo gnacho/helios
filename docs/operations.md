@@ -126,8 +126,38 @@ It is a normal deployment with the environment variable `HELIOS_MODE` set to
 - The hub asks every installation for `GET /api/site/summary` every 60 seconds,
   with a 1.5 s timeout and a 30 s in-memory cache. Nothing is stored: a restart
   starts with an empty board.
-- Installations must be reachable from the hub. Home is published through frp.
-  A LAN-only installation needs frp or the push work tracked in #250.
+
+### Installations that cannot be reached (push mode)
+
+A site behind CGNAT, or one you do not want to publish, reports the other way
+round: it posts its summary to the hub. Only outbound connections are used and
+the installation opens no extra port.
+
+On the hub, in `/hub/sites`:
+
+1. Add the installation with **how it reports** set to *it posts to the hub*.
+   The URL is optional there, and is only used as the card link.
+2. Press **issue credential**. The token is shown once, with the two lines to
+   copy. Only its fingerprint is stored, so it cannot be read again: reissuing
+   it mints a new one and stops the previous from working.
+
+On the installation, add those lines to its envfile and restart the service:
+
+```
+HUB_URL=https://helios-hub.example.org
+HUB_PUSH_TOKEN=hpush_<prefix>_<secret>
+```
+
+The first summary is sent at startup and then every `HUB_PUSH_INTERVAL_SECONDS`
+(60 by default, floor of 15). On the board the card is `ok` while the last
+message is under 3 minutes old, `stale` up to the 10 minute window, and
+`offline` after that: a site that stopped sending never keeps showing its last
+figures as current. **Test** on a push site reports when the last message
+arrived instead of calling anything.
+
+What arrives is the same contract as the pull path, so both kinds of site are
+painted identically. Nothing is written to disk: a hub restart starts with an
+empty board and refills with the next round of pushes.
 
 ## Backups
 

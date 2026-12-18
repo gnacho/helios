@@ -76,8 +76,22 @@ templ hubMetric(labelKey string, value string, cls string) {
 	</div>
 }
 
+// hubCard wraps the card in a link only when there is somewhere to go. An
+// installation that reports by pushing may have no public address, and a dead
+// link that reloads the board is worse than plain content.
 templ hubCard(c hubCardView, lang string) {
-	<a href={ templ.URL(c.URL) } target="_blank" rel="noopener" class="helios-card group flex flex-col gap-3 p-4 transition-colors hover:border-brand/40 hover:bg-surface-2/40 sm:p-5" aria-label={ c.Name + " - " + T(lang, "hub.open") }>
+	if c.URL != "" {
+		<a href={ templ.URL(c.URL) } target="_blank" rel="noopener" class="helios-card group flex flex-col gap-3 p-4 transition-colors hover:border-brand/40 hover:bg-surface-2/40 sm:p-5" aria-label={ c.Name + " - " + T(lang, "hub.open") }>
+			@hubCardBody(c, lang)
+		</a>
+	} else {
+		<div class="helios-card flex flex-col gap-3 p-4 sm:p-5">
+			@hubCardBody(c, lang)
+		</div>
+	}
+}
+
+templ hubCardBody(c hubCardView, lang string) {
 		<header class="flex items-start justify-between gap-2">
 			<div class="flex min-w-0 items-center gap-2">
 				<span class="h-2.5 w-2.5 shrink-0 rounded-full" style={ "background-color: " + siteColor(c.Color) }></span>
@@ -146,12 +160,17 @@ templ hubCard(c hubCardView, lang string) {
 			} else {
 				<span></span>
 			}
-			<span class="inline-flex items-center gap-1 text-xs font-medium text-brand group-hover:underline">
-				{ T(lang, "hub.open") }
-				@iconArrowRight("h-3.5 w-3.5")
-			</span>
+			if c.URL != "" {
+				<span class="inline-flex items-center gap-1 text-xs font-medium text-brand group-hover:underline">
+					{ T(lang, "hub.open") }
+					@iconArrowRight("h-3.5 w-3.5")
+				</span>
+			} else if c.IsPush {
+				<span class="text-xs font-medium text-faint">{ T(lang, "hub.modePushBadge") }</span>
+			} else {
+				<span></span>
+			}
 		</footer>
-	</a>
 }
 
 templ HubSitesPage(v hubView) {
@@ -181,14 +200,31 @@ templ HubSitesPage(v hubView) {
 				<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">{ T(v.Lang, "hub.testFail", map[string]string{"e": v.TestFail}) }</p>
 			}
 
+			if v.PushToken != "" {
+				<section class="helios-card space-y-3 border-brand/40 p-4 sm:p-5">
+					<h2 class="text-base font-semibold text-app">{ T(v.Lang, "hub.pushToken") }</h2>
+					<p class="text-sm text-amber-500">{ T(v.Lang, "hub.pushTokenOnce") }</p>
+					<code class="block overflow-x-auto rounded-lg bg-surface-2 px-3 py-2 font-mono text-sm text-app">{ v.PushToken }</code>
+					<p class="text-sm text-muted">{ T(v.Lang, "hub.pushSetup") }</p>
+					<pre class="overflow-x-auto rounded-lg bg-surface-2 px-3 py-2 font-mono text-xs text-muted">{ pushEnvSnippet(v.PushSiteURL, v.PushToken) }</pre>
+				</section>
+			}
+
 			for _, s := range v.Sites {
 				<section class="helios-card space-y-3 p-4 sm:p-5">
 					<div class="flex items-center justify-between gap-2">
 						<h2 class="flex items-center gap-2 text-base font-semibold text-app">
 							<span class="h-2.5 w-2.5 rounded-full" style={ "background-color: " + siteColor(s.Color) }></span>
 							{ s.Name }
+							<span class="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted">
+								if s.IsPush() {
+									{ T(v.Lang, "hub.modePushBadge") }
+								} else {
+									{ T(v.Lang, "hub.modePullBadge") }
+								}
+							</span>
 						</h2>
-						<span class="text-xs text-faint">{ s.URL }</span>
+						<span class="text-xs text-faint">{ s.LinkURL() }</span>
 					</div>
 					<form method="post" action={ templ.URL("/hub/sites/" + s.ID) } class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 						<label class="block text-sm">
@@ -196,13 +232,28 @@ templ HubSitesPage(v hubView) {
 							<input name="name" value={ s.Name } class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
 						</label>
 						<label class="block text-sm">
-							<span class="mb-1 block text-muted">{ T(v.Lang, "hub.url") }</span>
-							<input name="url" value={ s.URL } class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+							<span class="mb-1 block text-muted">{ T(v.Lang, "hub.mode") }</span>
+							<select name="mode" class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app">
+								<option value="pull" selected?={ !s.IsPush() }>{ T(v.Lang, "hub.modePull") }</option>
+								<option value="push" selected?={ s.IsPush() }>{ T(v.Lang, "hub.modePush") }</option>
+							</select>
 						</label>
 						<label class="block text-sm">
-							<span class="mb-1 block text-muted">{ T(v.Lang, "hub.token") }</span>
-							<input name="token" type="password" placeholder={ T(v.Lang, "hub.tokenKeep") } class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+							<span class="mb-1 block text-muted">
+								if s.IsPush() {
+									{ T(v.Lang, "hub.urlOptional") }
+								} else {
+									{ T(v.Lang, "hub.url") }
+								}
+							</span>
+							<input name="url" value={ s.LinkURL() } class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
 						</label>
+						if !s.IsPush() {
+							<label class="block text-sm">
+								<span class="mb-1 block text-muted">{ T(v.Lang, "hub.token") }</span>
+								<input name="token" type="password" placeholder={ T(v.Lang, "hub.tokenKeep") } class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+							</label>
+						}
 						<label class="block text-sm">
 							<span class="mb-1 block text-muted">{ T(v.Lang, "hub.color") }</span>
 							<input name="color" value={ s.Color } class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
@@ -215,10 +266,30 @@ templ HubSitesPage(v hubView) {
 							<button type="submit" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white">{ T(v.Lang, "hub.save") }</button>
 						</div>
 					</form>
+					if s.IsPush() {
+						<p class="text-xs text-faint">
+							if s.HasPushToken {
+								{ T(v.Lang, "hub.pushTokenSet") }
+							} else {
+								{ T(v.Lang, "hub.pushTokenNone") }
+							}
+						</p>
+					}
 					<div class="flex flex-wrap items-center gap-2 border-t border-app pt-3">
 						<form method="post" action={ templ.URL("/hub/sites/" + s.ID + "/test") }>
 							<button type="submit" class="rounded-lg border border-app bg-surface px-3 py-1.5 text-sm text-app hover:bg-surface-2">{ T(v.Lang, "hub.test") }</button>
 						</form>
+						if s.IsPush() {
+							<form method="post" action={ templ.URL("/hub/sites/" + s.ID + "/push-token") }>
+								<button type="submit" class="rounded-lg border border-app bg-surface px-3 py-1.5 text-sm text-app hover:bg-surface-2">
+									if s.HasPushToken {
+										{ T(v.Lang, "hub.pushTokenRotate") }
+									} else {
+										{ T(v.Lang, "hub.pushTokenNew") }
+									}
+								</button>
+							</form>
+						}
 						<form method="post" action={ templ.URL("/hub/sites/" + s.ID + "/delete") }>
 							<button type="submit" class="rounded-lg border border-red-500/40 px-3 py-1.5 text-sm text-red-500 hover:bg-red-500/10">{ T(v.Lang, "hub.delete") }</button>
 						</form>
@@ -232,6 +303,13 @@ templ HubSitesPage(v hubView) {
 					<label class="block text-sm">
 						<span class="mb-1 block text-muted">{ T(v.Lang, "hub.name") }</span>
 						<input name="name" placeholder="Casa" class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app"/>
+					</label>
+					<label class="block text-sm">
+						<span class="mb-1 block text-muted">{ T(v.Lang, "hub.mode") }</span>
+						<select name="mode" class="w-full rounded-lg border border-app bg-surface px-3 py-1.5 text-app">
+							<option value="pull" selected>{ T(v.Lang, "hub.modePull") }</option>
+							<option value="push">{ T(v.Lang, "hub.modePush") }</option>
+						</select>
 					</label>
 					<label class="block text-sm">
 						<span class="mb-1 block text-muted">{ T(v.Lang, "hub.url") }</span>
@@ -254,9 +332,19 @@ templ HubSitesPage(v hubView) {
 					</div>
 				</form>
 				<p class="text-xs text-faint">{ T(v.Lang, "hub.tokenHint") }</p>
+				<p class="text-xs text-faint">{ T(v.Lang, "hub.modeHint") }</p>
 			</section>
 		</div>
 	}
+}
+
+// pushEnvSnippet is what has to be added to the installation's envfile, built
+// with the address this hub is being read from so it can be copied as is.
+func pushEnvSnippet(hubURL, token string) string {
+	if hubURL == "" {
+		hubURL = "https://hub.example.org"
+	}
+	return "HUB_URL=" + hubURL + "\nHUB_PUSH_TOKEN=" + token
 }
 
 // siteColor falls back to the brand colour when the installation has none.
