@@ -13,18 +13,43 @@ import (
 // ErrInvalidURL rejects anything that is not an absolute http(s) URL.
 var ErrInvalidURL = errors.New("la URL debe ser http o https y llevar host")
 
+// ErrPushURL rejects an http(s) URL that a push site does not need.
+var ErrPushURL = errors.New("una instalación en modo push no necesita URL pública")
+
 // SiteView is what the UI and the API expose: never the token, only whether
 // there is one.
 type SiteView struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	URL       string `json:"url"`
-	Color     string `json:"color"`
-	SortOrder int    `json:"sort_order"`
-	Enabled   bool   `json:"enabled"`
-	HasToken  bool   `json:"has_token"`
-	CreatedAt int64  `json:"created_at"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	URL          string `json:"url"`
+	Color        string `json:"color"`
+	SortOrder    int    `json:"sort_order"`
+	Enabled      bool   `json:"enabled"`
+	HasToken     bool   `json:"has_token"`
+	CreatedAt    int64  `json:"created_at"`
+	Mode         string `json:"mode"`
+	HasPushToken bool   `json:"has_push_token"`
 }
+
+// IsPush reports whether this installation reports by pushing.
+func (v SiteView) IsPush() bool { return v.Mode == db.ModePush }
+
+// LinkURL is the address the board may link to. A push site stores a synthetic
+// URL, which is not something a browser can open.
+func (v SiteView) LinkURL() string {
+	if isLinkable(v.URL) {
+		return v.URL
+	}
+	return ""
+}
+
+func isLinkable(raw string) bool {
+	return strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://")
+}
+
+// pushPlaceholderURL keeps the unique URL column satisfied for installations
+// that have no address to call. It is never rendered as a link.
+func pushPlaceholderURL(id string) string { return "push://" + id }
 
 // Registry owns the list of installations a hub aggregates. Tokens are sealed
 // at rest with the instance key.
@@ -66,30 +91,90 @@ type SaveInput struct {
 	Color     string
 	SortOrder int
 	Enabled   bool
+	Mode      string // "pull" (default) or "push"
 }
 
-// Create registers an installation. The token is sealed before hitting disk.
+// Create registers an installation. In pull mode the API token is sealed
+// before hitting disk. In push mode there is no token to store and no URL to
+// call: the installation authenticates itself with a credential issued later.
 func (r *Registry) Create(in SaveInput) (*SiteView, error) {
-	u, name, err := normalize(in)
+	mode := normalizeMode(in.Mode)
+	u, name, err := normalize(in, mode)
 	if err != nil {
 		return nil, err
 	}
-	if in.Token == "" {
-		return nil, errors.New("falta el token de API de la instalación")
+	sealed := ""
+	if mode == db.ModePull {
+		if in.Token == "" {
+			return nil, errors.New("falta el token de API de la instalación")
+		}
+		if sealed, err = r.seal(in.Token); err != nil {
+			return nil, err
+		}
 	}
-	sealed, err := r.seal(in.Token)
-	if err != nil {
-		return nil, err
+	id := db.NewHubSiteID()
+	if mode == db.ModePush && u == "" {
+		u = pushPlaceholderURL(id)
 	}
 	s, err := r.DB.InsertHubSite(db.HubSite{
-		Name: name, URL: u, Token: sealed, Color: in.Color,
-		SortOrder: in.SortOrder, Enabled: in.Enabled,
+		ID: id, Name: name, URL: u, Token: sealed, Color: in.Color,
+		SortOrder: in.SortOrder, Enabled: in.Enabled, Mode: mode,
 	})
 	if err != nil {
 		return nil, err
 	}
 	v := view(*s)
 	return &v, nil
+}
+
+// IssuePushToken mints a push credential for one installation and returns the
+// plain token once. Issuing again replaces the stored hash, which is what
+// revokes the previous one.
+func (r *Registry) IssuePushToken(id string) (string, error) {
+	s, err := r.DB.GetHubSite(id)
+	if err != nil {
+		return "", err
+	}
+	if s == nil {
+		return "", errors.New("instalación no encontrada")
+	}
+	if s.Mode != db.ModePush {
+		return "", errors.New("la instalación no está en modo push")
+	}
+	plain, prefix, hash, err := NewPushToken()
+	if err != nil {
+		return "", err
+	}
+	if err := r.DB.SetHubSitePushCredential(id, prefix, hash); err != nil {
+		return "", err
+	}
+	return plain, nil
+}
+
+// AuthenticatePush resolves a push credential to the installation it belongs
+// to. A malformed, unknown, revoked or disabled credential is one single
+// error, so the answer never says which.
+func (r *Registry) AuthenticatePush(raw string) (*db.HubSite, error) {
+	prefix, secret, ok := ParsePushToken(raw)
+	if !ok {
+		return nil, ErrPushToken
+	}
+	s, err := r.DB.GetHubSiteByPushPrefix(prefix)
+	if err != nil {
+		return nil, err
+	}
+	if s == nil {
+		// Spend the same work as a real comparison on an unknown prefix.
+		MatchPushSecret(secret, "")
+		return nil, ErrPushToken
+	}
+	if !MatchPushSecret(secret, s.PushHash) {
+		return nil, ErrPushToken
+	}
+	if s.Mode != db.ModePush || !s.Enabled {
+		return nil, ErrPushToken
+	}
+	return s, nil
 }
 
 // Update writes the mutable fields. An empty token keeps the stored one, which
@@ -102,9 +187,13 @@ func (r *Registry) Update(id string, in SaveInput) (*SiteView, error) {
 	if current == nil {
 		return nil, errors.New("instalación no encontrada")
 	}
-	u, name, err := normalize(in)
+	mode := normalizeMode(in.Mode)
+	u, name, err := normalize(in, mode)
 	if err != nil {
 		return nil, err
+	}
+	if mode == db.ModePush && u == "" {
+		u = pushPlaceholderURL(current.ID)
 	}
 	token := current.Token
 	if in.Token != "" {
@@ -114,6 +203,7 @@ func (r *Registry) Update(id string, in SaveInput) (*SiteView, error) {
 	}
 	current.Name, current.URL, current.Token = name, u, token
 	current.Color, current.SortOrder, current.Enabled = in.Color, in.SortOrder, in.Enabled
+	current.Mode = mode
 	if err := r.DB.UpdateHubSite(*current); err != nil {
 		return nil, err
 	}
@@ -157,13 +247,21 @@ func (r *Registry) Targets() ([]Target, error) {
 		if !s.Enabled {
 			continue
 		}
+		if s.Mode == db.ModePush {
+			out = append(out, Target{
+				ID: s.ID, Name: displayName(s), URL: s.URL, Color: s.Color, Mode: db.ModePush,
+			})
+			continue
+		}
 		token := ""
 		if s.Token != "" {
 			if token, err = r.Cipher.Open(s.Token); err != nil {
 				return nil, fmt.Errorf("descifrar el token de %s: %w", s.Name, err)
 			}
 		}
-		out = append(out, Target{ID: s.ID, Name: s.Name, URL: s.URL, Token: token, Color: s.Color})
+		out = append(out, Target{
+			ID: s.ID, Name: displayName(s), URL: s.URL, Token: token, Color: s.Color, Mode: db.ModePull,
+		})
 	}
 	return out, nil
 }
@@ -175,6 +273,19 @@ type Target struct {
 	URL   string
 	Token string
 	Color string
+	Mode  string
+}
+
+// IsPush reports whether this installation reports by pushing, so the board
+// reads its last message instead of calling it.
+func (t Target) IsPush() bool { return t.Mode == db.ModePush }
+
+// LinkURL is the address a card may link to, empty when there is none.
+func (t Target) LinkURL() string {
+	if isLinkable(t.URL) {
+		return t.URL
+	}
+	return ""
 }
 
 func (r *Registry) seal(token string) (string, error) {
@@ -185,20 +296,48 @@ func (r *Registry) seal(token string) (string, error) {
 }
 
 func view(s db.HubSite) SiteView {
-	name := strings.TrimSpace(s.Name)
-	if name == "" {
-		name = s.URL
-	}
 	return SiteView{
-		ID: s.ID, Name: name, URL: s.URL, Color: s.Color,
+		ID: s.ID, Name: displayName(s), URL: s.URL, Color: s.Color,
 		SortOrder: s.SortOrder, Enabled: s.Enabled,
 		HasToken: s.Token != "", CreatedAt: s.CreatedAt,
+		Mode: s.Mode, HasPushToken: s.PushHash != "",
 	}
 }
 
-func normalize(in SaveInput) (urlOut, name string, err error) {
+// displayName falls back to the address only when it is one a person reads: a
+// push placeholder would be noise on the board.
+func displayName(s db.HubSite) string {
+	name := strings.TrimSpace(s.Name)
+	if name != "" {
+		return name
+	}
+	if isLinkable(s.URL) {
+		return s.URL
+	}
+	return ""
+}
+
+func normalizeMode(raw string) string {
+	if strings.ToLower(strings.TrimSpace(raw)) == db.ModePush {
+		return db.ModePush
+	}
+	return db.ModePull
+}
+
+// normalize validates the address. A pull site needs a reachable http(s) URL. A
+// push site may have none, and keeps the optional one only as a link for the
+// card.
+func normalize(in SaveInput, mode string) (urlOut, name string, err error) {
 	name = strings.TrimSpace(in.Name)
-	raw := strings.TrimSpace(in.URL)
+	raw := strings.TrimRight(strings.TrimSpace(in.URL), "/")
+	if mode == db.ModePush {
+		if raw == "" {
+			return "", name, nil
+		}
+		if !isLinkable(raw) {
+			return "", "", ErrPushURL
+		}
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return "", "", ErrInvalidURL

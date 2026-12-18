@@ -1073,6 +1073,12 @@
       border-color: color-mix(in oklab, var(--color-brand) 35%, transparent);
     }
   }
+  .border-brand\/40 {
+    border-color: color-mix(in srgb, rgb(var(--accent-rgb)) 40%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-brand) 40%, transparent);
+    }
+  }
   .border-current {
     border-color: currentcolor;
   }

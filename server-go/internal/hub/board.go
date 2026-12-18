@@ -25,7 +25,14 @@ type Board struct {
 	StaleFor time.Duration
 	// CacheTTL avoids hammering the installations while the board is open.
 	CacheTTL time.Duration
-	Client   *http.Client
+	// PushFreshFor is how recent the last push must be for a push site to
+	// count as ok. It leaves room for a missed message at the default send
+	// interval of one minute.
+	PushFreshFor time.Duration
+	Client       *http.Client
+
+	// Push holds what installations that cannot be called have sent.
+	Push *PushStore
 
 	fetch func(ctx context.Context, client *http.Client, url, token string) (*Summary, error)
 
@@ -51,12 +58,47 @@ type Card struct {
 // NewBoard returns a board with the production timings.
 func NewBoard() *Board {
 	return &Board{
-		Timeout:  1500 * time.Millisecond,
-		StaleFor: 10 * time.Minute,
-		CacheTTL: 30 * time.Second,
-		Client:   &http.Client{Timeout: 3 * time.Second},
-		fetch:    Fetch,
+		Timeout:      1500 * time.Millisecond,
+		StaleFor:     10 * time.Minute,
+		CacheTTL:     30 * time.Second,
+		PushFreshFor: 3 * time.Minute,
+		Client:       &http.Client{Timeout: 3 * time.Second},
+		Push:         NewPushStore(),
+		fetch:        Fetch,
 	}
+}
+
+// Accept records a summary one installation pushed. The board is the only
+// owner of the store, so the API handler does not need to know about it.
+func (b *Board) Accept(siteID string, s *Summary, at time.Time) {
+	if b.Push == nil {
+		b.Push = NewPushStore()
+	}
+	b.Push.Put(siteID, s, at)
+}
+
+// LastPush reports when one installation last sent a summary, so the sites
+// page can say whether the channel works without calling anything.
+func (b *Board) LastPush(siteID string) (time.Time, bool) {
+	if b.Push == nil {
+		return time.Time{}, false
+	}
+	sum, at, ok := b.Push.Get(siteID)
+	if !ok || sum == nil {
+		return time.Time{}, false
+	}
+	return at, true
+}
+
+// ForgetPush drops what one installation pushed, for when it is deleted or
+// moved back to pull mode.
+func (b *Board) ForgetPush(siteID string) {
+	if b.Push != nil {
+		b.Push.Forget(siteID)
+	}
+	b.mu.Lock()
+	delete(b.entries, siteID)
+	b.mu.Unlock()
 }
 
 // Snapshot returns one card per target, in the given order. Cached answers
@@ -77,6 +119,12 @@ func (b *Board) Snapshot(ctx context.Context, targets []Target) []Card {
 	var wg sync.WaitGroup
 	for i := range targets {
 		t := targets[i]
+		// A push installation is never called: the board reads the last
+		// message it sent, so an unreachable network is not a failure.
+		if t.IsPush() {
+			cards[i] = b.pushCard(t)
+			continue
+		}
 		if e, ok := cached[t.ID]; ok && now.Sub(e.fetchedAt) < b.CacheTTL && e.lastErr == "" {
 			cards[i] = Card{Target: t, State: StateOK, Summary: e.summary, FetchedAt: e.fetchedAt}
 			continue
@@ -91,6 +139,9 @@ func (b *Board) Snapshot(ctx context.Context, targets []Target) []Card {
 
 	b.mu.Lock()
 	for _, c := range cards {
+		if c.Target.IsPush() {
+			continue
+		}
 		if c.State == StateOK && c.Summary != nil {
 			b.entries[c.Target.ID] = entry{summary: c.Summary, fetchedAt: c.FetchedAt}
 			continue
@@ -104,6 +155,30 @@ func (b *Board) Snapshot(ctx context.Context, targets []Target) []Card {
 	}
 	b.mu.Unlock()
 	return cards
+}
+
+// pushCard builds the card of an installation that reports by pushing. It is
+// ok while the last message is recent, stale within the same window a failed
+// fetch may be shown, and offline after that: a site that stopped sending must
+// not keep showing yesterday's figures as current.
+func (b *Board) pushCard(t Target) Card {
+	sum, at, ok := b.Push.Get(t.ID)
+	if !ok || sum == nil {
+		return Card{Target: t, State: StateOffline, Err: "sin datos enviados por la instalación"}
+	}
+	age := time.Since(at)
+	card := Card{Target: t, Summary: sum, FetchedAt: at}
+	switch {
+	case age <= b.PushFreshFor:
+		card.State = StateOK
+	case age <= b.StaleFor:
+		card.State = StateStale
+	default:
+		card.State = StateOffline
+		card.Summary = nil
+		card.Err = "la instalación lleva " + age.Round(time.Minute).String() + " sin enviar datos"
+	}
+	return card
 }
 
 func (b *Board) fetchOne(parent context.Context, t Target, prev entry) Card {

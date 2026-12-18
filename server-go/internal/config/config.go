@@ -17,6 +17,13 @@ type Config struct {
 	// its landing page is the aggregated board.
 	Mode string
 
+	// HubURL and HubPushToken turn on the push reporter: this installation
+	// posts its summary to that hub instead of waiting to be called. Outbound
+	// only, for networks that accept no inbound connections.
+	HubURL          string
+	HubPushToken    string
+	HubPushInterval time.Duration
+
 	HAOSURL           string
 	HAOSToken         string
 	HAOSAllowInsecure bool
@@ -54,6 +61,15 @@ func envBool(key string) bool {
 	default:
 		return false
 	}
+}
+
+func envInt(key string, def int) int {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return n
+		}
+	}
+	return def
 }
 
 func envFloat(key string, def float64) float64 {
@@ -100,6 +116,11 @@ func Load() (*Config, error) {
 		mode = "installation"
 	}
 
+	pushEvery := time.Duration(envInt("HUB_PUSH_INTERVAL_SECONDS", 60)) * time.Second
+	if pushEvery < 15*time.Second {
+		pushEvery = 15 * time.Second
+	}
+
 	return &Config{
 		Port:      port,
 		DBPath:    dbPath,
@@ -107,6 +128,10 @@ func Load() (*Config, error) {
 		Mode:      mode,
 		HAOSURL:   haosURL,
 		HAOSToken: os.Getenv("HAOS_TOKEN"),
+
+		HubURL:          strings.TrimRight(strings.TrimSpace(os.Getenv("HUB_URL")), "/"),
+		HubPushToken:    strings.TrimSpace(os.Getenv("HUB_PUSH_TOKEN")),
+		HubPushInterval: pushEvery,
 
 		HAOSAllowInsecure: envBool("HAOS_ALLOW_INSECURE"),
 
@@ -126,3 +151,7 @@ func Load() (*Config, error) {
 // IsHub reports whether this instance is the aggregated hub instead of an
 // installation.
 func (c *Config) IsHub() bool { return c.Mode == "hub" }
+
+// PushesToHub reports whether this installation sends its summary to a hub.
+// Both halves are needed: an address without a credential would be rejected.
+func (c *Config) PushesToHub() bool { return c.HubURL != "" && c.HubPushToken != "" }

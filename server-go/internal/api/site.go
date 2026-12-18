@@ -15,8 +15,14 @@ import (
 // the database alone for closed days, so a hub still gets figures when Home
 // Assistant is down.
 func (s *Server) handleSiteSummary(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.BuildSummary())
+}
+
+// BuildSummary assembles the contract. The handler and the push sender share
+// it, so a hub sees the same figures however they reach it.
+func (s *Server) BuildSummary() hub.Summary {
 	today := solar.TodayStr()
-	payload := hub.Summary{
+	return hub.Summary{
 		Contract:    hub.Contract,
 		GeneratedAt: time.Now().Format(time.RFC3339),
 		Site: hub.SiteInfo{
@@ -30,7 +36,6 @@ func (s *Server) handleSiteSummary(w http.ResponseWriter, r *http.Request) {
 		Today: s.buildToday(today),
 		Live:  s.buildLive(),
 	}
-	writeJSON(w, http.StatusOK, payload)
 }
 
 func summaryVersion() string {

@@ -93,6 +93,10 @@ func (s *Server) Routes() chi.Router {
 	// Público en el original (registrado antes de guarded).
 	r.Get("/api/system/info", s.handleSystemInfo)
 
+	// Entrada de resúmenes de instalaciones que no admiten conexiones
+	// entrantes: sin sesión, autenticada con la credencial de push del sitio.
+	r.Post("/api/hub/push", s.handleHubPushIn)
+
 	r.Group(func(r chi.Router) {
 		r.Use(s.Auth.RequireAuth)
 		r.Get("/api/update/status", s.handleUpdateStatus)
@@ -139,6 +143,7 @@ func (s *Server) Routes() chi.Router {
 		r.Post("/api/hub/sites", s.handleHubSiteCreate)
 		r.Put("/api/hub/sites/{id}", s.handleHubSiteUpdate)
 		r.Delete("/api/hub/sites/{id}", s.handleHubSiteDelete)
+		r.Post("/api/hub/sites/{id}/push-token", s.handleHubPushToken)
 		r.Post("/api/hub/test", s.handleHubTest)
 		r.Get("/api/hub/summary", s.handleHubSummary)
 	})

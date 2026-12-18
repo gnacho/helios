@@ -463,6 +463,7 @@ func (u *UI) mount(r chi.Router) {
 		r.Post("/hub/sites/{id}", u.handleHubSiteUpdate)
 		r.Post("/hub/sites/{id}/delete", u.handleHubSiteDelete)
 		r.Post("/hub/sites/{id}/test", u.handleHubSiteTest)
+		r.Post("/hub/sites/{id}/push-token", u.handleHubSitePushToken)
 
 		// Ajustes form wrappers (PRG): llaman a los mismos servicios en
 		// proceso que los endpoints JSON (ver ajustes.go).
