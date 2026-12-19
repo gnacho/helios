@@ -48,10 +48,15 @@ func TestAssetLinksIsPublicAndWellFormed(t *testing.T) {
 	if len(payload[0].Relation) != 1 || payload[0].Relation[0] != "delegate_permission/common.handle_all_urls" {
 		t.Fatalf("relation = %v", payload[0].Relation)
 	}
-	if len(payload[0].Target.Fingerprints) != 1 {
+	// Both keys are published: the one the app is signed with now, and the one
+	// of 0.2.1 and earlier, so those installs keep verifying.
+	if len(payload[0].Target.Fingerprints) != 2 {
 		t.Fatalf("fingerprints = %v", payload[0].Target.Fingerprints)
 	}
-	if !strings.HasPrefix(payload[0].Target.Fingerprints[0], "D7:41:06:B7") {
-		t.Fatalf("fingerprint does not look like the release keystore: %q", payload[0].Target.Fingerprints[0])
+	if !strings.HasPrefix(payload[0].Target.Fingerprints[0], "15:67:DD:0E") {
+		t.Fatalf("the current key is not the first fingerprint: %q", payload[0].Target.Fingerprints[0])
+	}
+	if !strings.HasPrefix(payload[0].Target.Fingerprints[1], "D7:41:06:B7") {
+		t.Fatalf("the previous key is missing: %q", payload[0].Target.Fingerprints[1])
 	}
 }

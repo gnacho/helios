@@ -19,7 +19,12 @@ import (
 const (
 	androidPackageName = "club.cloudless.helios"
 
-	androidCertSHA256 = "D7:41:06:B7:84:79:9F:AD:42:0D:63:B0:ED:E1:D9:BC:1D:47:08:3F:20:DA:95:AE:6A:9B:E8:17:3B:70:B2:A1"
+	// The key the app is signed with from 0.2.2 on.
+	androidCertSHA256 = "15:67:DD:0E:2D:EE:B6:D3:2B:6A:F0:9E:51:95:0A:F6:D5:71:5A:30:43:12:4B:BA:94:E0:A5:ED:5B:30:B5:3D"
+
+	// The key of 0.2.1 and earlier, kept so those installs keep verifying. It
+	// can go once nobody carries that build.
+	androidCertSHA256Previous = "D7:41:06:B7:84:79:9F:AD:42:0D:63:B0:ED:E1:D9:BC:1D:47:08:3F:20:DA:95:AE:6A:9B:E8:17:3B:70:B2:A1"
 )
 
 type assetLinkTarget struct {
@@ -41,7 +46,7 @@ func (s *Server) handleAssetLinks(w http.ResponseWriter, r *http.Request) {
 		Target: assetLinkTarget{
 			Namespace:             "android_app",
 			PackageName:           androidPackageName,
-			SHA256CertFingerprint: []string{androidCertSHA256},
+			SHA256CertFingerprint: []string{androidCertSHA256, androidCertSHA256Previous},
 		},
 	}}
 
