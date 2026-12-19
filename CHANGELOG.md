@@ -5,6 +5,22 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.7.1] - 2026-12-19
+
+### Fixed
+
+- **El hub informaba la versión de otra instalación.** Cuando el hub convive en
+  la misma máquina con una instalación normal de Helios y su envfile no define
+  `RELEASE_MARKER`, el hub escribía su marcador de versión en un sitio y leía el
+  del vecino, de modo que `/api/version` anunciaba una versión que no era la
+  suya. Ahora avisa en el arranque si detecta ese caso y la documentación del
+  hub incluye la línea que hay que poner en el envfile.
+- **Verificación de la app Android tras rotar la clave de firma.** La respuesta
+  de `/.well-known/assetlinks.json` publica ahora la huella actual y la anterior,
+  que es lo que Digital Asset Links espera durante un cambio de clave. Con una
+  sola huella, una instalación firmada con la clave nueva no verificaba y la app
+  se abría con la barra del navegador.
+
 ## [1.7.0] - 2026-12-18
 
 ### Added
