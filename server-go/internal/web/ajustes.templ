@@ -600,6 +600,14 @@ templ topologyEditor(v ajustesView) {
 						@ajField(T(v.Lang, "ajustes.topology.batChargeId"), "energy.batChargeId", v.Topo.Energy.BatChargeID, "sensor.battery_charge_energy")
 						@ajField(T(v.Lang, "ajustes.topology.batDischargeId"), "energy.batDischargeId", v.Topo.Energy.BatDischargeID, "sensor.battery_discharge_energy")
 					</div>
+					<p class="mt-3 text-[12px] text-muted">{ T(v.Lang, "ajustes.topology.capsHint") }</p>
+					<div class="mt-2 grid gap-3 sm:grid-cols-3">
+						@ajField(T(v.Lang, "ajustes.topology.gridImportCap"), "energy.gridImportCap", f2s(v.Topo.Energy.GridImportCap), f2s(install.DefaultCapGridImport))
+						@ajField(T(v.Lang, "ajustes.topology.gridExportCap"), "energy.gridExportCap", f2s(v.Topo.Energy.GridExportCap), f2s(install.DefaultCapGridExport))
+						@ajField(T(v.Lang, "ajustes.topology.consumptionCap"), "energy.consumptionCap", f2s(v.Topo.Energy.ConsumptionCap), f2s(install.DefaultCapConsumption))
+						@ajField(T(v.Lang, "ajustes.topology.batChargeCap"), "energy.batChargeCap", f2s(v.Topo.Energy.BatChargeCap), f2s(install.DefaultCapBatCharge))
+						@ajField(T(v.Lang, "ajustes.topology.batDischargeCap"), "energy.batDischargeCap", f2s(v.Topo.Energy.BatDischargeCap), f2s(install.DefaultCapBatDischarge))
+					</div>
 				</div>
 			</fieldset>
 			<fieldset class="flex flex-col gap-3">

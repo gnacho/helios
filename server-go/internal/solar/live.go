@@ -579,11 +579,14 @@ func (s *Solar) ComputeTodayKpis(haReader HAReader, consumptionOverride *float64
 	}
 
 	return Kpis{
-		ProductionKwh:        Round2(production),
-		SolisKwh:             Round2(solis),
-		FoxKwh:               Round2(fox),
-		InvertersKwh:         roundedInv,
-		ConsumptionKwh:       Round2(math.Min(100, consumption)),
+		ProductionKwh: Round2(production),
+		SolisKwh:      Round2(solis),
+		FoxKwh:        Round2(fox),
+		InvertersKwh:  roundedInv,
+		ConsumptionKwh: Round2(math.Min(
+			install.CapOrDefault(t.Energy.ConsumptionCap, install.DefaultCapConsumption),
+			consumption,
+		)),
 		GridImportKwh:        Round2(gridImport),
 		GridExportKwh:        Round2(gridExport),
 		BatteryChargedKwh:    Round2(batCharge),

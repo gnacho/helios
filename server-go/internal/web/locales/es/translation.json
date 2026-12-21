@@ -683,7 +683,13 @@
       "sun": "Sol",
       "weather": "Tiempo",
       "weatherTemp": "Temperatura exterior",
-      "backupPowerUnit": "Unidad del respaldo"
+      "backupPowerUnit": "Unidad del respaldo",
+      "capsHint": "Topes diarios de cordura, en kWh. Sirven para descartar la lectura absurda de una estadística rota, no para recortar un día bueno: déjalos vacíos para usar los valores por defecto. Si un día se recorta, queda anotado en el registro.",
+      "gridImportCap": "Tope diario de importación (kWh)",
+      "gridExportCap": "Tope diario de exportación (kWh)",
+      "consumptionCap": "Tope diario de consumo (kWh)",
+      "batChargeCap": "Tope diario de carga (kWh)",
+      "batDischargeCap": "Tope diario de descarga (kWh)"
     },
     "extensions": {
       "enable": "Activar extensiones",

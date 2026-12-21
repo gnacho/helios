@@ -2,6 +2,7 @@ package solar
 
 import (
 	"encoding/json"
+	"log"
 	"math"
 	"sort"
 	"time"
@@ -227,6 +228,10 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 				value += daily[key]
 			}
 			if src.Cap > 0 && value > src.Cap {
+				// Recortar un día en silencio es como falsear el histórico: si
+				// pasa, que se vea en el log y se pueda subir el tope.
+				log.Printf("[backfill] %s: %s recortado de %.2f a %.2f kWh por el tope configurado",
+					key, field, value, src.Cap)
 				value = src.Cap
 			}
 
@@ -276,7 +281,13 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 		derived := production + f["gridImport"] - f["gridExport"] - f["batCharge"] + f["batDischarge"]
 		consumption := 0.0
 		if medidores > 0 {
-			consumption = math.Min(100, math.Max(medidores, derived))
+			// El tope del consumo sale de la configuración, igual que el del
+			// resto de fuentes: estaba cableado en 100 kWh/día y una casa con
+			// bomba de calor y coche lo pasa sin que pase nada raro.
+			consumption = math.Min(
+				install.CapOrDefault(t.Energy.ConsumptionCap, install.DefaultCapConsumption),
+				math.Max(medidores, derived),
+			)
 		}
 
 		invertersKwh := map[string]float64{}

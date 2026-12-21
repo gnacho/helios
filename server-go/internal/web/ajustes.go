@@ -944,12 +944,26 @@ func (u *UI) handleAjustesTopology(w http.ResponseWriter, r *http.Request) {
 		// editor React lo envía dentro de su draft completo).
 		PowerUnit: u.Install.Get().Consumption.PowerUnit,
 	}
+	// Topes diarios: campo vacío o 0 significa "usa el defecto", así que un
+	// error de parseo deja el 0 y no rompe el guardado del resto.
+	capField := func(name string) float64 {
+		v, _ := strconv.ParseFloat(f.Get(name), 64)
+		if v < 0 {
+			return 0
+		}
+		return v
+	}
 	input.Energy = &install.EnergyConfig{
-		GridImportID:   f.Get("energy.gridImportId"),
-		GridExportID:   f.Get("energy.gridExportId"),
-		ConsumptionID:  f.Get("energy.consumptionId"),
-		BatChargeID:    f.Get("energy.batChargeId"),
-		BatDischargeID: f.Get("energy.batDischargeId"),
+		GridImportID:    f.Get("energy.gridImportId"),
+		GridExportID:    f.Get("energy.gridExportId"),
+		ConsumptionID:   f.Get("energy.consumptionId"),
+		BatChargeID:     f.Get("energy.batChargeId"),
+		BatDischargeID:  f.Get("energy.batDischargeId"),
+		GridImportCap:   capField("energy.gridImportCap"),
+		GridExportCap:   capField("energy.gridExportCap"),
+		ConsumptionCap:  capField("energy.consumptionCap"),
+		BatChargeCap:    capField("energy.batChargeCap"),
+		BatDischargeCap: capField("energy.batDischargeCap"),
 	}
 	input.Sun = f.Get("env.sun")
 	input.Weather = f.Get("env.weather")

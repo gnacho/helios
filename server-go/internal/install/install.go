@@ -79,6 +79,34 @@ type EnergyConfig struct {
 	BatChargeID    string `json:"batChargeId"`
 	BatDischargeID string `json:"batDischargeId"`
 	ConsumptionID  string `json:"consumptionId"`
+	// Topes diarios de cordura, en kWh. Su papel es descartar la lectura
+	// absurda de una estadística rota, no recortar un día bueno: los valores
+	// por defecto (DefaultCap*) están por encima de cualquier instalación
+	// doméstica. 0 significa "usa el defecto".
+	GridImportCap   float64 `json:"gridImportCap"`
+	GridExportCap   float64 `json:"gridExportCap"`
+	BatChargeCap    float64 `json:"batChargeCap"`
+	BatDischargeCap float64 `json:"batDischargeCap"`
+	ConsumptionCap  float64 `json:"consumptionCap"`
+}
+
+// Topes por defecto de cada fuente diaria. Hasta 1.8.0 estaban cableados en
+// 100/25/12/12 y truncaban días reales: una batería de 15 kWh con un ciclo
+// completo pasa de 12 kWh cargados, y un día de verano puede verter más de 25.
+const (
+	DefaultCapGridImport   = 200.0
+	DefaultCapGridExport   = 200.0
+	DefaultCapBatCharge    = 100.0
+	DefaultCapBatDischarge = 100.0
+	DefaultCapConsumption  = 300.0
+)
+
+// CapOrDefault devuelve el tope configurado o el de la casa cuando vale 0.
+func CapOrDefault(v, def float64) float64 {
+	if v > 0 {
+		return v
+	}
+	return def
 }
 
 type Topology struct {
@@ -662,7 +690,12 @@ func (s *Store) EnergyEntities() EnergyEntities {
 }
 
 func (s *Store) DeepSources() DeepSources {
-	t := s.Get()
+	return DeepSourcesFor(s.Get())
+}
+
+// DeepSourcesFor construye las fuentes diarias de una topología. Separado del
+// Store para poder comprobar los topes sin montar almacenamiento.
+func DeepSourcesFor(t Topology) DeepSources {
 	srcs := DeepSources{}
 	for i, inv := range t.Inverters {
 		ids := inv.DeepIDs
@@ -688,21 +721,35 @@ func (s *Store) DeepSources() DeepSources {
 
 	if len(t.Consumption.EnergyIDs) > 0 {
 		srcs["consumption"] = DeepSource{
-			IDs: t.Consumption.EnergyIDs, Acc: AccState, Cap: 100, RequireAll: true,
+			IDs: t.Consumption.EnergyIDs,
+			Acc: AccState, Cap: CapOrDefault(t.Energy.ConsumptionCap, DefaultCapConsumption),
+			RequireAll: true,
 		}
 	}
 	if t.Energy.GridImportID != "" {
-		srcs["gridImport"] = DeepSource{IDs: []string{t.Energy.GridImportID}, Acc: AccSum, Cap: 100}
+		srcs["gridImport"] = DeepSource{
+			IDs: []string{t.Energy.GridImportID}, Acc: AccSum,
+			Cap: CapOrDefault(t.Energy.GridImportCap, DefaultCapGridImport),
+		}
 	}
 	if t.Energy.GridExportID != "" {
-		srcs["gridExport"] = DeepSource{IDs: []string{t.Energy.GridExportID}, Acc: AccSum, Cap: 25}
+		srcs["gridExport"] = DeepSource{
+			IDs: []string{t.Energy.GridExportID}, Acc: AccSum,
+			Cap: CapOrDefault(t.Energy.GridExportCap, DefaultCapGridExport),
+		}
 	}
 	if t.BatteryEnabled() {
 		if t.Energy.BatChargeID != "" {
-			srcs["batCharge"] = DeepSource{IDs: []string{t.Energy.BatChargeID}, Acc: AccSum, Cap: 12}
+			srcs["batCharge"] = DeepSource{
+				IDs: []string{t.Energy.BatChargeID}, Acc: AccSum,
+				Cap: CapOrDefault(t.Energy.BatChargeCap, DefaultCapBatCharge),
+			}
 		}
 		if t.Energy.BatDischargeID != "" {
-			srcs["batDischarge"] = DeepSource{IDs: []string{t.Energy.BatDischargeID}, Acc: AccSum, Cap: 12}
+			srcs["batDischarge"] = DeepSource{
+				IDs: []string{t.Energy.BatDischargeID}, Acc: AccSum,
+				Cap: CapOrDefault(t.Energy.BatDischargeCap, DefaultCapBatDischarge),
+			}
 		}
 	}
 	return srcs

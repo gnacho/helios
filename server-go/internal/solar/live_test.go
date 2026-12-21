@@ -359,7 +359,10 @@ func TestComputeTodayKpisClampOverrideDoesNotBeatBalance(t *testing.T) {
 	}
 }
 
-func TestComputeTodayKpisCapsAt100(t *testing.T) {
+// El tope del consumo diario sale de la configuración (#289). El defecto está
+// por encima de cualquier casa, así que un día alto ya no se trunca; el recorte
+// solo ocurre con un tope puesto a mano.
+func TestComputeTodayKpisUsesConfiguredConsumptionCap(t *testing.T) {
 	f := newFake()
 	f.set("sensor.solis_energia_hoy", "50")
 	f.set("sensor.energia_fox_diaria", "50")
@@ -370,10 +373,15 @@ func TestComputeTodayKpisCapsAt100(t *testing.T) {
 	f.set("sensor.consumo_total_diario", "0")
 
 	s := newSolar()
-	k := s.ComputeTodayKpis(f, nil)
+	if k := s.ComputeTodayKpis(f, nil); k.ConsumptionKwh != 180 {
+		t.Fatalf("con el tope por defecto no debe recortarse: consumptionKwh = %v", k.ConsumptionKwh)
+	}
 
-	if k.ConsumptionKwh != 100 {
-		t.Fatalf("consumptionKwh = %v (debería tope 100)", k.ConsumptionKwh)
+	topo := s.Store.Get()
+	topo.Energy.ConsumptionCap = 120
+	s.Store.Set(topo)
+	if k := s.ComputeTodayKpis(f, nil); k.ConsumptionKwh != 120 {
+		t.Fatalf("con tope configurado a 120, consumptionKwh = %v", k.ConsumptionKwh)
 	}
 }
 
