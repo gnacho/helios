@@ -21,11 +21,11 @@ import (
 // Gauge geometry from SocHeroGauge.tsx: 240 deg arc with the gap at the
 // bottom, from 150 deg to 390 deg in donutPolar terms.
 const (
-	gaugeCX, gaugeCY = 130.0, 132.0
-	gaugeR           = 100.0
-	gaugeStart       = 150.0
-	gaugeSweep       = 240.0
-	gaugeBatteryKwh  = 5.0 // battery size used by the hero subtitle (React constant)
+	gaugeCX, gaugeCY  = 130.0, 132.0
+	gaugeR            = 100.0
+	gaugeStart        = 150.0
+	gaugeSweep        = 240.0
+	defaultBatteryKwh = 5.0 // fallback when the topology has no battery capacity
 )
 
 type socGaugeModel struct {
@@ -58,7 +58,10 @@ func gaugeArcPath(startDeg, endDeg float64) string {
 	return fmt.Sprintf("M %.2f %.2f A %.2f %.2f 0 %d 1 %.2f %.2f", x0, y0, gaugeR, gaugeR, large, x1, y1)
 }
 
-func buildSocGauge(lang string, soc float64, pal Palette) socGaugeModel {
+func buildSocGauge(lang string, soc float64, batKwh float64, pal Palette) socGaugeModel {
+	if batKwh <= 0 {
+		batKwh = defaultBatteryKwh
+	}
 	clamped := clampPct(soc)
 	m := socGaugeModel{
 		Lang:      lang,
@@ -68,8 +71,8 @@ func buildSocGauge(lang string, soc float64, pal Palette) socGaugeModel {
 		BuyColor:  pal.RedCompra,
 		SocText:   fmtInt(lang, clamped),
 		KwhText: T(lang, "bateria.ofTotalKwh", map[string]string{
-			"kwh":   fmtEnergy(lang, clamped/100*gaugeBatteryKwh),
-			"total": fmtEnergy(lang, gaugeBatteryKwh),
+			"kwh":   fmtEnergy(lang, clamped/100*batKwh),
+			"total": fmtEnergy(lang, batKwh),
 		}),
 		Aria:       T(lang, "bateria.gaugeAria", map[string]string{"pct": fmtInt(lang, clamped)}),
 		ReserveLbl: T(lang, "bateria.reservePct", map[string]string{"pct": fmtInt(lang, BatteryReservePct)}),
@@ -482,7 +485,7 @@ func (u *UI) handleBateria(w http.ResponseWriter, r *http.Request) {
 		pageProps: p,
 		Signals:   string(sigJSON),
 		Palette:   pal,
-		Gauge:     buildSocGauge(lang, liveSoc(m.Live), pal),
+		Gauge:     buildSocGauge(lang, liveSoc(m.Live), batteryCapacityKwh(m), pal),
 		Power:     buildBatPowerChart(lang, m.Series.Points, pal),
 		Soc:       buildSocDayChart(lang, m.Series.Points, untilMin(m), pal),
 		Week:      buildWeekBalance(lang, week, pal),
