@@ -2,6 +2,7 @@ package solar
 
 import (
 	"encoding/json"
+	"math"
 	"path/filepath"
 	"testing"
 	"time"
@@ -433,5 +434,105 @@ func TestBatteryBucketSkipsDisabled(t *testing.T) {
 	}
 	if soc != 60 {
 		t.Fatalf("soc = %v (esperado 60 de la única enabled)", soc)
+	}
+}
+
+// TestCoarseCounterNoPhantomSpike reproduce el caso de Montesol (#275): un
+// contador de consumo con pasos de 0,1 kWh que solo salta cada media hora. El
+// escalón entero en un bucket de 5 minutos pintaba un pico de 1,2 kW rodeado de
+// ceros, con la casa consumiendo 0,2 kW de verdad.
+func TestCoarseCounterNoPhantomSpike(t *testing.T) {
+	d := testDB(t)
+	s := New(install.NewStore(), d)
+
+	rows := map[string][]ha.StatsRow{}
+	cons := []ha.StatsRow{statsSumRow(1035, 10)}
+	for min := 1040; min <= 1065; min += 5 {
+		// La casa consume 200 W reales durante todo el tramo.
+		rows["sensor.medidor_respaldo_power"] = append(rows["sensor.medidor_respaldo_power"], statsRow(min, 200))
+		rows["sensor.solis_bateria_soc"] = append(rows["sensor.solis_bateria_soc"], statsRow(min, 60))
+		v := 10.0
+		if min == 1065 {
+			v = 10.1 // el contador tictea una sola vez, al final.
+		}
+		cons = append(cons, statsSumRow(min, v))
+	}
+	rows["sensor.consumo_total_diario"] = cons
+
+	res := s.BuildDaySeries(mkStats(rows), "2026-10-22", nil)
+	if len(res.Points) != 6 {
+		t.Fatalf("points = %d", len(res.Points))
+	}
+
+	total := 0.0
+	for _, p := range res.Points {
+		if p.Consumption > 0.5 {
+			t.Fatalf("pico fantasma en %s: %v kW (la casa consumía 0,2 kW)", p.Label, p.Consumption)
+		}
+		total += p.Consumption / 12 // kW de un bucket de 5 min -> kWh
+	}
+	// La energía del tramo no se inventa ni se pierde: el escalón del contador
+	// sigue valiendo 0,1 kWh, repartido entre los seis buckets que lo
+	// acumularon, que es justo la potencia real medida (0,1 / 6 * 12 = 0,2 kW).
+	if math.Abs(total-0.1) > 1e-6 {
+		t.Fatalf("energía del tramo = %v kWh, esperado 0.1", total)
+	}
+	for _, p := range res.Points {
+		if math.Abs(p.Consumption-0.2) > 1e-6 {
+			t.Fatalf("consumo en %s = %v kW, esperado 0.2 en todo el tramo", p.Label, p.Consumption)
+		}
+	}
+}
+
+// TestSpreadCounterDeltasFineCounterIsIdentity: un contador fino, que avanza en
+// cada bucket, no tiene racha que repartir y debe dar el delta de siempre.
+func TestSpreadCounterDeltasFineCounterIsIdentity(t *testing.T) {
+	rows := map[int]float64{700: 10, 705: 10.031, 710: 10.082, 715: 10.12}
+	got := spreadCounterDeltas(rows)
+	if _, ok := got[700]; ok {
+		t.Fatal("el primer bucket no tiene lectura anterior: no debería tener delta")
+	}
+	for min, want := range map[int]float64{705: 0.031, 710: 0.051, 715: 0.038} {
+		if v, ok := got[min]; !ok || math.Abs(v-want) > 1e-9 {
+			t.Fatalf("delta[%d] = %v (ok=%v), esperado %v", min, v, ok, want)
+		}
+	}
+}
+
+// TestSpreadCounterDeltasResetBreaksTheRun: un contador que retrocede no afirma
+// nada en ese bucket ni arrastra la racha anterior.
+func TestSpreadCounterDeltasResetBreaksTheRun(t *testing.T) {
+	rows := map[int]float64{700: 9, 705: 9, 710: 0, 715: 0.1}
+	got := spreadCounterDeltas(rows)
+	if _, ok := got[710]; ok {
+		t.Fatal("el bucket del reset no debería tener delta")
+	}
+	if v, ok := got[715]; !ok || math.Abs(v-0.1) > 1e-9 {
+		t.Fatalf("delta[715] = %v (ok=%v), esperado 0.1 sin arrastrar la racha previa", v, ok)
+	}
+	if v := got[705]; v != 0 {
+		t.Fatalf("el bucket plano anterior al reset = %v, esperado 0", v)
+	}
+}
+
+// TestSpreadCounterDeltasLongFlatRunIsNotSpread: una racha plana larga es un
+// flujo que de verdad estuvo parado (la red no exporta de noche). Repartir el
+// primer incremento hacia atrás inventaría energía donde no la hubo.
+func TestSpreadCounterDeltasLongFlatRunIsNotSpread(t *testing.T) {
+	rows := map[int]float64{}
+	for m := 0; m <= 5*(maxSpreadBuckets+3); m += 5 {
+		rows[m] = 4
+	}
+	last := 5 * (maxSpreadBuckets + 3)
+	rows[last] = 4.1
+
+	got := spreadCounterDeltas(rows)
+	if v, ok := got[last]; !ok || math.Abs(v-0.1) > 1e-9 {
+		t.Fatalf("delta[%d] = %v (ok=%v), esperado 0.1 sin repartir", last, v, ok)
+	}
+	for m := 5; m < last; m += 5 {
+		if v := got[m]; v != 0 {
+			t.Fatalf("el bucket plano %d recibió %v kWh de una racha que no se debe repartir", m, v)
+		}
 	}
 }

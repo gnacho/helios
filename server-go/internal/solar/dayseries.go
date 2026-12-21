@@ -35,6 +35,9 @@ const (
 	bucketMinutes = 5
 	// kwPerBucket convierte el kWh de un bucket de 5 minutos a kW.
 	kwPerBucket = 60.0 / bucketMinutes
+	// maxSpreadBuckets acota cuántos buckets planos puede explicar un solo
+	// incremento del contador: una hora. Ver spreadCounterDeltas.
+	maxSpreadBuckets = 12
 )
 
 // BuildDaySeries replica buildDaySeries() de solar.ts.
@@ -115,26 +118,16 @@ func (s *Solar) BuildDaySeries(stats ha.Stats, dateStr string, liveTargets map[s
 		}
 	}
 
-	// counterDelta devuelve el kWh del bucket usando la lectura del bucket
-	// inmediatamente anterior. Un contador que retrocede (reset) da ok=false.
+	deltas := make(map[string]map[int]float64, len(sums))
+	for id, rows := range sums {
+		deltas[id] = spreadCounterDeltas(rows)
+	}
+
+	// counterDelta devuelve el kWh que le toca al bucket. Un bucket sin lectura
+	// anterior, o detrás de un reset del contador, no tiene delta: ok=false.
 	counterDelta := func(id string, min int) (float64, bool) {
-		rows := sums[id]
-		if rows == nil {
-			return 0, false
-		}
-		cur, ok := rows[min]
-		if !ok {
-			return 0, false
-		}
-		prev, ok := rows[min-bucketMinutes]
-		if !ok {
-			return 0, false
-		}
-		d := cur - prev
-		if d < 0 {
-			return 0, false
-		}
-		return d, true
+		d, ok := deltas[id][min]
+		return d, ok
 	}
 
 	consDiv := 1.0
@@ -569,4 +562,72 @@ func batteryBucket(bats []install.BatteryConfig, b map[string]float64, prevSocs 
 		}
 	}
 	return batteryPower, soc
+}
+
+// spreadCounterDeltas convierte las lecturas acumuladas de un contador en el
+// kWh que le corresponde a cada bucket.
+//
+// Un contador con resolución gruesa (pasos de 0,1 kWh) solo avanza cada varios
+// buckets. Atribuyendo el escalón entero al bucket donde salta, la serie de 5
+// minutos pintaba un pico de 1,2 kW rodeado de ceros mientras la potencia real
+// de la casa era de 0,2 kW (#275). Aquí el incremento se reparte entre el
+// bucket del salto y la racha de buckets inmediatamente anteriores que no
+// movieron el contador: la energía del día no cambia y la curva deja de
+// inventar picos.
+//
+// Con un contador fino, que avanza en cada bucket, no hay racha que repartir y
+// el resultado es exactamente el delta de siempre.
+//
+// El reparto se acota a maxSpreadBuckets: una racha plana más larga que eso ya
+// no es un contador grueso contando despacio, es un flujo que de verdad estuvo
+// parado (la red no exporta de noche), y repartir hacia atrás inventaría
+// energía donde no la hubo. En ese caso el incremento se queda en su bucket,
+// que es además lo que pasa físicamente cuando algo arranca tras horas parado.
+//
+// Un bucket sin lectura anterior, o el que sigue a un retroceso del contador
+// (reset), no aparece en el mapa: no hay delta que se pueda afirmar, y quien
+// pregunta debe caer a su otra fuente.
+func spreadCounterDeltas(rows map[int]float64) map[int]float64 {
+	if len(rows) == 0 {
+		return nil
+	}
+	mins := make([]int, 0, len(rows))
+	for m := range rows {
+		mins = append(mins, m)
+	}
+	sort.Ints(mins)
+
+	out := make(map[int]float64, len(rows))
+	// pending son buckets válidos que no movieron el contador, a la espera del
+	// salto que los explique.
+	pending := make([]int, 0, 8)
+	for _, m := range mins {
+		prev, ok := rows[m-bucketMinutes]
+		if !ok {
+			pending = pending[:0]
+			continue
+		}
+		d := rows[m] - prev
+		if d < 0 {
+			pending = pending[:0]
+			continue
+		}
+		if d == 0 {
+			out[m] = 0
+			pending = append(pending, m)
+			continue
+		}
+		if len(pending) > maxSpreadBuckets {
+			out[m] = d
+			pending = pending[:0]
+			continue
+		}
+		share := d / float64(len(pending)+1)
+		for _, p := range pending {
+			out[p] = share
+		}
+		out[m] = share
+		pending = pending[:0]
+	}
+	return out
 }
