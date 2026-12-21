@@ -548,6 +548,8 @@ templ topologyEditor(v ajustesView) {
 								@ajCheckbox("bat."+strconv.Itoa(i)+".enabled", bat.Enabled, T(v.Lang, "ajustes.topology.enabled"))
 							</div>
 							@ajField(T(v.Lang, "ajustes.topology.powerId"), "bat."+strconv.Itoa(i)+".powerId", bat.PowerID, "sensor.battery_power")
+							{{ batUnitOpts := []ajOption{{Value: "", Label: T(v.Lang, "ajustes.topology.powerUnitAuto")}, {Value: "kW", Label: "kW"}, {Value: "W", Label: "W"}} }}
+							@ajSelect(T(v.Lang, "ajustes.topology.powerUnit"), "bat."+strconv.Itoa(i)+".powerUnit", string(bat.PowerUnit), batUnitOpts)
 							@ajField(T(v.Lang, "ajustes.topology.capacityKwh"), "bat."+strconv.Itoa(i)+".capacityKwh", f2s(bat.CapacityKwh), "")
 							@ajField(T(v.Lang, "ajustes.topology.stateId"), "bat."+strconv.Itoa(i)+".stateId", bat.StateID, "sensor.battery_state")
 							@ajField(T(v.Lang, "ajustes.topology.socId"), "bat."+strconv.Itoa(i)+".socId", bat.SocID, "sensor.battery_soc")

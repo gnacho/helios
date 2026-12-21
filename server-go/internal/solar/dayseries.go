@@ -535,6 +535,9 @@ func batteryBucket(bats []install.BatteryConfig, b map[string]float64, prevSocs 
 		var batMag, socPrev float64
 		if v, ok := b[bat.PowerID]; ok {
 			batMag = v
+			if bat.PowerUnit == install.UnitW {
+				batMag = v / 1000
+			}
 		}
 		if v, ok := b[bat.SocID]; ok {
 			socPrev = v
