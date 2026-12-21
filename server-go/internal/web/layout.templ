@@ -46,20 +46,30 @@ templ head(p pageProps) {
 		// the class for pinned themes; this only resolves "auto" (no cookie).
 		(function () {
 			var mq = matchMedia("(prefers-color-scheme: dark)");
-			var m = document.cookie.match(/(?:^|; )helios_theme=(light|dark)/);
-			var dark = m ? m[1] === "dark" : mq.matches;
 			var el = document.documentElement;
-			el.classList.toggle("dark", dark);
-			el.classList.toggle("light", !!m && !dark);
-			// Primer pintado sin fogonazo: el fondo y el color-scheme tambien
-			// en linea (con tema "auto" no lo puede poner el servidor).
-			// Tema "auto": seguir al SO en vivo sin recargar (#212). El fondo
-			// y el color-scheme ya reaccionan solos via la media query en linea.
-			if (!m) {
-				mq.addEventListener("change", function (e) {
-					el.classList.toggle("dark", e.matches);
-				});
-			}
+			var follow = function (e) { el.classList.toggle("dark", e.matches); };
+			var following = false;
+			// heliosTheme aplica uno de los tres estados sin recargar (#272).
+			// La cookie la sigue escribiendo el servidor: es la que hace que la
+			// siguiente carga salga ya en su tema, sin fogonazo.
+			window.heliosTheme = function (theme) {
+				var dark = theme === "dark" || (theme === "auto" && mq.matches);
+				el.classList.toggle("dark", dark);
+				el.classList.toggle("light", theme === "light");
+				// Tema "auto": seguir al SO en vivo sin recargar (#212).
+				if (theme === "auto" && !following) {
+					mq.addEventListener("change", follow);
+					following = true;
+				} else if (theme !== "auto" && following) {
+					mq.removeEventListener("change", follow);
+					following = false;
+				}
+			};
+			// Primer pintado sin fogonazo: el servidor ya puso la clase de los
+			// temas fijados; esto solo resuelve "auto" (sin cookie). El fondo y
+			// el color-scheme reaccionan solos via la media query en linea.
+			var m = document.cookie.match(/(?:^|; )helios_theme=(light|dark)/);
+			window.heliosTheme(m ? m[1] : "auto");
 		})();
 	</script>
 	<script type="module" src={ templ.URL("/assets/js/datastar.js?v=" + p.AssetVer) }></script>
@@ -71,7 +81,7 @@ templ Layout(p pageProps) {
 	<!DOCTYPE html>
 	<html lang={ p.Lang } class={ templ.KV("dark", p.Theme == "dark"), templ.KV("light", p.Theme == "light"), templ.KV("reduce-motion", p.ReduceMotion) } style={ rootStyle(p) }>
 		@head(p)
-		<body class="flex min-h-dvh flex-col bg-app font-sans text-app antialiased">
+		<body data-signals={ shellSignals(p) } class="flex min-h-dvh flex-col bg-app font-sans text-app antialiased">
 			{ children... }
 		</body>
 	</html>
@@ -149,7 +159,7 @@ templ shellLayout(p pageProps) {
 		@rail(p)
 		@topbarDesktop(p)
 		@headerMobile(p)
-		<main id="page" class={ "w-auto max-w-[1440px] px-4 pb-24 pt-4 md:ml-16 md:px-6 md:pb-6 md:pt-6", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) }>
+		<main id="page" class={ "w-auto max-w-[1440px] px-4 pb-24 pt-4 md:ml-16 md:px-6 md:pb-6 md:pt-6", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) } data-class={ railClassExpr() }>
 			<!--#page-->
 			{ children... }
 			<div class="hidden lg:block">
@@ -163,9 +173,16 @@ templ shellLayout(p pageProps) {
 
 // sidebar: 232px expanded or 64px collapsed rail (≥lg only).
 templ sidebar(p pageProps, collapsed bool) {
-	if collapsed {
-		<aside data-nav="side-rail" id="nav-primary" class="fixed inset-y-0 left-0 z-40 hidden w-16 flex-col items-center border-r border-app bg-surface py-3 lg:flex">
-			<!--#nav-primary-->
+	<aside
+		data-nav={ pickStr(collapsed, "side-rail", "side") }
+		data-attr:data-nav={ sidebarNavAttrExpr() }
+		id="nav-primary"
+		class={ "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-app bg-surface lg:flex",
+			templ.KV("w-16 items-center py-3", collapsed), templ.KV("w-[232px]", !collapsed) }
+		data-class={ sidebarClassExpr() }
+	>
+		<!--#nav-primary-->
+		if collapsed {
 			@logo(p, true)
 			<nav class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
 				for _, item := range navEntriesFor(p.ChargerOn, p.BydOn, p.HubOn, p.HubOnly) {
@@ -176,11 +193,7 @@ templ sidebar(p pageProps, collapsed bool) {
 				@settingsIconLink(p, "bg-brand/15 text-brand", "border border-app bg-surface text-muted hover:text-app")
 				@sidebarToggle(p, true)
 			</div>
-			<!--/#nav-primary-->
-		</aside>
-	} else {
-		<aside data-nav="side" id="nav-primary" class="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-app bg-surface lg:flex">
-			<!--#nav-primary-->
+		} else {
 			@logo(p, false)
 			<nav class="flex-1 space-y-1 overflow-y-auto p-3" aria-label={ T(p.Lang, "nav.dashboard") }>
 				for _, item := range navEntriesFor(p.ChargerOn, p.BydOn, p.HubOn, p.HubOnly) {
@@ -196,9 +209,9 @@ templ sidebar(p pageProps, collapsed bool) {
 					@sidebarToggle(p, false)
 				</div>
 			</div>
-			<!--/#nav-primary-->
-		</aside>
-	}
+		}
+		<!--/#nav-primary-->
+	</aside>
 }
 
 templ navSideLink(p pageProps, item navEntry) {
@@ -226,7 +239,10 @@ templ settingsIconLink(p pageProps, activeClass string, idleClass string) {
 	</a>
 }
 
-// sidebarToggle posts to /sidebar: the server flips the helios_sidebar cookie.
+// sidebarToggle flips the helios_sidebar cookie. The form keeps working
+// without JS (POST + redirect); with Datastar the submit is intercepted, the
+// signal moves the rail margin right away and the server patches the aside in
+// place instead of reloading the page (#272).
 templ sidebarToggle(p pageProps, collapsed bool) {
 	{{ label := T(p.Lang, "nav.collapse") }}
 	{{ icon := iconChevronsLeft("h-4 w-4") }}
@@ -234,7 +250,7 @@ templ sidebarToggle(p pageProps, collapsed bool) {
 		{{ label = T(p.Lang, "nav.expand") }}
 		{{ icon = iconChevronsRight("h-4 w-4") }}
 	}
-	<form method="post" action="/sidebar" class="shrink-0">
+	<form method="post" action="/sidebar" class="shrink-0" data-on:submit__prevent={ sidebarToggleExpr() }>
 		<input type="hidden" name="next" value={ p.Path }/>
 		<button type="submit" aria-label={ label } class="flex h-9 w-9 items-center justify-center rounded-lg border border-app bg-surface text-muted transition-colors hover:text-app">
 			@icon
@@ -261,7 +277,7 @@ templ rail(p pageProps) {
 
 // topbarDesktop: title + date on the left, user on the right (md+).
 templ topbarDesktop(p pageProps) {
-	<header class={ "sticky top-0 z-30 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] md:flex md:ml-16", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) }>
+	<header class={ "sticky top-0 z-30 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] md:flex md:ml-16", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) } data-class={ railClassExpr() }>
 		<div class="min-w-0" id="page-head">
 			<!--#page-head-->
 			<h1 class="font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-app">{ navLabel(p, titleKeyFor(p.Path)) }</h1>
@@ -429,7 +445,7 @@ templ themeToggle(p pageProps) {
 		@themeOption(p, "dark", T(p.Lang, "theme.dark"))
 	</div>
 	<!-- <sm: un solo botón que alterna auto -> claro -> oscuro. -->
-	<form method="post" action="/theme" class="shrink-0 sm:hidden">
+	<form method="post" action="/theme" class="shrink-0 sm:hidden" data-on:submit__prevent={ themeCycleExpr() }>
 		<input type="hidden" name="next" value={ p.Path }/>
 		<input type="hidden" name="theme" value={ themeNext(p.Theme) }/>
 		{{ curLabel := T(p.Lang, "theme."+themeStateName(p.Theme)) }}
@@ -437,13 +453,15 @@ templ themeToggle(p pageProps) {
 			{{ curLabel = T(p.Lang, "theme.system") }}
 		}
 		<button type="submit" aria-label={ curLabel } title={ curLabel } class="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-app">
-			if p.Theme == "dark" {
+			<span data-show="$shTheme === 'dark'" class={ templ.KV("hidden", p.Theme != "dark") }>
 				@iconSun("h-4 w-4")
-			} else if p.Theme == "light" {
+			</span>
+			<span data-show="$shTheme === 'light'" class={ templ.KV("hidden", p.Theme != "light") }>
 				@iconMoon("h-4 w-4")
-			} else {
+			</span>
+			<span data-show="$shTheme === 'auto'" class={ templ.KV("hidden", p.Theme != "") }>
 				@iconSunMoon("h-4 w-4")
-			}
+			</span>
 		</button>
 	</form>
 }
@@ -451,10 +469,10 @@ templ themeToggle(p pageProps) {
 // themeOption is one of the three theme buttons (auto=Sistema, claro, oscuro).
 templ themeOption(p pageProps, key, label string) {
 	{{ active := themeStateName(p.Theme) == key }}
-	<form method="post" action="/theme">
+	<form method="post" action="/theme" data-on:submit__prevent={ themeSetExpr(key) }>
 		<input type="hidden" name="next" value={ p.Path }/>
 		<input type="hidden" name="theme" value={ key }/>
-		<button type="submit" role="radio" aria-checked={ boolStr(active) } aria-label={ label } title={ label } class={ "inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] transition-colors", templ.KV("bg-surface-2 font-semibold text-app shadow-inner", active), templ.KV("text-faint hover:text-app", !active) }>
+		<button type="submit" role="radio" aria-checked={ boolStr(active) } data-attr:aria-checked={ themeCheckedExpr(key) } aria-label={ label } title={ label } data-class={ themeOptionClassExpr(key) } class={ "inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] transition-colors", templ.KV("bg-surface-2 font-semibold text-app shadow-inner", active), templ.KV("text-faint hover:text-app", !active) }>
 			if key == "dark" {
 				@iconMoon("h-3.5 w-3.5")
 			} else if key == "light" {

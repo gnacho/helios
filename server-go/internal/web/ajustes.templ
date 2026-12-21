@@ -346,10 +346,10 @@ func themeActive(current, option string) bool {
 templ ajustesThemeOption(v ajustesView, theme string) {
 	{{ active := themeActive(v.Theme, theme) }}
 	{{ label := T(v.Lang, "theme."+theme) }}
-	<form method="post" action="/theme">
+	<form method="post" action="/theme" data-on:submit__prevent={ themeSetExpr(theme) }>
 		<input type="hidden" name="theme" value={ theme }/>
 		<input type="hidden" name="next" value="/ajustes"/>
-		<button type="submit" role="radio" aria-checked={ boolStr(active) } class={ "group relative flex w-full flex-col gap-2 rounded-xl border-2 p-2 transition-all", templ.KV("border-brand bg-brand/5", active), templ.KV("border-app hover:border-brand/30", !active) }>
+		<button type="submit" role="radio" aria-checked={ boolStr(active) } data-attr:aria-checked={ themeCheckedExpr(theme) } data-class={ ajustesThemeOptionClassExpr(theme) } class={ "group relative flex w-full flex-col gap-2 rounded-xl border-2 p-2 transition-all", templ.KV("border-brand bg-brand/5", active), templ.KV("border-app hover:border-brand/30", !active) }>
 			@ajustesThemePreview(theme)
 			<div class="flex items-center justify-center gap-1.5">
 				if theme == "dark" {
@@ -359,13 +359,11 @@ templ ajustesThemeOption(v ajustesView, theme string) {
 				} else {
 					@iconSunMoon("h-3.5 w-3.5")
 				}
-				<span class={ "text-xs font-medium", templ.KV("text-brand", active), templ.KV("text-muted", !active) }>{ label }</span>
+				<span data-class={ themeLabelClassExpr(theme) } class={ "text-xs font-medium", templ.KV("text-brand", active), templ.KV("text-muted", !active) }>{ label }</span>
 			</div>
-			if active {
-				<span class="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white">
-					@iconCheck("h-3 w-3")
-				</span>
-			}
+			<span data-show={ themeActiveExpr(theme) } class={ "absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white", templ.KV("hidden", !active) }>
+				@iconCheck("h-3 w-3")
+			</span>
 		</button>
 	</form>
 }
