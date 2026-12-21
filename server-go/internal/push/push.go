@@ -537,8 +537,16 @@ func (s *Service) FlushNotificationQueue() {
 			continue
 		}
 		datos := Datos{"total": float64(g.Total)}
-		s.NotifyUsers([]string{g.UserID}, "resumen", datos, Options{Severity: g.Severity})
-		s.DB.DeleteQueueFor(g.UserID, g.Tipo)
+		res := s.NotifyUsers([]string{g.UserID}, "resumen", datos, Options{Severity: g.Severity})
+		// La cola solo se vacía cuando el resumen ha salido: si el envío falla
+		// (endpoint caído, 5xx tras los reintentos) las filas se conservan para
+		// el siguiente paso horario, porque si no el usuario nunca llega a
+		// enterarse de lo que pasó durante la noche.
+		if res.Fallidos > 0 {
+			log.Printf("[push] resumen de %s no entregado (%d fallidos): la cola se conserva", g.Tipo, res.Fallidos)
+			continue
+		}
+		s.DB.DeleteQueueFor(g.UserID, g.Tipo, g.Severity)
 	}
 }
 

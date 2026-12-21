@@ -197,7 +197,13 @@ func (d *DB) QueueGroups() ([]QueueGroup, error) {
 	return out, rows.Err()
 }
 
-func (d *DB) DeleteQueueFor(userID, tipo string) error {
-	_, err := d.db.Exec(`DELETE FROM notification_queue WHERE user_id = ? AND tipo = ?`, userID, tipo)
+// DeleteQueueFor borra por la MISMA clave con la que agrupa QueueGroups. Sin la
+// severidad, el grupo de una severidad se llevaba por delante las filas de la
+// otra y el segundo aviso salía con un recuento de filas ya borradas.
+func (d *DB) DeleteQueueFor(userID, tipo, severity string) error {
+	_, err := d.db.Exec(
+		`DELETE FROM notification_queue WHERE user_id = ? AND tipo = ? AND severity = ?`,
+		userID, tipo, severity,
+	)
 	return err
 }
