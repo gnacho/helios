@@ -229,3 +229,20 @@ func TestValidateTopologyGridUnit(t *testing.T) {
 		t.Fatal("una unidad inventada debe rechazarse")
 	}
 }
+
+func TestValidateTopologyBatteryUnit(t *testing.T) {
+	for _, unit := range []PowerUnit{"", UnitKW, UnitW} {
+		if err := ValidateTopologyInput(TopologyInput{Battery: &BatteryConfig{PowerUnit: unit}}); err != nil {
+			t.Fatalf("unidad de batería %q rechazada: %v", unit, err)
+		}
+		if err := ValidateTopologyInput(TopologyInput{Batteries: []BatteryConfig{{PowerUnit: unit}}}); err != nil {
+			t.Fatalf("unidad de batería en lista %q rechazada: %v", unit, err)
+		}
+	}
+	if err := ValidateTopologyInput(TopologyInput{Battery: &BatteryConfig{PowerUnit: "vatios"}}); err == nil {
+		t.Fatal("una unidad de batería inventada debe rechazarse")
+	}
+	if err := ValidateTopologyInput(TopologyInput{Batteries: []BatteryConfig{{PowerUnit: "vatios"}}}); err == nil {
+		t.Fatal("una unidad de batería inventada en lista debe rechazarse")
+	}
+}

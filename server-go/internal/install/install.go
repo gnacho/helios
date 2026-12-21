@@ -43,13 +43,14 @@ type Inverter struct {
 }
 
 type BatteryConfig struct {
-	Enabled           bool     `json:"enabled"`
-	PowerID           string   `json:"powerId"`
-	StateID           string   `json:"stateId"`
-	SocID             string   `json:"socId"`
-	CapacityKwh       float64  `json:"capacityKwh"`
-	ChargingStates    []string `json:"chargingStates"`
-	DischargingStates []string `json:"dischargingStates"`
+	Enabled           bool      `json:"enabled"`
+	PowerID           string    `json:"powerId"`
+	PowerUnit         PowerUnit `json:"powerUnit"`
+	StateID           string    `json:"stateId"`
+	SocID             string    `json:"socId"`
+	CapacityKwh       float64   `json:"capacityKwh"`
+	ChargingStates    []string  `json:"chargingStates"`
+	DischargingStates []string  `json:"dischargingStates"`
 }
 
 type GridConfig struct {
@@ -347,6 +348,20 @@ func ValidateTopologyInput(cfg TopologyInput) error {
 		case "", UnitKW, UnitW:
 		default:
 			return errors.New("unidad de potencia de red inválida")
+		}
+	}
+	if cfg.Battery != nil {
+		switch cfg.Battery.PowerUnit {
+		case "", UnitKW, UnitW:
+		default:
+			return errors.New("unidad de potencia de batería inválida")
+		}
+	}
+	for _, b := range cfg.Batteries {
+		switch b.PowerUnit {
+		case "", UnitKW, UnitW:
+		default:
+			return errors.New("unidad de potencia de batería inválida")
 		}
 	}
 	return nil

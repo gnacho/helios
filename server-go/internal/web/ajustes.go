@@ -889,6 +889,7 @@ func (u *UI) handleAjustesTopology(w http.ResponseWriter, r *http.Request) {
 			input.Batteries = append(input.Batteries, install.BatteryConfig{
 				Enabled:           f.Get(p+"enabled") == "1",
 				PowerID:           f.Get(p + "powerId"),
+				PowerUnit:         install.PowerUnit(f.Get(p + "powerUnit")),
 				StateID:           f.Get(p + "stateId"),
 				SocID:             f.Get(p + "socId"),
 				CapacityKwh:       atof(f.Get(p + "capacityKwh")),
@@ -900,6 +901,7 @@ func (u *UI) handleAjustesTopology(w http.ResponseWriter, r *http.Request) {
 		input.Battery = &install.BatteryConfig{
 			Enabled:           f.Get("battery.enabled") == "1",
 			PowerID:           f.Get("battery.powerId"),
+			PowerUnit:         install.PowerUnit(f.Get("battery.powerUnit")),
 			StateID:           f.Get("battery.stateId"),
 			SocID:             f.Get("battery.socId"),
 			CapacityKwh:       atof(f.Get("battery.capacityKwh")),

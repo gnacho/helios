@@ -45,7 +45,7 @@ func ReadLivePower(t install.Topology, h HAReader) LivePower {
 		if !b.Enabled {
 			continue
 		}
-		mag := entityNum(h, b.PowerID, 1)
+		mag := sensorPowerKw(h, b.PowerID, b.PowerUnit, entityNum(h, b.PowerID, 1))
 		p.BatteryPower += batteryPowerKw(b, h, mag)
 	}
 
@@ -82,15 +82,15 @@ func readGrid(g install.GridConfig, h HAReader) (grid float64, down bool) {
 			grid = 0
 		}
 	} else if g.SensorID != nil && *g.SensorID != "" {
-		grid = gridPowerKw(h, *g.SensorID, g.PowerUnit, entityNum(h, *g.SensorID, 1))
+		grid = sensorPowerKw(h, *g.SensorID, g.PowerUnit, entityNum(h, *g.SensorID, 1))
 	} else {
 		imp := 0.0
 		if g.ImportID != nil {
-			imp = gridPowerKw(h, *g.ImportID, g.PowerUnit, entityNum(h, *g.ImportID, 1))
+			imp = sensorPowerKw(h, *g.ImportID, g.PowerUnit, entityNum(h, *g.ImportID, 1))
 		}
 		exp := 0.0
 		if g.ExportID != nil {
-			exp = gridPowerKw(h, *g.ExportID, g.PowerUnit, entityNum(h, *g.ExportID, 1))
+			exp = sensorPowerKw(h, *g.ExportID, g.PowerUnit, entityNum(h, *g.ExportID, 1))
 		}
 		if imp > 0 {
 			grid = imp
@@ -127,7 +127,9 @@ func readGrid(g install.GridConfig, h HAReader) (grid float64, down bool) {
 // declarada en la topología y, si no hay, la que publica Home Assistant: un
 // sensor en vatios dividía por uno y multiplicaba por 1000 el balance entero
 // (#237).
-func gridPowerKw(h HAReader, id string, unit install.PowerUnit, raw float64) float64 {
+// sensorPowerKw convierte la lectura cruda de un sensor de potencia a kW. Con
+// unidad vacía usa la que publica Home Assistant (#237).
+func sensorPowerKw(h HAReader, id string, unit install.PowerUnit, raw float64) float64 {
 	switch unit {
 	case install.UnitW:
 		return raw / 1000
