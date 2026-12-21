@@ -66,6 +66,12 @@ func (e *Engine) tickChargers() {
 				}
 				e.disparar("carga_inicio", datos, push.Options{Severity: "normal"})
 			}
+		} else if !live.Charging && st.Cargando && live.DeviceOffline {
+			// El aparato ha desaparecido de la red a mitad de sesión: sin
+			// estado ni potencia, "no carga" y "se ha ido" son el mismo dato.
+			// La sesión se mantiene abierta para no anunciar un fin que no ha
+			// ocurrido ni volver a anunciar el inicio cuando vuelva.
+			continue
 		} else if !live.Charging && st.Cargando {
 			st.Cargando = false
 			if st.Programada {
