@@ -5,6 +5,70 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.9.0] - 2026-12-21
+
+### Added
+
+- **Los topes diarios de energía se configuran.** Importación, exportación,
+  carga, descarga y consumo tenían un tope fijo en el código (100, 25, 12, 12 y
+  100 kWh/día) pensado para descartar la lectura absurda de una estadística
+  rota, pero que recortaba días normales: en una instalación con batería de
+  15 kWh, siete días quedaron clavados en 12,00 kWh cargados y dos en 100,00 de
+  consumo, y el histórico guardaba ese número recortado. Ahora cada tope se
+  edita en Ajustes junto al del inversor, los valores por defecto están por
+  encima de cualquier casa y, si algún día llega a recortarse, queda anotado en
+  el registro en vez de pasar desapercibido.
+
+### Fixed
+
+- **Una notificación push podía tumbar el servidor entero.** Cuando el servicio
+  de push respondía con un error que no fuera 404, 410, 429 o 5xx (por ejemplo
+  el 403 que devuelven FCM y Mozilla cuando las claves VAPID han cambiado y
+  quedan suscripciones viejas guardadas), el aviso de error se formateaba
+  asumiendo que había un error de red que no existía y el proceso se caía. Como
+  la suscripción culpable solo se borra con 404 o 410, seguía en la base y cada
+  alerta posterior repetía la caída: el servicio acababa reiniciándose en bucle
+  por sus propias notificaciones.
+- **Un cargador que se cae de la red ya no "termina de cargar".** Sin estado ni
+  potencia, el motor de alertas no distinguía un corte de WiFi de una carga
+  terminada: anunciaba el fin de una sesión que seguía abierta, con una hora de
+  fin inventada, y al volver el aparato mandaba otro aviso de inicio de la misma
+  sesión. El dato que separa los dos casos ya se calculaba para pintar "offline"
+  en la pantalla del cargador; ahora las alertas también lo miran.
+- **El resumen de las horas de silencio ya no se pierde.** Las alertas
+  acumuladas de madrugada se borraban al enviarlas aunque el envío fallara, y el
+  resumen solo se intenta una vez por hora, así que el usuario no llegaba a
+  enterarse nunca. Además, con dos severidades del mismo aviso en cola, la
+  primera se llevaba por delante las filas de la segunda, que mandaba igualmente
+  un aviso con un recuento de alertas que ya no existían.
+- **Una suscripción fallida a Home Assistant ya no deja datos congelados.** Si
+  el comando de suscripción fallaba al reconectar (lo que ocurre si Home
+  Assistant todavía está arrancando), no se reintentaba nunca y la lista
+  quedaba marcada como enviada, así que ningún intento posterior mandaba nada.
+  La conexión seguía dándose por buena, el panel enseñaba las últimas cifras
+  indefinidamente y la alerta de "sin conexión" no saltaba. Ahora se reintenta
+  con espera creciente y la conexión solo se considera sana con la suscripción
+  confirmada.
+- **El consumo de un día ya no se consolida a cero sin pinzas.** En una
+  instalación sin contadores de consumo, el consumo calculado a partir del
+  balance de energía se descartaba y el día se guardaba con 0, aunque la
+  pantalla de hoy mostrara el valor correcto con esos mismos datos: el mismo día
+  pasaba de 18 kWh a 0 al día siguiente, con la autosuficiencia a 0 % y un
+  informe diario que decía "Consumo 0 kWh".
+- **Porcentajes negativos de autoconsumo y autosuficiencia.** Solo se recortaban
+  por arriba, así que importar más de lo consumido (batería cargada desde la
+  red) daba un porcentaje negativo que se colaba en el aviso diario y dejaba una
+  barra rota en el panel.
+- **La vuelta atrás del actualizador no podía recuperar el servicio.** Medido en
+  una instalación real: la copia de seguridad del binario se guarda a propósito
+  sin permisos de ejecución para el servicio, y la vuelta atrás la restauraba
+  tal cual, de modo que cualquier reversión dejaba un binario que el servicio no
+  podía ejecutar. Además, el ajuste de permisos del directorio daba por hecho un
+  propietario concreto y en una instalación hecha a mano dejaba al servicio sin
+  acceso a su propio directorio de trabajo. Ahora se comprueba, antes de
+  reiniciar, que el servicio puede ejecutar el binario nuevo, y si la vuelta
+  atrás no consigue levantarlo queda avisado en el registro.
+
 ## [1.8.0] - 2026-12-21
 
 ### Added
