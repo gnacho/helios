@@ -49,10 +49,10 @@ templ HubPage(v hubView) {
 				<section class="helios-card p-4 sm:p-5">
 					<h2 class="text-sm font-semibold text-app">{ T(v.Lang, "hub.totals") }</h2>
 					<div class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
-						@hubMetric("hub.production", todayTotal(v.Lang, v.HasToday, v.Totals.ProductionKwh), "text-emerald-500")
-						@hubMetric("hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand")
-						@hubMetric("hub.days7", fmtEnergy(v.Lang, v.TotalsD7.ProductionKwh), "text-muted")
-						@hubMetric("hub.days30", fmtEnergy(v.Lang, v.TotalsD30.ProductionKwh), "text-muted")
+						@hubMetric(v.Lang, "hub.production", todayTotal(v.Lang, v.HasToday, v.Totals.ProductionKwh), "text-emerald-500")
+						@hubMetric(v.Lang, "hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand")
+						@hubMetric(v.Lang, "hub.days7", fmtEnergy(v.Lang, v.TotalsD7.ProductionKwh), "text-muted")
+						@hubMetric(v.Lang, "hub.days30", fmtEnergy(v.Lang, v.TotalsD30.ProductionKwh), "text-muted")
 					</div>
 				</section>
 			}
@@ -69,9 +69,9 @@ func todayTotal(lang string, hasToday int, v float64) string {
 	return fmtEnergy(lang, v)
 }
 
-templ hubMetric(labelKey string, value string, cls string) {
+templ hubMetric(lang string, labelKey string, value string, cls string) {
 	<div>
-		<p class="text-xs uppercase tracking-wide text-faint">{ T("es", labelKey) }</p>
+		<p class="text-xs uppercase tracking-wide text-faint">{ T(lang, labelKey) }</p>
 		<p class={ "text-lg font-semibold tabular-nums", cls }>{ value }</p>
 	</div>
 }
@@ -121,8 +121,8 @@ templ hubCardBody(c hubCardView, lang string) {
 		} else {
 			if c.HasToday {
 				<div class="grid grid-cols-2 gap-3">
-					@hubMetric("hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-500")
-					@hubMetric("hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand")
+					@hubMetric(lang, "hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-500")
+					@hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand")
 				</div>
 			} else {
 				<p class="text-sm text-muted">{ T(lang, "hub.todayNoData") }</p>
