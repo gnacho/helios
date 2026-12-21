@@ -1,7 +1,9 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -208,3 +210,33 @@ func loginSession(t *testing.T, r interface {
 }
 
 var _ = json.Marshal
+
+// TestFirstPaintCarriesTheValue: los números animados renderizaban siempre un
+// cero y dejaban que Datastar los subiera, así que el HTML servido mentía
+// (#276: se leyó como "el servidor calcula los KPIs a cero"). El valor del
+// servidor tiene que estar en el texto y en el signal desde el primer byte.
+func TestFirstPaintCarriesTheValue(t *testing.T) {
+	var live strings.Builder
+	if err := animNumLive("kProd", 5.8, 1, "es", "$kpis.productionKwh").Render(context.Background(), &live); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	got := html.UnescapeString(live.String())
+	if !strings.Contains(got, ">5,8<") {
+		t.Fatalf("el texto inicial no trae el valor: %s", got)
+	}
+	if !strings.Contains(got, `{"kProd": {"s": 5.8}}`) {
+		t.Fatalf("el signal no arranca en el valor: %s", got)
+	}
+
+	var static strings.Builder
+	if err := animNum("kTotal", 12.25, 2, "es").Render(context.Background(), &static); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	got = html.UnescapeString(static.String())
+	if !strings.Contains(got, ">12,25<") {
+		t.Fatalf("el texto inicial no trae el valor: %s", got)
+	}
+	if !strings.Contains(got, `{"kTotal": {"s": 12.25, "t": 12.25}}`) {
+		t.Fatalf("el signal no arranca en el valor: %s", got)
+	}
+}

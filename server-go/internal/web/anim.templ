@@ -20,7 +20,7 @@ templ animNum(id string, target float64, dec int, lang string) {
 		data-signals={ animSignals(id, target) }
 		data-on-interval__duration.40ms={ animTween(id, dec) }
 		data-text={ animText(id, dec, lang, "") }
-	>{ formatNumber(lang, 0, dec) }</span>
+	>{ formatNumber(lang, target, dec) }</span>
 }
 
 // animNumLive is the live variant: s chases a server-owned numeric signal
@@ -33,10 +33,10 @@ templ animNumLive(id string, initial float64, dec int, lang, targetExpr string) 
 // animNumLiveS is animNumLive with a constant text suffix (e.g. " kWh").
 templ animNumLiveS(id string, initial float64, dec int, lang, targetExpr, suffix string) {
 	<span
-		data-signals={ fmt.Sprintf(`{"%s": {"s": 0}}`, id) }
+		data-signals={ animLiveSignals(id, initial) }
 		data-on-interval__duration.60ms={ animFollow(id, targetExpr) }
 		data-text={ animText(id, dec, lang, suffix) }
-	>{ formatNumber(lang, 0, dec) + suffix }</span>
+	>{ formatNumber(lang, initial, dec) + suffix }</span>
 }
 
 // animID turns a label into a safe signal name (no spaces or punctuation).
@@ -53,9 +53,20 @@ func animID(s string) string {
 	return b.String()
 }
 
-// animSignals declares the tween signals: s = shown value, t = target.
+// animSignals declares the tween signals: s = shown value, t = target. The
+// shown value starts AT the target, so the first paint carries the real figure
+// instead of a zero the browser has to correct (#276): the server already knows
+// the number, and a page of zeroes before Datastar runs reads as bad data.
 func animSignals(id string, target float64) string {
-	return fmt.Sprintf(`{"%s": {"s": 0, "t": %s}}`, id, strconv.FormatFloat(target, 'f', -1, 64))
+	v := strconv.FormatFloat(target, 'f', -1, 64)
+	return fmt.Sprintf(`{"%s": {"s": %s, "t": %s}}`, id, v, v)
+}
+
+// animLiveSignals declares the follower signal starting at the server value,
+// for the same reason: the live tween then glides from the real figure to the
+// next one instead of climbing from zero on every page load.
+func animLiveSignals(id string, initial float64) string {
+	return fmt.Sprintf(`{"%s": {"s": %s}}`, id, strconv.FormatFloat(initial, 'f', -1, 64))
 }
 
 // animTween eases s towards t on every tick. When the target is reached (or
