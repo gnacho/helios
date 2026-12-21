@@ -76,6 +76,12 @@ func TestI18n(t *testing.T) {
 	if got := T("es", "footer.line1", map[string]string{"version": "9.9.9"}); !strings.Contains(got, "9.9.9") {
 		t.Fatalf("version replacement failed: %q", got)
 	}
+	// El aviso de binario fuera de sitio (#279) se pinta en los tres catálogos.
+	for _, lang := range []string{"es", "en", "zh-CN"} {
+		if got := T(lang, "ajustes.about.buildMismatch"); got == "ajustes.about.buildMismatch" || got == "" {
+			t.Fatalf("%s ajustes.about.buildMismatch sin traducir", lang)
+		}
+	}
 }
 
 func TestLoginPageAnonymous(t *testing.T) {
