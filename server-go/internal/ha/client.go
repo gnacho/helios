@@ -178,6 +178,11 @@ type Client struct {
 	stopped    bool
 	retries    int
 	subscribed []string
+	// subOK dice si la suscripción vigente está CONFIRMADA por HA. Sin este
+	// dato, un subscribe_entities fallido dejaba la lista marcada como enviada
+	// y cualquier intento posterior se deduplicaba: el socket seguía abierto,
+	// la app se declaraba conectada y servía valores congelados para siempre.
+	subOK bool
 
 	OnEntity     func(id string)
 	OnConnected  func()
@@ -305,6 +310,12 @@ func (c *Client) readLoop(ws *websocket.Conn) {
 	// 22-Oct-2026: desconexión exacta a los 60 s del arranque).
 	ws.SetReadLimit(maxWSMessageBytes)
 	ws.SetReadDeadline(time.Now().Add(90 * time.Second))
+	// Los frames de control se consumen dentro de ReadMessage sin retornar, y
+	// el deadline se aplica a la llamada entera: sin este handler un pong NO
+	// prorroga los 90 s y solo un mensaje de datos mantiene viva la conexión.
+	ws.SetPongHandler(func(string) error {
+		return ws.SetReadDeadline(time.Now().Add(90 * time.Second))
+	})
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 
@@ -347,6 +358,7 @@ func (c *Client) onClose() {
 	c.mu.Lock()
 	wasConnected := c.connected
 	c.connected = false
+	c.subOK = false
 	c.ws = nil
 	pending := c.pending
 	c.pending = make(map[int]*pendingCall)
@@ -560,7 +572,9 @@ func (c *Client) Call(message map[string]any) (json.RawMessage, error) {
 // Sin conexión solo almacena la lista: auth_ok la reenvía al reconectar.
 func (c *Client) SubscribeEntities(ids []string) error {
 	c.mu.Lock()
-	same := c.connected && sameIDs(c.subscribed, ids)
+	// Solo se deduplica contra una suscripción confirmada: si la anterior
+	// falló, esta llamada es justo la oportunidad de arreglarlo.
+	same := c.connected && c.subOK && sameIDs(c.subscribed, ids)
 	c.subscribed = ids
 	c.mu.Unlock()
 	if same {
@@ -573,21 +587,68 @@ func (c *Client) SubscribeEntities(ids []string) error {
 }
 
 // resubscribe reenvía el comando sin deduplicar: tras auth_ok HA ha perdido la
-// suscripción anterior aunque la lista no haya cambiado.
+// suscripción anterior aunque la lista no haya cambiado. Reintenta mientras la
+// conexión siga viva: si se rinde al primer fallo (HA arrancando contesta
+// "Home Assistant is starting" o se agota el timeout del Call), el socket queda
+// abierto sin suscripción y la app enseña datos congelados dándose por
+// conectada, hasta que algo tire el websocket por otro motivo.
 func (c *Client) resubscribe(ids []string) error {
 	c.mu.Lock()
 	c.subscribed = ids
 	c.mu.Unlock()
-	return c.subscribe(ids)
+
+	espera := resubscribeBaseDelay
+	var err error
+	for intento := 1; intento <= resubscribeMaxTries; intento++ {
+		if !c.IsConnected() {
+			// La reconexión siguiente volverá a mandarlo desde auth_ok.
+			return err
+		}
+		if err = c.subscribe(ids); err == nil {
+			if intento > 1 {
+				log.Printf("[ha] suscripción recuperada en el intento %d", intento)
+			}
+			return nil
+		}
+		if intento == resubscribeMaxTries {
+			break
+		}
+		time.Sleep(espera)
+		if espera < resubscribeMaxDelay {
+			espera *= 2
+		}
+	}
+	log.Printf("[ha] no se pudo suscribir a las entidades tras %d intentos: %v", resubscribeMaxTries, err)
+	return err
 }
+
+const (
+	resubscribeMaxTries  = 6
+	resubscribeBaseDelay = 2 * time.Second
+	resubscribeMaxDelay  = 30 * time.Second
+)
 
 func (c *Client) subscribe(ids []string) error {
 	_, err := c.Call(map[string]any{"type": "subscribe_entities", "entity_ids": ids})
 	if err != nil {
+		c.mu.Lock()
+		c.subOK = false
+		c.mu.Unlock()
 		c.emitError("subscribe_entities: " + err.Error())
 		return err
 	}
+	c.mu.Lock()
+	c.subOK = true
+	c.mu.Unlock()
 	return nil
+}
+
+// SubscriptionHealthy dice si hay conexión Y suscripción confirmada. Una
+// conexión sin suscripción no sirve de nada: no llega ni un solo cambio.
+func (c *Client) SubscriptionHealthy() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.connected && c.subOK
 }
 
 func sameIDs(a, b []string) bool {
