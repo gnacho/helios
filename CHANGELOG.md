@@ -5,6 +5,53 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.8.0] - 2026-12-21
+
+### Added
+
+- **Plegar el menú y cambiar de tema ya no recargan la página.** Los dos eran
+  formularios con redirect, así que la interfaz entera se repintaba y perdía la
+  posición del scroll, los paneles abiertos y el estado de las gráficas,
+  mientras el resto de la navegación ya se actualizaba en sitio. Ahora el
+  cambio se aplica al instante y el servidor parchea solo las zonas del marco.
+  Sin JavaScript el formulario sigue funcionando como siempre.
+- **Aviso cuando el binario en marcha no es la versión publicada.** Si alguien
+  copia a mano un binario de desarrollo sobre un despliegue, el actualizador
+  decía "estás al día" sobre un código que no era esa versión. Ahora compara la
+  versión compilada con la del marcador, lo advierte en Ajustes y ofrece la
+  release en lugar de dar por buena la paridad.
+
+### Fixed
+
+- **Picos de consumo inventados con contadores de poca resolución.** Un contador
+  que avanza de 0,1 en 0,1 kWh solo salta cada varios tramos, y cargar el
+  escalón entero al tramo donde salta convertía un consumo real de 0,2 kW en un
+  pico de 1,2 kW rodeado de ceros. El incremento se reparte ahora entre los
+  tramos que cubre: la energía del día no cambia y la curva deja de inventar
+  picos. Con un contador fino el resultado es idéntico al anterior.
+- **La primera carga mostraba todos los indicadores a cero.** Cada número
+  animado se servía como cero y lo contaba el navegador, así que una
+  instalación recién montada parecía estar calculándolo todo a cero aunque la
+  API devolviera cifras reales. Ahora el HTML ya trae el valor del servidor.
+- **La batería informaba potencias mil veces mayores.** Un sensor que reporta
+  vatios se trataba como kilovatios: 55 W salían como "55,00 kW" en el flujo de
+  energía y en la serie del día. La unidad se detecta ahora de la entidad, como
+  ya se hacía con la red, y se puede fijar a mano.
+- **La capacidad de la batería estaba fijada a 5 kWh.** El indicador de carga y
+  las tarjetas del resumen usaban ese valor en vez de la capacidad instalada que
+  ya está configurada en la topología.
+- **El estado de un sensor se perdía con las actualizaciones de solo
+  atributos.** Home Assistant envía diferencias que a veces solo tocan
+  atributos; al aplicarlas, Helios se quedaba sin el valor del sensor y el panel
+  mostraba un 0% de batería hasta la siguiente lectura completa.
+- **Las etiquetas del tablero del hub salían siempre en castellano.** Eran el
+  único texto de las plantillas con el idioma fijado: un hub en inglés mezclaba
+  "Producción", "Consumo", "7 días" y "30 días" entre texto traducido.
+- **Un sitio del hub podía quedarse sin token al pasar de envío a consulta.** El
+  alta lo impedía pero la edición no, así que el tablero llamaba a la
+  instalación sin credencial y mostraba un 401 sin explicar que faltaba el
+  token. Al dejar el modo de envío, su credencial se revoca de verdad.
+
 ## [1.7.1] - 2026-12-19
 
 ### Fixed
