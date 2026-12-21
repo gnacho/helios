@@ -298,8 +298,12 @@ func (u *UI) handleNavPatch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "error al renderizar", http.StatusInternalServerError)
 		return
 	}
-	html := rec.Body.String()
+	u.patchRegions(w, r, rec.Body.String())
+}
 
+// patchRegions sends the marked chrome regions of a rendered page as a Datastar
+// patch stream. Navigation and the shell toggles (#272) share it.
+func (u *UI) patchRegions(w http.ResponseWriter, r *http.Request, html string) {
 	gen := datastar.NewSSE(w, r)
 	for _, region := range []string{"page", "page-head", "nav-primary", "nav-rail", "nav-bottom"} {
 		body := fragment(html, region)
@@ -802,15 +806,30 @@ func (u *UI) handleLogout(w http.ResponseWriter, r *http.Request) {
 
 func (u *UI) handleTheme(w http.ResponseWriter, r *http.Request) {
 	theme := r.PostFormValue("theme")
+	if theme == "" {
+		// Datastar manda el estado en la query: el formulario no se envía.
+		theme = r.URL.Query().Get("theme")
+	}
 	if theme != "light" && theme != "dark" && theme != "auto" {
 		theme = "auto"
 	}
 	next := safeNext(r.PostFormValue("next"))
+	if n := r.URL.Query().Get("next"); n != "" {
+		next = safeNext(n)
+	}
 	if theme == "auto" {
 		// Sin override: borrar la cookie para volver a la preferencia del SO.
 		http.SetCookie(w, &http.Cookie{Name: themeCookie, Value: "", Path: "/", MaxAge: -1, SameSite: http.SameSiteLaxMode})
 	} else {
 		http.SetCookie(w, &http.Cookie{Name: themeCookie, Value: theme, Path: "/", MaxAge: 31536000, SameSite: http.SameSiteLaxMode})
+	}
+	if isPatchRequest(r) {
+		stored := theme
+		if theme == "auto" {
+			stored = ""
+		}
+		u.patchShellWithCookie(w, r, next, themeCookie, stored)
+		return
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
@@ -1198,6 +1217,10 @@ func (u *UI) handleSidebarToggle(w http.ResponseWriter, r *http.Request) {
 		Name: "helios_sidebar", Value: value, Path: "/",
 		MaxAge: maxAge, SameSite: http.SameSiteLaxMode,
 	})
+	if isPatchRequest(r) {
+		u.patchShellWithCookie(w, r, next, "helios_sidebar", value)
+		return
+	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
