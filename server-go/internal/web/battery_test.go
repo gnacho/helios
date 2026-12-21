@@ -5,12 +5,13 @@ import (
 	"strings"
 	"testing"
 
+	"helios-server/internal/install"
 	"helios-server/internal/solar"
 )
 
 func TestSocGaugeGeometry(t *testing.T) {
 	pal := newPalette()
-	g := buildSocGauge("es", 84.6, pal)
+	g := buildSocGauge("es", 84.6, defaultBatteryKwh, pal)
 	// Track: arco completo 240 grados desde 150.
 	if !strings.HasPrefix(g.TrackPath, "M ") || !strings.Contains(g.TrackPath, "A 100.00 100.00 0 1 1") {
 		t.Fatalf("track = %q", g.TrackPath)
@@ -39,12 +40,12 @@ func TestSocGaugeGeometry(t *testing.T) {
 		t.Fatalf("tick = (%v,%v) esperado (%v,%v)", g.TickX1, g.TickY1, rx, ry)
 	}
 	// SOC 0: sin arco de valor.
-	g0 := buildSocGauge("es", 0, pal)
+	g0 := buildSocGauge("es", 0, defaultBatteryKwh, pal)
 	if g0.ValuePath != "" || g0.SocText != "0" {
 		t.Fatalf("gauge vacío = %q / %q", g0.ValuePath, g0.SocText)
 	}
 	// SOC 10: arco corto (span 24 < 180 → large=0) y rojo.
-	g10 := buildSocGauge("es", 10, pal)
+	g10 := buildSocGauge("es", 10, defaultBatteryKwh, pal)
 	if !strings.Contains(g10.ValuePath, " 0 1 ") || g10.Color != pal.RedCompra {
 		t.Fatalf("gauge bajo = %q / %q", g10.ValuePath, g10.Color)
 	}
@@ -162,5 +163,31 @@ func TestBuildWeekBalance(t *testing.T) {
 	// Vacío.
 	if e := buildWeekBalance("es", nil, pal); len(e.Days) != 0 {
 		t.Fatal("sin filas no debería haber días")
+	}
+}
+
+func TestBatteryCapacityFromTopology(t *testing.T) {
+	store := install.NewStore()
+	topo := store.Get()
+	topo.Batteries = []install.BatteryConfig{{Enabled: true, CapacityKwh: 20, SocID: "sensor.deye_battery"}}
+	topo.Battery = topo.Batteries[0]
+	store.Set(topo)
+
+	u := &UI{Install: store}
+	m := u.buildDashboard(newPalette())
+	if m.BatKwh != 20 {
+		t.Fatalf("BatKwh = %v, esperado 20", m.BatKwh)
+	}
+	if got := batteryCapacityKwh(m); got != 20 {
+		t.Fatalf("batteryCapacityKwh = %v, esperado 20", got)
+	}
+	// Sin topología configurada se mantiene el valor por defecto de siempre.
+	if got := batteryCapacityKwh(dashboardModel{}); got != defaultBatteryKwh {
+		t.Fatalf("fallback = %v, esperado %v", got, defaultBatteryKwh)
+	}
+	// El gauge usa la capacidad de la topología en el subtítulo.
+	g := buildSocGauge("es", 100, 20, newPalette())
+	if !strings.Contains(g.KwhText, "20") || !strings.Contains(g.KwhText, "20,0") {
+		t.Fatalf("kwhText = %q, esperado 20,0 de 20,0 kWh", g.KwhText)
 	}
 }

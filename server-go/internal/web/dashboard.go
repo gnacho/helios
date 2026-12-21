@@ -17,8 +17,18 @@ type dashboardModel struct {
 	Kpis    DayKpis
 	Series  solar.DaySeries
 	Invs    []install.Inverter
+	BatKwh  float64 // installed battery capacity from the topology (0 = unknown)
 	Online  bool
 	Palette Palette
+}
+
+// batteryCapacityKwh returns the installed battery capacity in kWh from the
+// topology, falling back to the historical 5 kWh default when it is not set.
+func batteryCapacityKwh(m dashboardModel) float64 {
+	if m.BatKwh > 0 {
+		return m.BatKwh
+	}
+	return defaultBatteryKwh
 }
 
 // buildDashboard gathers live data, day series (cached internally by the
@@ -27,7 +37,13 @@ func (u *UI) buildDashboard(p Palette) dashboardModel {
 	var m dashboardModel
 	m.Palette = p
 	if u.Install != nil {
-		m.Invs = u.Install.Get().Inverters
+		t := u.Install.Get()
+		m.Invs = t.Inverters
+		for _, b := range t.BatteryList() {
+			if b.Enabled {
+				m.BatKwh += b.CapacityKwh
+			}
+		}
 	}
 	if u.Solar == nil || u.HA == nil {
 		return m
@@ -158,7 +174,7 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 	kpis := map[string]any{
 		"productionText":  fmtEnergy(lang, m.Kpis.ProductionKwh),
 		"consumptionText": fmtEnergy(lang, m.Kpis.ConsumptionKwh),
-		"batteryKwhText":  fmtEnergy(lang, m.Kpis.Soc/100*5),
+		"batteryKwhText":  fmtEnergy(lang, m.Kpis.Soc/100*batteryCapacityKwh(m)),
 		"socSubText":      "",
 		"autoconsumoText": fmtInt(lang, m.Kpis.AutoconsumoPct),
 		"autoconsumoPct":  m.Kpis.AutoconsumoPct,
@@ -168,7 +184,7 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 		// Numeric twins for the count-up tween.
 		"productionKwh":  m.Kpis.ProductionKwh,
 		"consumptionKwh": m.Kpis.ConsumptionKwh,
-		"batteryKwh":     m.Kpis.Soc / 100 * 5,
+		"batteryKwh":     m.Kpis.Soc / 100 * batteryCapacityKwh(m),
 		"gridExportKwh":  m.Kpis.GridExportKwh,
 		"gridImportKwh":  m.Kpis.GridImportKwh,
 		"gridBalanceKwh": m.Kpis.GridExportKwh,
