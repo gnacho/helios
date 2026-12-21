@@ -423,6 +423,15 @@ func (s *Service) NotifyUsers(userIDs []string, tipo string, datos Datos, opts O
 			wg.Add(1)
 			go func(i int, sub db.PushSub) {
 				defer wg.Done()
+				// Un panic enviando a UNA suscripción no puede llevarse por
+				// delante el proceso: NotifyAll ya se protege así, pero su
+				// recover vive en otra goroutine y no cubre esta.
+				defer func() {
+					if r := recover(); r != nil {
+						log.Printf("[push] panic enviando a sub=%s: %v", sub.ID, r)
+						outcomes[i] = "fallido"
+					}
+				}()
 				sem <- struct{}{}
 				defer func() { <-sem }()
 				outcomes[i] = s.enviarAUna(sub, payload, ttl, urgency, tipo)
@@ -489,7 +498,15 @@ func (s *Service) enviarAUna(sub db.PushSub, payload []byte, ttl int, urgency, t
 				continue
 			}
 		}
-		log.Printf("[push] error status=%d sub=%s: %s", status, sub.ID, logSafeValue(redactEndpoint(sub.Endpoint)+" "+err.Error()))
+		// El envío devuelve (status, nil) para cualquier respuesta no 2xx, así
+		// que aquí se llega también sin error: con un 403 por claves VAPID
+		// rotadas, por ejemplo. Formatear err sin comprobarlo reventaba el
+		// proceso entero, porque esto corre en una goroutine sin recover.
+		motivo := "sin error"
+		if err != nil {
+			motivo = err.Error()
+		}
+		log.Printf("[push] error status=%d sub=%s: %s", status, sub.ID, logSafeValue(redactEndpoint(sub.Endpoint)+" "+motivo))
 		return "fallido"
 	}
 	return "fallido"
