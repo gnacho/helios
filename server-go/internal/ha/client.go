@@ -468,7 +468,13 @@ func (c *Client) applyEntityEvent(ev entityEvent) {
 			if !exists {
 				cur = EntityState{Attributes: map[string]any{}}
 			}
-			cur.State = rawToString(diff.Plus.S)
+			// Solo los diffs que traen estado cambian el estado: HA manda
+			// diffs "+" con solo atributos (sin "s") cuando el estado no
+			// cambia, y pisarlo con "" dejaba el sensor a 0 (visto con
+			// sensor.deye_battery, cuyos atributos BMS cambian cada poco).
+			if len(diff.Plus.S) > 0 {
+				cur.State = rawToString(diff.Plus.S)
+			}
 			// HAOS envía los atributos de un diff de forma PARCIAL (solo los que
 			// cambiaron). Reemplazar el mapa completo perdería el resto
 			// (gridDirection/stationName/inverterOnline del scraper, visto en

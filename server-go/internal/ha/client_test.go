@@ -230,6 +230,37 @@ func TestUnmarshalNumericState(t *testing.T) {
 	}
 }
 
+// TestDiffAttributesOnlyKeepsState: HA manda diffs "+" con solo atributos (sin
+// "s") cuando el estado no cambia. Pisar el estado con "" dejaba el sensor a 0.
+// Regresión 21-Dic-2026 (Montesol): sensor.deye_battery (atributos BMS que
+// cambian cada pocos segundos) hacía que el SOC de Helios marcase 0 %.
+func TestDiffAttributesOnlyKeepsState(t *testing.T) {
+	c := NewClient("http://x", "t")
+	c.entities["sensor.deye_battery"] = EntityState{
+		State:      "98",
+		Attributes: map[string]any{"BMS Voltage": float64(53.1)},
+	}
+
+	c.applyEntityEvent(entityEvent{
+		C: map[string]struct {
+			Plus  *entityChange `json:"+"`
+			Minus any           `json:"-"`
+		}{
+			"sensor.deye_battery": {Plus: &entityChange{
+				A: map[string]any{"BMS Voltage": float64(53.2)},
+			}},
+		},
+	})
+
+	st, ok := c.GetState("sensor.deye_battery")
+	if !ok || st.State != "98" {
+		t.Fatalf("estado pisado por un diff de solo atributos: %+v ok=%v", st, ok)
+	}
+	if st.Attributes["BMS Voltage"] != float64(53.2) {
+		t.Fatalf("atributo no actualizado: %+v", st.Attributes)
+	}
+}
+
 // TestDiffAttributesMerge: un diff "c" con atributos PARCIALES no debe perder
 // el resto del mapa. Regresión del bug de producción 22-Oct-2026: el scraper
 // perdía gridDirection/stationName/inverterOnline y el grid caía al fallback.
