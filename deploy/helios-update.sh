@@ -131,6 +131,59 @@ ver_is_newer() {
 
 # El health check no puede asumir el puerto 80: Helios escucha en PORT y detrás
 # de un proxy el puerto publicado puede ser otro.
+# Usuario y grupo con los que systemd arranca el servicio. Sin ellos no se puede
+# saber si el binario que se acaba de instalar es siquiera ejecutable: un
+# chmod/chown pensado para root deja al servicio sin acceso a su propio
+# WorkingDirectory y systemd falla con 200/CHDIR antes de ejecutar nada.
+svc_user() {
+  _u="$(systemctl show "$SERVICE_NAME" -p User --value 2>/dev/null || true)"
+  printf '%s' "${_u:-root}"
+}
+
+svc_group() {
+  _g="$(systemctl show "$SERVICE_NAME" -p Group --value 2>/dev/null || true)"
+  if [ -z "$_g" ]; then _g="$(svc_user)"; fi
+  printf '%s' "$_g"
+}
+
+# El directorio del binario no puede ser escribible por el servicio (plantaria
+# un binario que systemd ejecutaria), pero SI tiene que poder atravesarlo y
+# ejecutar lo que hay dentro. 0750 solo cumple eso cuando el grupo es el del
+# servicio, asi que el grupo se fija explicitamente en vez de darlo por hecho.
+ensure_bin_access() {
+  _user="$(svc_user)"
+  _group="$(svc_group)"
+  [ "$_user" = "root" ] && return 0
+  if [ -d "$OPT_DIR/server" ]; then
+    chown "root:$_group" "$OPT_DIR/server" 2>/dev/null || true
+    chmod 0750 "$OPT_DIR/server"
+  fi
+  if [ -f "$BIN" ]; then
+    chown "root:$_group" "$BIN" 2>/dev/null || true
+    chmod "$ROOT_OWNED_MODE" "$BIN"
+  fi
+  if [ -f "$MARKER" ]; then
+    chmod 0644 "$MARKER"
+  fi
+}
+
+# Comprueba, como el usuario del servicio, que puede entrar en el directorio y
+# ejecutar el binario. Devuelve 1 si no, para poder abortar antes de reiniciar.
+check_bin_access() {
+  _user="$(svc_user)"
+  [ "$_user" = "root" ] && return 0
+  _runner=""
+  if command -v runuser >/dev/null 2>&1; then
+    _runner="runuser -u $_user --"
+  elif command -v setpriv >/dev/null 2>&1 && command -v id >/dev/null 2>&1; then
+    _runner="setpriv --reuid=$_user --regid=$(id -g "$_user" 2>/dev/null || echo "$_user") --clear-groups --"
+  else
+    return 0
+  fi
+  $_runner sh -c "cd '$OPT_DIR/server' && test -x '$BIN'" >/dev/null 2>&1 || return 1
+  return 0
+}
+
 health_port() {
   _port=""
   if [ -r "$ENV_FILE" ]; then
@@ -221,9 +274,21 @@ progress "install" 88
 mv -f "$OPT_DIR/server/helios-go.new" "$BIN"
 chown root:root "$BIN"
 chmod "$ROOT_OWNED_MODE" "$BIN"
-# El directorio del binario queda escribible solo por root: el servicio no puede
-# introducir un binario nuevo donde systemd lo ejecutaria como root al reiniciar.
-if [ -d "$OPT_DIR/server" ]; then chmod 0750 "$OPT_DIR/server"; fi
+# El directorio del binario queda escribible solo por root, pero atravesable y
+# ejecutable por el usuario del servicio.
+ensure_bin_access
+
+# Si el servicio no puede ni entrar en su WorkingDirectory, reiniciar solo sirve
+# para tumbarlo: se vuelve atras aqui, con el binario viejo todavia intacto.
+if ! check_bin_access; then
+  log "el usuario del servicio no puede ejecutar el binario instalado: ROLLBACK sin reiniciar"
+  if [ -f "$BACKUP_BIN" ]; then
+    mv -f "$BACKUP_BIN" "$BIN"
+    ensure_bin_access
+  fi
+  progress "error" 0
+  exit 6
+fi
 
 progress "restart" 92
 
@@ -247,7 +312,17 @@ if [ "${SKIP_RESTART:-0}" != "1" ]; then
       else
         rm -f "$MARKER"
       fi
+      # Los backups se guardan en 0700/0600 para que el servicio no pueda
+      # tocarlos; al volver a ser el binario y el marcador vivos tienen que
+      # recuperar sus modos, o el rollback deja el servicio sin poder arrancar.
+      ensure_bin_access
       systemctl restart "$SERVICE_NAME" || true
+      # Un rollback que no levanta el servicio es peor que la actualizacion
+      # fallida: se dice en el log, porque nadie mas lo va a mirar.
+      sleep 3
+      if ! systemctl is-active --quiet "$SERVICE_NAME"; then
+        log "ATENCION: el rollback no ha conseguido levantar el servicio, revisar a mano"
+      fi
     fi
     progress "error" 0
     exit 6
@@ -257,6 +332,7 @@ fi
 # La versión instalada solo se declara cuando el servicio ya está sano.
 printf '%s' "$VER_NO_V" > "$MARKER"
 chmod 0644 "$MARKER"
+chown "root:$(svc_group)" "$MARKER" 2>/dev/null || true
 [ -n "$BACKUP_MARKER" ] && rm -f "$BACKUP_MARKER"
 
 log "actualizado a $VER_NO_V"
