@@ -66,8 +66,9 @@ func TestDeepSourcesMapping(t *testing.T) {
 	if mapping["inv1"] != "fox" {
 		t.Fatalf("inv1 -> %q", mapping["inv1"])
 	}
-	// gridExport cap = 25 en el original
-	if srcs["gridExport"].Cap != 25 {
+	// Sin tope configurado se usa el defecto (#289: el 25 cableado truncaba
+	// días de verano reales).
+	if srcs["gridExport"].Cap != DefaultCapGridExport {
 		t.Fatalf("gridExport cap = %v", srcs["gridExport"].Cap)
 	}
 	if !srcs["consumption"].RequireAll {

@@ -683,7 +683,13 @@
       "sun": "Sun",
       "weather": "Weather",
       "weatherTemp": "Outdoor temperature",
-      "backupPowerUnit": "Backup unit"
+      "backupPowerUnit": "Backup unit",
+      "capsHint": "Daily sanity caps, in kWh. They exist to reject an absurd reading from a broken statistic, not to truncate a good day: leave them empty to use the defaults. Whenever a day is clamped, it is written to the log.",
+      "gridImportCap": "Daily grid import cap (kWh)",
+      "gridExportCap": "Daily grid export cap (kWh)",
+      "consumptionCap": "Daily consumption cap (kWh)",
+      "batChargeCap": "Daily battery charge cap (kWh)",
+      "batDischargeCap": "Daily battery discharge cap (kWh)"
     },
     "extensions": {
       "enable": "Enable extensions",

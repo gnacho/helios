@@ -680,7 +680,13 @@
       "sun": "太阳",
       "weather": "天气",
       "weatherTemp": "室外温度",
-      "backupPowerUnit": "备用传感器单位"
+      "backupPowerUnit": "备用传感器单位",
+      "capsHint": "每日合理性上限（kWh）。用于剔除统计异常导致的荒谬读数，而不是截断正常的一天：留空则使用默认值。若某天被截断，会记录到日志中。",
+      "gridImportCap": "每日电网进口上限 (kWh)",
+      "gridExportCap": "每日电网出口上限 (kWh)",
+      "consumptionCap": "每日用电上限 (kWh)",
+      "batChargeCap": "每日电池充电上限 (kWh)",
+      "batDischargeCap": "每日电池放电上限 (kWh)"
     },
     "extensions": {
       "enable": "启用扩展",
