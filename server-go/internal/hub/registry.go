@@ -16,6 +16,10 @@ var ErrInvalidURL = errors.New("la URL debe ser http o https y llevar host")
 // ErrPushURL rejects an http(s) URL that a push site does not need.
 var ErrPushURL = errors.New("una instalación en modo push no necesita URL pública")
 
+// ErrPullToken means a pull site would be left with no credential to call the
+// installation with.
+var ErrPullToken = errors.New("falta el token de API de la instalación")
+
 // SiteView is what the UI and the API expose: never the token, only whether
 // there is one.
 type SiteView struct {
@@ -106,7 +110,7 @@ func (r *Registry) Create(in SaveInput) (*SiteView, error) {
 	sealed := ""
 	if mode == db.ModePull {
 		if in.Token == "" {
-			return nil, errors.New("falta el token de API de la instalación")
+			return nil, ErrPullToken
 		}
 		if sealed, err = r.seal(in.Token); err != nil {
 			return nil, err
@@ -201,11 +205,26 @@ func (r *Registry) Update(id string, in SaveInput) (*SiteView, error) {
 			return nil, err
 		}
 	}
+	// Un sitio creado en modo push nunca tuvo token de API: al pasarlo a pull
+	// hay que pedirlo, o el tablero lo llamaría sin credencial y la tarjeta
+	// solo diría "respuesta HTTP 401".
+	if mode == db.ModePull && token == "" {
+		return nil, ErrPullToken
+	}
 	current.Name, current.URL, current.Token = name, u, token
 	current.Color, current.SortOrder, current.Enabled = in.Color, in.SortOrder, in.Enabled
 	current.Mode = mode
 	if err := r.DB.UpdateHubSite(*current); err != nil {
 		return nil, err
+	}
+	// Salir del modo push revoca su credencial: emitirla de nuevo es la forma
+	// documentada de revocar, y un cambio de modo no puede dejar un secreto
+	// dormido que vuelva a valer si el sitio regresa a push.
+	if mode != db.ModePush && (current.PushPrefix != "" || current.PushHash != "") {
+		if err := r.DB.SetHubSitePushCredential(id, "", ""); err != nil {
+			return nil, err
+		}
+		current.PushPrefix, current.PushHash = "", ""
 	}
 	v := view(*current)
 	return &v, nil

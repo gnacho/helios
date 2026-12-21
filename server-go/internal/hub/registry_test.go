@@ -131,3 +131,69 @@ func TestRegistryDelete(t *testing.T) {
 		t.Fatalf("sigue existiendo: %+v", v)
 	}
 }
+
+// TestUpdatePushToPullNeedsToken: un sitio creado en modo push no tiene token
+// de API, así que pasarlo a pull sin dar uno dejaba un objetivo que el tablero
+// llamaba sin credencial (tarjeta "respuesta HTTP 401" y ninguna pista).
+func TestUpdatePushToPullNeedsToken(t *testing.T) {
+	r := testRegistry(t)
+	v, err := r.Create(SaveInput{Name: "Remota", Mode: db.ModePush, Enabled: true})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if _, err := r.Update(v.ID, SaveInput{
+		Name: "Remota", URL: "https://remota.example.org", Mode: db.ModePull, Enabled: true,
+	}); err == nil {
+		t.Fatal("pull sin token aceptado")
+	}
+
+	got, err := r.Update(v.ID, SaveInput{
+		Name: "Remota", URL: "https://remota.example.org", Token: "hx_a_b",
+		Mode: db.ModePull, Enabled: true,
+	})
+	if err != nil {
+		t.Fatalf("Update con token: %v", err)
+	}
+	if !got.HasToken || got.IsPush() {
+		t.Fatalf("vista = %+v", got)
+	}
+}
+
+// TestLeavingPushRevokesCredential: salir del modo push revoca la credencial,
+// para que no quede un secreto dormido que vuelva a valer si el sitio regresa
+// a push.
+func TestLeavingPushRevokesCredential(t *testing.T) {
+	r := testRegistry(t)
+	v, err := r.Create(SaveInput{Name: "Remota", Mode: db.ModePush, Enabled: true})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	plain, err := r.IssuePushToken(v.ID)
+	if err != nil {
+		t.Fatalf("IssuePushToken: %v", err)
+	}
+	if _, err := r.AuthenticatePush(plain); err != nil {
+		t.Fatalf("la credencial recién emitida no autentica: %v", err)
+	}
+
+	after, err := r.Update(v.ID, SaveInput{
+		Name: "Remota", URL: "https://remota.example.org", Token: "hx_a_b",
+		Mode: db.ModePull, Enabled: true,
+	})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if after.HasPushToken {
+		t.Fatal("la vista sigue diciendo que hay credencial de push")
+	}
+	stored, err := r.DB.GetHubSite(v.ID)
+	if err != nil || stored == nil {
+		t.Fatalf("GetHubSite: %v, %v", stored, err)
+	}
+	if stored.PushPrefix != "" || stored.PushHash != "" {
+		t.Fatalf("credencial de push sin revocar: prefix=%q hash=%q", stored.PushPrefix, stored.PushHash)
+	}
+	if _, err := r.AuthenticatePush(plain); err == nil {
+		t.Fatal("la credencial anterior sigue autenticando tras volver a pull")
+	}
+}

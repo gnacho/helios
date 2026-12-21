@@ -229,19 +229,19 @@ func HubPage(v hubView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = hubMetric("hub.production", todayTotal(v.Lang, v.HasToday, v.Totals.ProductionKwh), "text-emerald-500").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = hubMetric(v.Lang, "hub.production", todayTotal(v.Lang, v.HasToday, v.Totals.ProductionKwh), "text-emerald-500").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = hubMetric("hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = hubMetric(v.Lang, "hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = hubMetric("hub.days7", fmtEnergy(v.Lang, v.TotalsD7.ProductionKwh), "text-muted").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = hubMetric(v.Lang, "hub.days7", fmtEnergy(v.Lang, v.TotalsD7.ProductionKwh), "text-muted").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = hubMetric("hub.days30", fmtEnergy(v.Lang, v.TotalsD30.ProductionKwh), "text-muted").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = hubMetric(v.Lang, "hub.days30", fmtEnergy(v.Lang, v.TotalsD30.ProductionKwh), "text-muted").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -273,7 +273,7 @@ func todayTotal(lang string, hasToday int, v float64) string {
 	return fmtEnergy(lang, v)
 }
 
-func hubMetric(labelKey string, value string, cls string) templ.Component {
+func hubMetric(lang string, labelKey string, value string, cls string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -299,7 +299,7 @@ func hubMetric(labelKey string, value string, cls string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var12 string
-		templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(T("es", labelKey))
+		templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(T(lang, labelKey))
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/hub.templ`, Line: 74, Col: 75}
 		}
@@ -618,11 +618,11 @@ func hubCardBody(c hubCardView, lang string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = hubMetric("hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-500").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = hubMetric(lang, "hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-500").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = hubMetric("hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

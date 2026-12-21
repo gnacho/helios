@@ -278,3 +278,38 @@ func TestInstallationModeKeepsPages(t *testing.T) {
 		t.Fatalf("una instalación debe seguir sirviendo /bateria: %d", rec.Code)
 	}
 }
+
+// TestHubBoardLabelsFollowTheLanguage: hubMetric pintaba sus etiquetas con
+// T("es", ...) en duro, así que la producción, el consumo y los totales del
+// tablero salían en castellano en un hub en inglés.
+func TestHubBoardLabelsFollowTheLanguage(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	if rec := ajustesPostForm(t, r, cookie, "/ajustes/profile", url.Values{
+		"display_name": {"Nacho"},
+		"email":        {"nacho@example.com"},
+		"language":     {"en"},
+	}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("perfil: status = %d", rec.Code)
+	}
+
+	if _, err := u.HubSites.Create(hub.SaveInput{Name: "Casa", URL: "http://casa", Token: "t", Enabled: true}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	u.Board.SetFetch(func(context.Context, *http.Client, string, string) (*hub.Summary, error) {
+		return sampleSummary(), nil
+	})
+
+	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
+	for _, key := range []string{"hub.production", "hub.consumption", "hub.days7", "hub.days30"} {
+		want := T("en", key)
+		if !strings.Contains(body, want) {
+			t.Fatalf("falta la etiqueta en inglés %q (%s)", want, key)
+		}
+		if es := T("es", key); es != want && strings.Contains(body, es) {
+			t.Fatalf("la etiqueta %s sale en castellano (%q) con el hub en inglés", key, es)
+		}
+	}
+}
