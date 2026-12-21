@@ -280,6 +280,18 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 		medidores := f["consumption"]
 		derived := production + f["gridImport"] - f["gridExport"] - f["batCharge"] + f["batDischarge"]
 		consumption := 0.0
+		// Mismo criterio que la ruta de hoy (ComputeTodayKpis): si el balance de
+		// contadores tiene algún término, sirve. Antes se exigía el contador de
+		// las pinzas y, sin él, un consumo perfectamente calculable se tiraba:
+		// el día se consolidaba con 0 y la autosuficiencia salía 0 %.
+		balanceUsable := production != 0 || f["gridImport"] != 0 || f["gridExport"] != 0 ||
+			f["batCharge"] != 0 || f["batDischarge"] != 0
+		if medidores <= 0 && balanceUsable {
+			consumption = math.Min(
+				install.CapOrDefault(t.Energy.ConsumptionCap, install.DefaultCapConsumption),
+				math.Max(0, derived),
+			)
+		}
 		if medidores > 0 {
 			// El tope del consumo sale de la configuración, igual que el del
 			// resto de fuentes: estaba cableado en 100 kWh/día y una casa con

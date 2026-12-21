@@ -29,15 +29,22 @@ type PriceConfig struct {
 
 // DayPercentages computes self-consumption and self-sufficiency for a day.
 // Self-consumption is the part of production not exported, self-sufficiency the
-// part of consumption not imported. Both are clamped at 100.
+// part of consumption not imported. Both are clamped to the 0-100 range: with
+// gridImport above consumption (battery charged from the grid while that charge
+// is not part of the consolidated consumption) the raw figure goes negative,
+// and a negative percentage is a broken push message and an invalid CSS width.
 func DayPercentages(production, consumption, gridImport, gridExport float64) (autoconsumo, autosuficiencia float64) {
 	if production > 0 {
-		autoconsumo = math.Min(100, ((production-gridExport)/production)*100)
+		autoconsumo = clampPct(((production - gridExport) / production) * 100)
 	}
 	if consumption > 0 {
-		autosuficiencia = math.Min(100, ((consumption-gridImport)/consumption)*100)
+		autosuficiencia = clampPct(((consumption - gridImport) / consumption) * 100)
 	}
 	return autoconsumo, autosuficiencia
+}
+
+func clampPct(v float64) float64 {
+	return math.Max(0, math.Min(100, v))
 }
 
 func (s *Solar) decorateKpis(k Kpis, soc, peakKw float64, peakAt int, pc PriceConfig) DayKpis {

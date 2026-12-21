@@ -58,18 +58,12 @@ func IntegrateSeries(points []solar.DayPoint, untilMin int, socFallback float64)
 		}
 	}
 
-	if k.ProductionKwh > 0 {
-		k.AutoconsumoPct = (k.ProductionKwh - k.GridExportKwh) / k.ProductionKwh * 100
-		if k.AutoconsumoPct > 100 {
-			k.AutoconsumoPct = 100
-		}
-	}
-	if k.ConsumptionKwh > 0 {
-		k.AutosuficienciaPct = (k.ConsumptionKwh - k.GridImportKwh) / k.ConsumptionKwh * 100
-		if k.AutosuficienciaPct > 100 {
-			k.AutosuficienciaPct = 100
-		}
-	}
+	// Mismo criterio que solar.DayPercentages: recortado a 0-100. Un valor
+	// negativo (importación por encima del consumo consolidado) se iba tal cual
+	// al aviso push y a un width de CSS, donde el navegador lo descarta.
+	k.AutoconsumoPct, k.AutosuficienciaPct = solar.DayPercentages(
+		k.ProductionKwh, k.ConsumptionKwh, k.GridImportKwh, k.GridExportKwh,
+	)
 	return k
 }
 
