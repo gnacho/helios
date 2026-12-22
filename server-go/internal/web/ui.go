@@ -265,6 +265,10 @@ func (u *UI) pageHandler(path string) http.HandlerFunc {
 			return u.handleHubSiteBateria
 		case "/historico":
 			return u.handleHubSiteHistorico
+		case "/inversores":
+			return u.handleHubSiteInversores
+		case "/inversores/historico":
+			return u.handleHubSiteInvHistorico
 		}
 		return nil
 	}
@@ -430,8 +434,8 @@ func chgTabSwapClick(key string) string {
 	return clickTab("/cargador?tab="+url.QueryEscape(key), "@get('/ui/chg?tab="+jsQuote(key)+"')")
 }
 
-func invTabSwapClick(key string) string {
-	return clickTab("/inversores?inv="+url.QueryEscape(key), "@get('/ui/inv?inv="+jsQuote(key)+"')")
+func invTabSwapClick(base, key string) string {
+	return clickTab(base+"/inversores?inv="+url.QueryEscape(key), "@get('"+base+"/ui/inv?inv="+jsQuote(key)+"')")
 }
 
 func noStorePrivate(next http.Handler) http.Handler {
@@ -548,6 +552,11 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/hub/{site}/ui/historico", u.handleHubSiteHistorico)
 		r.Get("/hub/{site}/ui/heat", u.handleHubSiteHeat)
 		r.Get("/hub/{site}/ui/heat-day", u.handleHubSiteHeat)
+		r.Get("/hub/{site}/inversores", u.handleHubSiteInversores)
+		r.Get("/hub/{site}/ui/inv", u.handleHubSiteInversores)
+		r.Get("/hub/{site}/ui/inv-charts", u.handleHubSiteInversores)
+		r.Get("/hub/{site}/inversores/historico", u.handleHubSiteInvHistorico)
+		r.Get("/hub/{site}/ui/inv-historico", u.handleHubSiteInvHistorico)
 
 		// Ajustes form wrappers (PRG): llaman a los mismos servicios en
 		// proceso que los endpoints JSON (ver ajustes.go).

@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -117,11 +118,11 @@ func kwpOf(m dashboardModel, key string) float64 {
 
 // compareRefreshExpr is the polling expression of the comparison chart: the
 // normalised view has to keep its flag, or the refresh would flip it.
-func compareRefreshExpr(norm bool) string {
+func compareRefreshExpr(base string, norm bool) string {
 	if norm {
-		return "@get('/ui/inv-charts?key=compare&norm=1')"
+		return "@get('" + base + "/ui/inv-charts?key=compare&norm=1')"
 	}
-	return "@get('/ui/inv-charts?key=compare')"
+	return "@get('" + base + "/ui/inv-charts?key=compare')"
 }
 
 // invKeysAndNames lists the keys the charts use (topology order) with their
@@ -211,16 +212,26 @@ func (u *UI) handleInversores(w http.ResponseWriter, r *http.Request) {
 	p.Title = T(lang, "nav.inversores")
 
 	pal := newPalette()
-	m := u.buildDashboard(pal)
-	hist := u.dailyHistory()
+	v := buildInversoresView(lang, p, pal, u.buildDashboard(pal), u.dailyHistory(), r.URL.Query())
+	_ = InversoresPage(v).Render(r.Context(), w)
+}
+
+// buildInversoresView renders the inverters page from a dashboard model and a
+// daily history, whatever their origin: an installation reads them from Home
+// Assistant and its database, the hub reads them from the installation's API.
+// One single function, so the two cannot drift apart.
+func buildInversoresView(lang string, p pageProps, pal Palette, m dashboardModel, hist []db.DailyRow, q url.Values) inversoresView {
+	// Every link on the page hangs off the frame: empty for an installation,
+	// /hub/{site} when the hub is showing one.
+	base := p.SiteBase
 
 	metas := invMetasOf(m.Invs, hist, time.Now())
 	keys, names := invKeysAndNames(m, metas)
 
 	// Tab activa: ?inv= (canónico) o ?tab= (alias histórico del dashboard).
-	tab := r.URL.Query().Get("inv")
+	tab := q.Get("inv")
 	if tab == "" {
-		tab = r.URL.Query().Get("tab")
+		tab = q.Get("tab")
 	}
 	tabKeys := make([]string, 0, len(metas)+1)
 	if len(metas) >= 2 {
@@ -269,12 +280,16 @@ func (u *UI) handleInversores(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		v.Tabs = append(v.Tabs, invTabView{Key: k, Label: label, Color: color, Active: k == active, IsCompare: isCompare})
+		v.Tabs = append(v.Tabs, invTabView{
+			Key: k, Label: label, Color: color, Active: k == active, IsCompare: isCompare,
+			Href:  base + "/inversores?inv=" + url.QueryEscape(k),
+			Click: invTabSwapClick(base, k),
+		})
 	}
 
 	// Todas las pestanas se pintan: en movil el track desliza y ensena la
 	// vecina sin pedir nada al servidor (React las tenia en memoria).
-	norm := r.URL.Query().Get("norm") == "1"
+	norm := q.Get("norm") == "1"
 	for _, k := range tabKeys {
 		if k == "compare" {
 			if len(metas) >= 2 {
@@ -282,7 +297,7 @@ func (u *UI) handleInversores(w http.ResponseWriter, r *http.Request) {
 			}
 			continue
 		}
-		v.Panels = append(v.Panels, invPanelView{Key: k, Single: buildSingleView(lang, pal, m, metas, keys, k, hist)})
+		v.Panels = append(v.Panels, invPanelView{Key: k, Single: buildSingleView(lang, base, pal, m, metas, keys, k, hist)})
 	}
 	for i := range v.Panels {
 		if v.Panels[i].Key != active {
@@ -293,12 +308,11 @@ func (u *UI) handleInversores(w http.ResponseWriter, r *http.Request) {
 		v.Compare = v.Panels[i].Compare
 		v.ActiveIndex = i
 	}
-
-	_ = InversoresPage(v).Render(r.Context(), w)
+	return v
 }
 
 // buildSingleView builds the per-inverter tab (hero + KPIs + curve + bars).
-func buildSingleView(lang string, pal Palette, m dashboardModel, metas []invMetaView, keys []string, key string, hist []db.DailyRow) *invSingleView {
+func buildSingleView(lang, base string, pal Palette, m dashboardModel, metas []invMetaView, keys []string, key string, hist []db.DailyRow) *invSingleView {
 	idx := -1
 	for i := range metas {
 		if metas[i].Key == key {
@@ -341,7 +355,7 @@ func buildSingleView(lang string, pal Palette, m dashboardModel, metas []invMeta
 			SolarFieldText: T(lang, "inverter.solarField"),
 			CoupledText:    T(lang, "inverter.batteryCoupled"),
 		},
-		Chart:  BuildInverterDayChart(lang, m.Series.Points, key, meta.Name, color, untilMin(m)),
+		Chart:  chartWithBase(BuildInverterDayChart(lang, m.Series.Points, key, meta.Name, color, untilMin(m)), base),
 		Last14: buildLast14(lang, hist, share, color),
 	}
 
@@ -509,4 +523,11 @@ func peakVals(peaks []peakAt) []float64 {
 		out[i] = p.V
 	}
 	return out
+}
+
+// chartWithBase stamps the navigation prefix on a day chart, so its 60 s
+// refresh asks the installation the chart belongs to.
+func chartWithBase(c invDayChartModel, base string) invDayChartModel {
+	c.Base = base
+	return c
 }

@@ -38,21 +38,25 @@ func remoteSite(t *testing.T) *httptest.Server {
 		_, _ = w.Write([]byte(`{"connected":true,"production":3.1,"soc":64,"batteryPower":1.2,"at":720}`))
 	})
 	mux.HandleFunc("/api/solar/day", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"date":"2026-12-22","points":[{"t":480,"solis":0.8,"production":0.8,"consumption":0.5,"grid":-0.3,"soc":40},{"t":720,"solis":3.1,"production":3.1,"consumption":1.2,"grid":-1.9,"soc":64}]}`))
+		_, _ = w.Write([]byte(`{"date":"2026-12-22","points":[{"t":480,"solis":0.5,"inverters":{"solis":0.5,"huawei":0.3},"production":0.8,"consumption":0.5,"grid":-0.3,"soc":40},{"t":720,"solis":2.0,"inverters":{"solis":2.0,"huawei":1.1},"production":3.1,"consumption":1.2,"grid":-1.9,"soc":64}]}`))
 	})
 	mux.HandleFunc("/api/install", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"topology":{"inverters":[{"key":"solis","name":"Solis"}],"battery":{"enabled":true,"capacityKwh":10.2}},"priceImportEur":0.21,"priceExportEur":0.07,"co2KgPerKwh":0.25}`))
+		_, _ = w.Write([]byte(`{"topology":{"inverters":[{"key":"solis","name":"Solis"},{"key":"huawei","name":"Huawei"}],"battery":{"enabled":true,"capacityKwh":10.2}},"priceImportEur":0.21,"priceExportEur":0.07,"co2KgPerKwh":0.25}`))
 	})
 	mux.HandleFunc("/api/solar/kpis", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"date":"2026-12-22","productionKwh":11.4,"consumptionKwh":9.8,"gridImportKwh":2.1,"gridExportKwh":1.3,"batteryChargedKwh":4.2,"batteryDischargedKwh":3.9,"soc":64,"autoconsumoPct":88.6}`))
 	})
-	// Two days of history, with the camelCase keys the endpoint really uses.
+	// History with the camelCase keys the endpoint really answers. The week
+	// window ends yesterday (the day in progress is not closed), so the
+	// figures to check are D-1..D-3: production 10 + 5 + 3 = 18 kWh, split
+	// 6+3+2 = 11 for Solis and 4+2+1 = 7 for Huawei.
 	mux.HandleFunc("/api/solar/history", func(w http.ResponseWriter, r *http.Request) {
-		y := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
-		t := time.Now().Format("2006-01-02")
-		_, _ = w.Write([]byte(`{"from":"","to":"","total":2,"limit":1000,"offset":0,"days":[
-			{"date":"` + y + `","productionKwh":18.3,"consumptionKwh":12.1,"gridImportKwh":3.4,"gridExportKwh":7.2,"batteryChargedKwh":5.1,"batteryDischargedKwh":4.8,"solisKwh":18.3,"autoconsumoPct":60.6},
-			{"date":"` + t + `","productionKwh":11.4,"consumptionKwh":9.8,"gridImportKwh":2.1,"gridExportKwh":1.3,"batteryChargedKwh":4.2,"batteryDischargedKwh":3.9,"solisKwh":11.4,"autoconsumoPct":88.6}]}`))
+		day := func(n int) string { return time.Now().AddDate(0, 0, -n).Format("2006-01-02") }
+		_, _ = w.Write([]byte(`{"from":"","to":"","total":4,"limit":1000,"offset":0,"days":[
+			{"date":"` + day(3) + `","productionKwh":3.0,"consumptionKwh":2.0,"gridImportKwh":1.0,"gridExportKwh":0.5,"batteryChargedKwh":1.0,"batteryDischargedKwh":0.8,"solisKwh":2.0,"invertersKwh":{"solis":2.0,"huawei":1.0},"autoconsumoPct":83.3},
+			{"date":"` + day(2) + `","productionKwh":5.0,"consumptionKwh":4.0,"gridImportKwh":1.5,"gridExportKwh":1.0,"batteryChargedKwh":2.0,"batteryDischargedKwh":1.6,"solisKwh":3.0,"invertersKwh":{"solis":3.0,"huawei":2.0},"autoconsumoPct":80.0},
+			{"date":"` + day(1) + `","productionKwh":10.0,"consumptionKwh":6.0,"gridImportKwh":2.0,"gridExportKwh":4.0,"batteryChargedKwh":3.0,"batteryDischargedKwh":2.4,"solisKwh":6.0,"invertersKwh":{"solis":6.0,"huawei":4.0},"autoconsumoPct":60.0},
+			{"date":"` + day(0) + `","productionKwh":11.4,"consumptionKwh":9.8,"gridImportKwh":2.1,"gridExportKwh":1.3,"batteryChargedKwh":4.2,"batteryDischargedKwh":3.9,"solisKwh":7.4,"invertersKwh":{"solis":7.4,"huawei":4.0},"autoconsumoPct":88.6}]}`))
 	})
 	return httptest.NewServer(mux)
 }
@@ -76,7 +80,7 @@ func TestBuildRemoteDashboard(t *testing.T) {
 	if len(m.Series.Points) != 2 {
 		t.Fatalf("serie del día: %d puntos", len(m.Series.Points))
 	}
-	if len(m.Invs) != 1 || m.Invs[0].Key != "solis" {
+	if len(m.Invs) != 2 || m.Invs[0].Key != "solis" || m.Invs[1].Key != "huawei" {
 		t.Fatalf("inversores: %+v", m.Invs)
 	}
 	if m.BatKwh != 10.2 {
@@ -252,6 +256,7 @@ func TestSplitSitePath(t *testing.T) {
 		{"/hub/montesol", "montesol", "/"},
 		{"/hub/montesol/bateria", "montesol", "/bateria"},
 		{"/hub/montesol/ui/heat-day", "montesol", "/ui/heat-day"},
+		{"/hub/montesol/inversores/historico", "montesol", "/inversores/historico"},
 		{"/hub", "", ""},
 		{"/hub/", "", ""},
 		{"/bateria", "", ""},
@@ -272,7 +277,7 @@ func TestNavEntriesForSiteView(t *testing.T) {
 	for _, it := range items {
 		paths = append(paths, it.Path)
 	}
-	want := []string{"/hub/montesol", "/hub/montesol/bateria", "/hub/montesol/historico", "/hub"}
+	want := []string{"/hub/montesol", "/hub/montesol/inversores", "/hub/montesol/bateria", "/hub/montesol/historico", "/hub"}
 	if strings.Join(paths, ",") != strings.Join(want, ",") {
 		t.Fatalf("menú del sitio: %v", paths)
 	}
@@ -282,7 +287,7 @@ func TestNavEntriesForSiteView(t *testing.T) {
 	if navItemActive("/hub/montesol/bateria", items[0]) {
 		t.Fatal("el panel no debe quedar activo en las páginas de debajo")
 	}
-	if !navItemActive("/hub/montesol/bateria", items[1]) {
+	if !navItemActive("/hub/montesol/bateria", items[2]) {
 		t.Fatal("la batería debe estar activa en su ruta")
 	}
 }
@@ -331,10 +336,14 @@ func TestHubSiteBateriaAndHistorico(t *testing.T) {
 	if strings.Contains(body, "@get('/ui/historico") || strings.Contains(body, `href="/historico?period=`) {
 		t.Fatal("quedan enlaces a las rutas locales del hub")
 	}
-	// 18,3 kWh of yesterday plus 11,4 of today: the week comes from the
-	// remote history, not from the hub's empty database.
-	if !strings.Contains(body, "29,7") {
-		t.Fatal("el histórico no suma los días remotos")
+	// 10 + 5 + 3 kWh produced and 6 + 4 + 2 consumed over the three closed
+	// days: the week comes from the remote history, not from the hub's empty
+	// database. The tag delimiters are part of the match on purpose: a bare
+	// "18,0" also shows up inside the SVG paths of the page.
+	for _, want := range []string{">18,0<", ">12,0<"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("el histórico no suma los días remotos: falta %s", want)
+		}
 	}
 }
 
@@ -375,11 +384,13 @@ func TestHubSiteHistoricoPatch(t *testing.T) {
 func TestHubSitePagesResolveThroughNavPatch(t *testing.T) {
 	u := hubTestUI(t)
 	for path, want := range map[string]bool{
-		"/hub/montesol":           true,
-		"/hub/montesol/bateria":   true,
-		"/hub/montesol/historico": true,
-		"/hub/sites":              false,
-		"/hub/montesol/stream":    false,
+		"/hub/montesol":                      true,
+		"/hub/montesol/bateria":              true,
+		"/hub/montesol/historico":            true,
+		"/hub/montesol/inversores":           true,
+		"/hub/montesol/inversores/historico": true,
+		"/hub/sites":                         false,
+		"/hub/montesol/stream":               false,
 	} {
 		if got := u.pageHandler(path) != nil; got != want {
 			t.Fatalf("pageHandler(%q) resuelto = %v, esperado %v", path, got, want)
@@ -441,5 +452,118 @@ func TestRemoteDashboardFallsBackToTheSeries(t *testing.T) {
 	}
 	if m.Kpis.ProductionKwh <= 0 {
 		t.Fatalf("la integración de respaldo no produjo nada: %+v", m.Kpis)
+	}
+}
+
+// Phase 3: the inverters page of an installation, with its tabs, its curves
+// and every link kept inside the hub.
+func TestHubSiteInversores(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	site := remoteSite(t)
+	defer site.Close()
+	if _, err := u.HubSites.Create(hub.SaveInput{
+		Name: "Montesol", URL: site.URL, Token: "t", Enabled: true,
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/inversores")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("inversores: status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	// Both inverters of the installation, including the one whose key is
+	// neither solis nor fox.
+	for _, want := range []string{"Solis", "Huawei", "Montesol"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("falta %q en la página de inversores", want)
+		}
+	}
+	// Tabs, curve refresh and the per-inverter history all stay in the hub.
+	for _, want := range []string{
+		"/hub/montesol/inversores?inv=", "/hub/montesol/ui/inv?inv=",
+		"/hub/montesol/ui/inv-charts?key=", "/hub/montesol/inversores/historico",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("falta el enlace %q", want)
+		}
+	}
+	for _, leak := range []string{"@get('/ui/inv-charts", "@get('/ui/inv?", `href="/inversores`} {
+		if strings.Contains(body, leak) {
+			t.Fatalf("fuga a la ruta local del hub: %q", leak)
+		}
+	}
+
+	// The curve patch must repaint with the prefix too, or its own 60 s
+	// refresh would start asking the hub.
+	rec = ajustesGetPath(t, r, cookie, "/hub/montesol/ui/inv-charts?key=huawei")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("parche de curva: status %d", rec.Code)
+	}
+	if got := rec.Body.String(); !strings.Contains(got, "/hub/montesol/ui/inv-charts?key=huawei") {
+		t.Fatalf("el fragmento repintado perdió el prefijo: %q", firstBytes(got))
+	}
+
+	// And the tab swap answers the page region.
+	rec = ajustesGetPath(t, r, cookie, "/hub/montesol/ui/inv?inv=compare")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cambio de pestaña: status %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "inv-body") {
+		t.Fatal("el cambio de pestaña debe traer la región inv-body")
+	}
+}
+
+// The per-inverter history of an installation, read over its API. The hub does
+// not ask for a month of curves to fill the split: the daily rows now carry
+// invertersKwh, which is what the page reads.
+func TestHubSiteInvHistorico(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	site := remoteSite(t)
+	defer site.Close()
+	if _, err := u.HubSites.Create(hub.SaveInput{Name: "Montesol", URL: site.URL, Token: "t", Enabled: true}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/inversores/historico")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("histórico por inversor: status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Huawei") {
+		t.Fatal("falta el inversor que no es solis ni fox")
+	}
+	// 4 + 2 + 1 kWh of Huawei in the week: it only adds up because the daily
+	// rows carry invertersKwh; solisKwh/foxKwh could never have reported an
+	// inverter that is neither of them.
+	for _, want := range []string{">11,0 kWh<", ">7,0 kWh<"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("falta el reparto por inversor %s", want)
+		}
+	}
+	if !strings.Contains(body, "/hub/montesol/inversores/historico?period=") {
+		t.Fatal("el selector debe navegar dentro del hub")
+	}
+	if !strings.Contains(body, "/hub/montesol/ui/inv-historico?period=") {
+		t.Fatal("el parche debe apuntar dentro del hub")
+	}
+	if strings.Contains(body, "@get('/ui/inv-historico") {
+		t.Fatal("quedan parches a la ruta local del hub")
+	}
+
+	rec = ajustesGetPath(t, r, cookie, "/hub/montesol/ui/inv-historico?period=mes&rev=1")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("parche: status %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "invh-body") {
+		t.Fatal("el parche debe traer la región invh-body")
 	}
 }

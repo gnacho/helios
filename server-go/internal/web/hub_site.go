@@ -328,6 +328,103 @@ func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
 	_ = BateriaPage(v).Render(r.Context(), w)
 }
 
+// handleHubSiteInversores serves GET /hub/{site}/inversores and the two
+// fragments the page refreshes itself with: the tab swap (/ui/inv) and the day
+// curves (/ui/inv-charts).
+func (u *UI) handleHubSiteInversores(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	key, sub := splitSitePath(r.URL.Path)
+
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, key, err)
+		return
+	}
+
+	// The tab swap re-renders the whole page and keeps its inv-body region,
+	// exactly like the installation does with /ui/inv.
+	if sub == "/ui/inv" {
+		u.patchPanel(w, r, "/hub/"+siteKey(t)+"/inversores", "inv-body", u.handleHubSiteInversores)
+		return
+	}
+
+	pal := newPalette()
+	m, err := buildRemoteDashboard(r.Context(), t, pal)
+	if err != nil {
+		if sub == "/ui/inv-charts" {
+			http.Error(w, "instalación no disponible", http.StatusBadGateway)
+			return
+		}
+		u.renderHubSiteError(w, r, lang, t.Name, err)
+		return
+	}
+	hist, _, err := slowReads(r.Context(), t)
+	if err != nil {
+		if sub == "/ui/inv-charts" {
+			http.Error(w, "instalación no disponible", http.StatusBadGateway)
+			return
+		}
+		u.renderHubSiteError(w, r, lang, t.Name, err)
+		return
+	}
+
+	base := "/hub/" + siteKey(t)
+	if sub == "/ui/inv-charts" {
+		patchInvCharts(w, r, lang, base, pal, m, hist, r.URL.Query())
+		return
+	}
+
+	p := u.siteProps(r, userID, t, "/inversores")
+	p.Title = T(lang, "nav.inversores") + " · " + t.Name
+	v := buildInversoresView(lang, p, pal, m, hist, r.URL.Query())
+	_ = InversoresPage(v).Render(r.Context(), w)
+}
+
+// handleHubSiteInvHistorico serves the per-inverter history of an
+// installation, page and period patch (/ui/inv-historico).
+func (u *UI) handleHubSiteInvHistorico(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	key, sub := splitSitePath(r.URL.Path)
+
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, key, err)
+		return
+	}
+	hist, in, err := slowReads(r.Context(), t)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, t.Name, err)
+		return
+	}
+
+	c := hub.NewSiteClient(t.URL, t.Token)
+	src := invHistSource{
+		Hist:      hist,
+		Inverters: in.Topology.Inverters,
+		DaySeries: func(date string) (solar.DaySeries, bool) {
+			s, err := c.Day(r.Context(), date)
+			if err != nil {
+				return solar.DaySeries{}, false
+			}
+			return s, true
+		},
+		// SeriesCache stays nil on purpose: see invHistSource.
+	}
+
+	p := u.siteProps(r, userID, t, "/inversores")
+	p.Title = T(lang, "invhistorico.title") + " · " + t.Name
+	v := buildInvHistory(lang, p, newPalette(), r.URL.Query(), src)
+
+	if sub == "/ui/inv-historico" {
+		gen := datastar.NewSSE(w, r)
+		_ = gen.PatchElementTempl(invHistoryBody(v), datastar.WithSelectorID("invh-body"), datastar.WithModeOuter())
+		return
+	}
+	_ = InvHistoryPage(v).Render(r.Context(), w)
+}
+
 // handleHubSiteHistorico serves GET /hub/{site}/historico. The period
 // navigation of the page is answered by the same handler, since it is a plain
 // query string.

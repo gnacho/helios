@@ -51,7 +51,7 @@ func invHistLink(v inversoresView) string {
 			key = tb.Key
 		}
 	}
-	u := "/inversores/historico"
+	u := v.SiteBase + "/inversores/historico"
 	if key != "" {
 		u += "?inv=" + key
 	}
@@ -67,8 +67,8 @@ templ invTabsTop(v inversoresView) {
 		<div class="flex h-10 min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-full border border-app bg-surface p-1 no-scrollbar lg:flex-none" role="tablist" aria-label={ T(v.Lang, "inversores.tabAria") }>
 			for _, tb := range v.Tabs {
 				<a
-					href={ templ.URL("/inversores?inv=" + tb.Key) }
-					data-on:click__prevent={ invTabSwapClick(tb.Key) }
+					href={ templ.URL(tb.Href) }
+					data-on:click__prevent={ tb.Click }
 					role="tab"
 					aria-selected={ boolStr(tb.Active) }
 					class={ "relative flex h-full flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors lg:flex-none", templ.KV("text-faint hover:text-muted", !tb.Active) }
@@ -255,7 +255,7 @@ templ invDayChart(v inversoresView, c invDayChartModel) {
 }
 
 templ invDaySVG(c invDayChartModel) {
-	<div id={ "inv-day-" + c.Key } data-on-interval__duration.60s={ "@get('/ui/inv-charts?key=" + c.Key + "')" } class="overflow-x-auto px-1 pb-2 lg:overflow-visible">
+	<div id={ "inv-day-" + c.Key } data-on-interval__duration.60s={ "@get('" + c.Base + "/ui/inv-charts?key=" + c.Key + "')" } class="overflow-x-auto px-1 pb-2 lg:overflow-visible">
 		<svg viewBox={ "0 0 " + r2s(c.W) + " " + r2s(c.H) } class="anim-draw h-auto w-full min-w-[480px]" role="img" aria-hidden="true">
 			<defs>
 				<linearGradient id={ "grad-inv-" + c.Key } x1="0" y1="0" x2="0" y2="1">
@@ -375,11 +375,11 @@ templ invCompareChart(v inversoresView, c *invCompareView) {
 			}
 			// Normalizar por kWp: enlace GET (?norm=1), igual que el resto de tabs.
 			if c.Norm {
-				<a href="/inversores?inv=compare" data-on:click__prevent={ panelSwapClick("/inversores?inv=compare", "/ui/inv") } aria-pressed="true" class="inline-flex h-7 items-center gap-1.5 rounded-full border border-app bg-surface-2 px-2.5 text-xs font-semibold text-app transition-colors hover:text-app">
+				<a href={ templ.URL(v.SiteBase + "/inversores?inv=compare") } data-on:click__prevent={ panelSwapClick(v.SiteBase+"/inversores?inv=compare", v.SiteBase+"/ui/inv") } aria-pressed="true" class="inline-flex h-7 items-center gap-1.5 rounded-full border border-app bg-surface-2 px-2.5 text-xs font-semibold text-app transition-colors hover:text-app">
 					{ T(v.Lang, "inversores.normalize") }
 				</a>
 			} else {
-				<a href="/inversores?inv=compare&norm=1" data-on:click__prevent={ panelSwapClick("/inversores?inv=compare&norm=1", "/ui/inv") } aria-pressed="false" class="inline-flex h-7 items-center gap-1.5 rounded-full border border-app px-2.5 text-xs font-medium text-faint transition-colors hover:text-muted">
+				<a href={ templ.URL(v.SiteBase + "/inversores?inv=compare&norm=1") } data-on:click__prevent={ panelSwapClick(v.SiteBase+"/inversores?inv=compare&norm=1", v.SiteBase+"/ui/inv") } aria-pressed="false" class="inline-flex h-7 items-center gap-1.5 rounded-full border border-app px-2.5 text-xs font-medium text-faint transition-colors hover:text-muted">
 					{ T(v.Lang, "inversores.normalize") }
 				</a>
 			}
@@ -395,7 +395,7 @@ templ invCompareChart(v inversoresView, c *invCompareView) {
 }
 
 templ invCompareSVG(v inversoresView, c DayChartModel, norm bool) {
-	<div id="inv-compare" data-on-interval__duration.60s={ compareRefreshExpr(norm) } class="overflow-x-auto px-1 pb-2 lg:overflow-visible">
+	<div id="inv-compare" data-on-interval__duration.60s={ compareRefreshExpr(v.SiteBase, norm) } class="overflow-x-auto px-1 pb-2 lg:overflow-visible">
 		<svg viewBox={ "0 0 " + r2s(c.W) + " " + r2s(c.H) } class="anim-draw h-auto w-full min-w-[480px]" role="img" aria-hidden="true">
 			<defs>
 				for _, inv := range c.InvPaths {

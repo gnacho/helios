@@ -235,6 +235,10 @@ type remoteDailyRow struct {
 	GridExportKwh        *float64 `json:"gridExportKwh"`
 	BatteryChargedKwh    *float64 `json:"batteryChargedKwh"`
 	BatteryDischargedKwh *float64 `json:"batteryDischargedKwh"`
+	// InvertersKwh is the per-inverter production of the day. Installations
+	// older than this feature do not send it, and then solisKwh/foxKwh are
+	// all there is: the fallback the page already applies.
+	InvertersKwh map[string]float64 `json:"invertersKwh"`
 }
 
 func (d remoteDailyRow) row() db.DailyRow {
@@ -248,5 +252,20 @@ func (d remoteDailyRow) row() db.DailyRow {
 		BatteryDischargedKwh: d.BatteryDischargedKwh,
 		SolisKwh:             d.SolisKwh,
 		FoxKwh:               d.FoxKwh,
+		InvertersKwh:         invJSON(d.InvertersKwh),
 	}
+}
+
+// invJSON re-encodes the per-inverter map into the JSON string db.DailyRow
+// carries, which is what the page reads.
+func invJSON(m map[string]float64) *string {
+	if len(m) == 0 {
+		return nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return nil
+	}
+	s := string(b)
+	return &s
 }

@@ -32,7 +32,7 @@ func TestInvHistBarsStackAndTotal(t *testing.T) {
 			InvertersKwh:  jsonPtr(`{"solis":6,"fox":4}`),
 		})
 	}
-	m := buildInvHistBars("es", PeriodSemana, today, days, invTestSeries())
+	m := buildInvHistBars("es", histNav(""), PeriodSemana, today, days, invTestSeries())
 	if len(m.Rows) != 3 {
 		t.Fatalf("filas = %d (esperado 3)", len(m.Rows))
 	}
@@ -75,12 +75,12 @@ func TestInvHistBarsSkipsEmptyDays(t *testing.T) {
 		{Date: "2026-12-02", ProductionKwh: f64Ptr(5)},
 		{Date: "2026-12-03", ProductionKwh: f64Ptr(8), InvertersKwh: jsonPtr(`{"solis":8}`)},
 	}
-	m := buildInvHistBars("es", PeriodSemana, today, days, invTestSeries())
+	m := buildInvHistBars("es", histNav(""), PeriodSemana, today, days, invTestSeries())
 	if len(m.Rows) != 2 {
 		t.Fatalf("filas = %d (esperado 2, el día sin datos se salta)", len(m.Rows))
 	}
 	// El año agrega por mes sin línea de total.
-	anual := buildInvHistBars("es", PeriodAno, today, days, invTestSeries())
+	anual := buildInvHistBars("es", histNav(""), PeriodAno, today, days, invTestSeries())
 	if len(anual.Rows) != 1 {
 		t.Fatalf("filas del año = %d (esperado 1 mes)", len(anual.Rows))
 	}

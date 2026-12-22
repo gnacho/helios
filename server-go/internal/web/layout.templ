@@ -165,6 +165,7 @@ func navEntriesForProps(p pageProps) []navEntry {
 	}
 	items := []navEntry{
 		{Path: p.SiteBase, Key: "nav.dashboard", IconKey: "activity", Exact: true},
+		{Path: p.SiteBase + "/inversores", Key: "nav.inversores", IconKey: "zap"},
 		{Path: p.SiteBase + "/bateria", Key: "nav.bateria", IconKey: "battery"},
 		{Path: p.SiteBase + "/historico", Key: "nav.historico", IconKey: "chart"},
 	}
