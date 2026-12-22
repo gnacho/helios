@@ -90,9 +90,23 @@ func isPatchRequest(r *http.Request) bool {
 // already stored and patches the chrome regions. Without overriding the cookie
 // the re-render would paint the state the user just left behind.
 func (u *UI) patchShellWithCookie(w http.ResponseWriter, r *http.Request, path, name, value string) {
-	handler := u.pageHandler(safeNext(path))
-	if handler == nil {
-		handler = u.pageHandler("/")
+	// Repuestos en cascada. Un hub no tiene panel propio, así que pedir "/"
+	// devolvía nil y la respuesta era un 400: el marco no se parcheaba y el
+	// menú se quedaba a medio plegar, con las etiquetas largas dentro del
+	// raíl. Su hogar es el resumen.
+	candidatos := []string{safeNext(path)}
+	if u.HubMode {
+		candidatos = append(candidatos, "/hub")
+	}
+	candidatos = append(candidatos, "/")
+
+	var handler http.HandlerFunc
+	target := candidatos[0]
+	for _, c := range candidatos {
+		if h := u.pageHandler(c); h != nil {
+			handler, target = h, c
+			break
+		}
 	}
 	if handler == nil {
 		http.Error(w, "ruta desconocida", http.StatusBadRequest)
@@ -100,7 +114,7 @@ func (u *UI) patchShellWithCookie(w http.ResponseWriter, r *http.Request, path, 
 	}
 	r2 := r.Clone(r.Context())
 	r2.Method = http.MethodGet
-	r2.URL.Path = safeNext(path)
+	r2.URL.Path = target
 	r2.URL.RawQuery = ""
 	r2.Body = http.NoBody
 	setCookieOn(r2, name, value)

@@ -1207,7 +1207,16 @@ func (u *UI) handleSidebarToggle(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie("helios_sidebar"); err == nil && c.Value == "1" {
 		collapsed = true
 	}
+	// El botón manda el destino en la QUERY (@post('/sidebar?next=' + ...)),
+	// no en el cuerpo, igual que hace el de tema. Leyendo solo el cuerpo, next
+	// salía siempre vacío y el patch se renderizaba contra "/": en el hub eso
+	// no es una página y devolvía 400, así que el menú se quedaba con las
+	// etiquetas largas metidas en 64 px; en una instalación normal parcheaba
+	// el marco marcando "Hoy" como activa estuvieras donde estuvieras.
 	next := safeNext(r.PostFormValue("next"))
+	if n := r.URL.Query().Get("next"); n != "" {
+		next = safeNext(n)
+	}
 	value := "1"
 	maxAge := 31536000
 	if collapsed {

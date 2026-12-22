@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -209,5 +210,95 @@ func TestSidebarAsideFollowsTheSignal(t *testing.T) {
 	cls = cls[:strings.Index(cls, `"`)]
 	if strings.Contains(cls, "w-16") {
 		t.Fatalf("expandido no debería traer w-16 en class: %q", cls)
+	}
+}
+
+// patchRegion cuts one region out of a Datastar patch stream.
+func patchRegion(t *testing.T, body, name string) string {
+	t.Helper()
+	i := strings.Index(body, "data: selector #"+name)
+	if i < 0 {
+		t.Fatalf("el patch no trae la región #%s: %s", name, firstBytes(body))
+	}
+	body = body[i:]
+	if end := strings.Index(body, "\n\nevent:"); end > 0 {
+		body = body[:end]
+	}
+	return body
+}
+
+// navAnchor returns the opening tag of the side menu's link to href. It looks
+// only inside the #nav-primary region of the patch: the page itself can link
+// to the same place from a card, and that one says nothing about which entry
+// is lit.
+func navAnchor(t *testing.T, body, href string) string {
+	t.Helper()
+	body = patchRegion(t, body, "nav-primary")
+	i := strings.Index(body, `<a href="`+href+`"`)
+	if i < 0 {
+		t.Fatalf("no hay enlace de menú a %q en el patch: %s", href, firstBytes(body))
+	}
+	j := strings.Index(body[i:], ">")
+	if j < 0 {
+		t.Fatalf("enlace a %q sin cerrar", href)
+	}
+	return body[i : i+j]
+}
+
+// TestSidebarToggleReadsNextFromTheQuery: the button posts the destination in
+// the query string ("@post('/sidebar?next=' + ...)"), not in the body. Reading
+// only the body left next empty, so the chrome was re-rendered against "/" and
+// the patch came back marking the dashboard as the current page no matter
+// where the user was. It is silent damage: the menu does fold, and the wrong
+// entry lights up.
+func TestSidebarToggleReadsNextFromTheQuery(t *testing.T) {
+	_, r, _ := testUI(t)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	rec := shellPost(t, r, cookie, "/sidebar?next=%2Fhistorico")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, esperado 200", rec.Code)
+	}
+	body := rec.Body.String()
+	// La entrada activa se pinta "bg-surface-2 text-brand"; la inactiva es
+	// text-muted con hover. El marcador tiene que ser text-brand: buscar
+	// bg-surface-2 a secas también casa con el "hover:bg-surface-2/50" de las
+	// inactivas y la comprobación pasaría siempre.
+	if a := navAnchor(t, body, "/historico"); !strings.Contains(a, "text-brand") {
+		t.Errorf("histórico debería quedar activo tras plegar estando en él: %s", a)
+	}
+	if a := navAnchor(t, body, "/"); strings.Contains(a, "text-brand") {
+		t.Errorf("el panel no es la página actual y sale activo: %s", a)
+	}
+	// Y lo peor: el patch toca #page, así que con next vacío plegar el menú
+	// cambiaba la página por el panel sin mover la URL.
+	if head, want := patchRegion(t, body, "page-head"), T("es", titleKeyFor("/historico")); !strings.Contains(head, want) {
+		t.Errorf("el patch ha cambiado la página: la cabecera no dice %q: %s", want, firstBytes(head))
+	}
+}
+
+// TestHubSidebarToggleStillPatches: a hub has no dashboard of its own, so
+// pageHandler("/") is nil there. The fallback used to ask for exactly that and
+// answered 400, which meant the fold patch never arrived: the aside shrank to
+// 64px by itself while keeping the long labels inside it, which is the "it
+// does something odd" the hub was reported for.
+func TestHubSidebarToggleStillPatches(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	for _, next := range []string{"/hub", "/", ""} {
+		path := "/sidebar"
+		if next != "" {
+			path += "?next=" + url.QueryEscape(next)
+		}
+		rec := shellPost(t, r, cookie, path)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("next=%q: status = %d, esperado 200 (%s)", next, rec.Code, firstBytes(rec.Body.String()))
+		}
+		if body := rec.Body.String(); !strings.Contains(body, "datastar-patch-elements") {
+			t.Fatalf("next=%q: la respuesta no es un patch: %s", next, firstBytes(body))
+		}
 	}
 }
