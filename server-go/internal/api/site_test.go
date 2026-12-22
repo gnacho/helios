@@ -87,22 +87,25 @@ func TestSiteSummaryFromDatabase(t *testing.T) {
 		t.Fatalf("sin HA, live debe ser null: %v", body["live"])
 	}
 
+	// The windows end yesterday (#334), so today's row is deliberately out of
+	// them: the figures below are the rows at -1 and -6 for the week, plus -20
+	// for the month. Today still has its own section in the contract.
 	windows := body["windows"].(map[string]any)
 	w7 := windows["7"].(map[string]any)
-	if w7["days_with_data"].(float64) != 3 {
-		t.Fatalf("días con datos en 7 = %v, quiero 3", w7["days_with_data"])
+	if w7["days_with_data"].(float64) != 2 {
+		t.Fatalf("días con datos en 7 = %v, quiero 2", w7["days_with_data"])
 	}
-	if w7["production_kwh"].(float64) != 20 {
-		t.Fatalf("producción 7 = %v, quiero 20", w7["production_kwh"])
+	if w7["production_kwh"].(float64) != 10 {
+		t.Fatalf("producción 7 = %v, quiero 10", w7["production_kwh"])
 	}
-	if w7["consumption_kwh"].(float64) != 37 {
-		t.Fatalf("consumo 7 = %v, quiero 37", w7["consumption_kwh"])
+	if w7["consumption_kwh"].(float64) != 17 {
+		t.Fatalf("consumo 7 = %v, quiero 17", w7["consumption_kwh"])
 	}
-	if len(w7["daily"].([]any)) != 3 {
-		t.Fatalf("puntos en 7 = %d, quiero 3", len(w7["daily"].([]any)))
+	if len(w7["daily"].([]any)) != 2 {
+		t.Fatalf("puntos en 7 = %d, quiero 2", len(w7["daily"].([]any)))
 	}
 	w30 := windows["30"].(map[string]any)
-	if w30["days_with_data"].(float64) != 4 || w30["production_kwh"].(float64) != 120 {
+	if w30["days_with_data"].(float64) != 3 || w30["production_kwh"].(float64) != 110 {
 		t.Fatalf("ventana 30 = %v", w30)
 	}
 }
@@ -241,5 +244,68 @@ func TestSiteSummaryLiveBranchWithoutTopology(t *testing.T) {
 	today := srv.buildToday(solar.TodayStr())
 	if today == nil {
 		t.Fatal("la rama de HA debe devolver un día, no nil")
+	}
+}
+
+// TestSiteSummaryWindowsEndYesterday covers #334: the hub board read 22,9 kWh
+// for the week where the history page of the same installation said 28,7,
+// because the windows of the contract ended today and so always carried a day
+// with no consolidated row yet. The rest of the app states the rule at
+// history_stats.go: full days and weeks end yesterday.
+func TestSiteSummaryWindowsEndYesterday(t *testing.T) {
+	srv, _ := summaryServer(t)
+	today := solar.TodayStr()
+
+	// A deliberately huge row for today: if it leaks into a window, the
+	// figures below cannot possibly match.
+	rows := []db.DailyRow{
+		{Date: today, ProductionKwh: f64(1000), ConsumptionKwh: f64(1000)},
+		{Date: daysAgo(t, 1), ProductionKwh: f64(7), ConsumptionKwh: f64(11)},
+		{Date: daysAgo(t, 7), ProductionKwh: f64(5), ConsumptionKwh: f64(9)},
+	}
+	for _, r := range rows {
+		if err := srv.DB.UpsertDaily(r); err != nil {
+			t.Fatalf("daily %s: %v", r.Date, err)
+		}
+	}
+
+	rec, body := getSummary(t, srv, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	yesterday := daysAgo(t, 1)
+	windows := body["windows"].(map[string]any)
+
+	for _, c := range []struct {
+		key  string
+		span int
+	}{{"7", 7}, {"30", 30}} {
+		w := windows[c.key].(map[string]any)
+		if w["to"] != yesterday {
+			t.Fatalf("ventana %s acaba en %v, debe acabar ayer (%s)", c.key, w["to"], yesterday)
+		}
+		wantFrom := daysAgo(t, c.span)
+		if w["from"] != wantFrom {
+			t.Fatalf("ventana %s empieza en %v, quiero %s", c.key, w["from"], wantFrom)
+		}
+		if got := w["production_kwh"].(float64); got >= 1000 {
+			t.Fatalf("ventana %s = %v kWh: el día en curso se ha colado dentro", c.key, got)
+		}
+	}
+
+	// Ending yesterday, the week spans -1 to -7, so it keeps both seeded rows
+	// and none of today: 7 + 5, not 1000 + 7.
+	w7 := windows["7"].(map[string]any)
+	if got := w7["production_kwh"].(float64); got != 12 {
+		t.Fatalf("producción de la semana = %v, quiero 12", got)
+	}
+	if got := w7["days_with_data"].(float64); got != 2 {
+		t.Fatalf("días con datos en la semana = %v, quiero 2", got)
+	}
+
+	// Today is still reported, in its own section, so nothing is lost.
+	todayBody := body["today"].(map[string]any)
+	if todayBody["date"] != today || todayBody["production_kwh"].(float64) != 1000 {
+		t.Fatalf("la sección de hoy ya no refleja el día en curso: %v", todayBody)
 	}
 }
