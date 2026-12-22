@@ -18,6 +18,10 @@
   --color-warn: rgb(var(--warn-rgb));
   --color-danger: rgb(var(--danger-rgb));
   --color-info: rgb(var(--info-rgb));
+  /* Superficies como colores del tema: bg-surface, hover:bg-surface-2 y
+     bg-surface-2/40 los genera Tailwind. Escritas a mano no tenian variante. */
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
 
   /* Colores semánticos de energía Helios (invariables en toda la app) */
   --color-solar: var(--c-solar);
@@ -303,50 +307,42 @@
   src: url("/assets/fonts/SpaceGrotesk-latin.woff2") format("woff2");
 }
 
-/* ── Tokens Helios como utilidades (bg-app, text-app, …) ───── */
-@layer utilities {
-  .bg-app {
-    background-color: var(--bg);
-    transition: background-color 0.45s ease;
-  }
-  .bg-surface {
-    background-color: var(--surface);
-    transition: background-color 0.45s ease;
-  }
-  .bg-surface-2 {
-    background-color: var(--surface-2);
-    transition: background-color 0.45s ease;
-  }
-  .border-app {
-    border-color: var(--line);
-    transition: border-color 0.45s ease;
-  }
-  .text-app {
-    color: var(--text);
-    transition: color 0.45s ease;
-  }
-  .text-muted {
-    color: var(--text-muted);
-    transition: color 0.45s ease;
-  }
-  .text-faint {
-    color: var(--text-faint);
-    transition: color 0.45s ease;
-  }
-  .font-display {
-    font-family: "Space Grotesk", Inter, system-ui, sans-serif;
-    font-feature-settings: "tnum";
-  }
-  .no-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  .no-scrollbar::-webkit-scrollbar {
+/* ── Tokens Helios como utilidades (bg-app, text-app, …) ─────
+ * @utility, no @layer utilities: en v4 @layer es la regla nativa de CSS y el
+ * motor no expande nada dentro, asi que ninguna de estas clases generaba
+ * variante y los 91 hover: escritos contra ellas no pintaban nada (#308).
+ * La transicion de 0.45s tampoco vive ya aqui: pisaba el transition-colors
+ * de 150ms de todo lo interactivo y dejaba la app rigida. El fundido al
+ * cambiar de tema lo hace html.theming, mas abajo.
+ */
+@utility bg-app {
+  background-color: var(--bg);
+}
+@utility border-app {
+  border-color: var(--line);
+}
+@utility text-app {
+  color: var(--text);
+}
+@utility text-muted {
+  color: var(--text-muted);
+}
+@utility text-faint {
+  color: var(--text-faint);
+}
+@utility font-display {
+  font-family: "Space Grotesk", Inter, system-ui, sans-serif;
+  font-feature-settings: "tnum";
+}
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
     display: none;
   }
-  .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @layer components {
@@ -355,7 +351,11 @@
     background-color: var(--surface);
     border: 1px solid var(--line);
     border-radius: 16px;
-    transition: background-color 0.45s ease, border-color 0.45s ease,
+    /* 0.15s, no 0.45s: la tarjeta es la superficie interactiva principal y
+     * casi todas llevan hover:bg-surface-2/40 hover:border-brand/40. Con el
+     * medio segundo del fundido de tema, el raton llegaba y se iba antes de
+     * que el color terminase de cambiar. El fundido lo hace html.theming. */
+    transition: background-color 0.15s ease, border-color 0.15s ease,
       transform 0.2s ease, box-shadow 0.2s ease;
   }
   /* Gradiente de marca: logo, botón primario, marcador "ahora" (sigue el acento) */
@@ -429,6 +429,16 @@
     transform: translateX(-24%);
     opacity: 0.7;
   }
+}
+
+/* Fundido al cambiar de tema. Antes iba dentro de cada utilidad de color, y
+ * por eso cualquier hover tardaba 0.45s en responder: aqui solo dura el medio
+ * segundo que heliosTheme() mantiene la clase. reduce-motion lo anula con la
+ * regla de abajo (transition-duration 0.01ms !important). */
+html.theming * {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-duration: 0.45s;
+  transition-timing-function: ease;
 }
 
 /* Reducir animaciones: switch de Ajustes (clase en <html>) + SO */

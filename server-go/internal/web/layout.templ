@@ -47,12 +47,25 @@ templ head(p pageProps) {
 		(function () {
 			var mq = matchMedia("(prefers-color-scheme: dark)");
 			var el = document.documentElement;
-			var follow = function (e) { el.classList.toggle("dark", e.matches); };
 			var following = false;
+			// El fundido entre temas es una clase temporal. Cuando la
+			// transicion de 0.45s vivia dentro de .bg-surface o .text-app,
+			// cada hover arrastraba ese medio segundo y la app no respondia
+			// al raton (#308). Aqui solo dura el cambio.
+			var booted = false;
+			var fadeTimer = 0;
+			var fade = function () {
+				if (!booted) { return; }
+				el.classList.add("theming");
+				clearTimeout(fadeTimer);
+				fadeTimer = setTimeout(function () { el.classList.remove("theming"); }, 500);
+			};
+			var follow = function (e) { fade(); el.classList.toggle("dark", e.matches); };
 			// heliosTheme aplica uno de los tres estados sin recargar (#272).
 			// La cookie la sigue escribiendo el servidor: es la que hace que la
 			// siguiente carga salga ya en su tema, sin fogonazo.
 			window.heliosTheme = function (theme) {
+				fade();
 				var dark = theme === "dark" || (theme === "auto" && mq.matches);
 				el.classList.toggle("dark", dark);
 				el.classList.toggle("light", theme === "light");
@@ -70,6 +83,8 @@ templ head(p pageProps) {
 			// el color-scheme reaccionan solos via la media query en linea.
 			var m = document.cookie.match(/(?:^|; )helios_theme=(light|dark)/);
 			window.heliosTheme(m ? m[1] : "auto");
+			// A partir de aqui los cambios son del usuario y si se funden.
+			booted = true;
 		})();
 	</script>
 	<script type="module" src={ templ.URL("/assets/js/datastar.js?v=" + p.AssetVer) }></script>
@@ -202,7 +217,7 @@ templ shellLayout(p pageProps) {
 		@rail(p)
 		@topbarDesktop(p)
 		@headerMobile(p)
-		<main id="page" class={ "w-auto max-w-[1440px] px-4 pb-24 pt-4 md:ml-16 md:px-6 md:pb-6 md:pt-6", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) } data-class={ railClassExpr() }>
+		<main id="page" class={ "w-auto max-w-[1440px] px-4 pb-24 pt-4 transition-[margin-left] duration-200 ease-out md:ml-16 md:px-6 md:pb-6 md:pt-6", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) } data-class={ railClassExpr() }>
 			<!--#page-->
 			{ children... }
 			<div class="hidden lg:block">
@@ -220,7 +235,7 @@ templ sidebar(p pageProps, collapsed bool) {
 		data-nav={ pickStr(collapsed, "side-rail", "side") }
 		data-attr:data-nav={ sidebarNavAttrExpr() }
 		id="nav-primary"
-		class={ "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-app bg-surface lg:flex",
+		class={ "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-app bg-surface transition-[width] duration-200 ease-out lg:flex",
 			templ.KV("w-16 items-center py-3", collapsed), templ.KV("w-[232px]", !collapsed) }
 		data-class={ sidebarClassExpr() }
 	>
@@ -320,7 +335,7 @@ templ rail(p pageProps) {
 
 // topbarDesktop: title + date on the left, user on the right (md+).
 templ topbarDesktop(p pageProps) {
-	<header class={ "sticky top-0 z-30 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] md:flex md:ml-16", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) } data-class={ railClassExpr() }>
+	<header class={ "sticky top-0 z-30 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] transition-[margin-left] duration-200 ease-out md:flex md:ml-16", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) } data-class={ railClassExpr() }>
 		<div class="flex min-w-0 items-center gap-3" id="page-head">
 			<!--#page-head-->
 			<div class="min-w-0">
