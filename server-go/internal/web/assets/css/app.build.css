@@ -398,6 +398,9 @@
   .mt-5 {
     margin-top: calc(var(--spacing) * 5);
   }
+  .mt-6 {
+    margin-top: calc(var(--spacing) * 6);
+  }
   .mt-8 {
     margin-top: calc(var(--spacing) * 8);
   }
@@ -749,6 +752,9 @@
   .max-w-\[120px\] {
     max-width: 120px;
   }
+  .max-w-\[140px\] {
+    max-width: 140px;
+  }
   .max-w-\[220px\] {
     max-width: 220px;
   }
@@ -781,6 +787,9 @@
   }
   .min-w-\[92px\] {
     min-width: 92px;
+  }
+  .min-w-\[220px\] {
+    min-width: 220px;
   }
   .min-w-\[320px\] {
     min-width: 320px;
