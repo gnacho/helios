@@ -24,8 +24,11 @@ type HA interface {
 // Los campos opcionales van con omitempty: el server Node omitía las claves
 // undefined y el front distingue "sin dato" (undefined) de null.
 type LiveCharger struct {
-	Key        string  `json:"key"`
-	Name       string  `json:"name"`
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	// HasImage dice si el cargador tiene foto configurada. Va con omitempty:
+	// una instalación sin foto responde exactamente igual que antes del campo.
+	HasImage   bool    `json:"hasImage,omitempty"`
 	Charging   bool    `json:"charging"`
 	Connected  bool    `json:"connected"`
 	State      *string `json:"state,omitempty"`
@@ -215,6 +218,7 @@ func ComputeOneChargerLive(h HA, c Charger) LiveCharger {
 	out := LiveCharger{
 		Key:           c.Key,
 		Name:          c.Name,
+		HasImage:      c.ImageURL != "",
 		Charging:      charging,
 		Connected:     connected,
 		State:         state,

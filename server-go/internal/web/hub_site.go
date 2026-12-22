@@ -3,12 +3,14 @@ package web
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/starfederation/datastar-go/datastar"
 
 	"helios-server/internal/auth"
@@ -667,6 +669,12 @@ func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time
 	if sv.Name == "" {
 		sv.Name = T(lang, "nav.cargador")
 	}
+	// The picture travels the same way it does locally, but served by the hub
+	// from the installation itself: the hub route forwards to the origin.
+	if live.HasImage {
+		sv.HasImage = true
+		sv.ImageURL = base + "/cargador/imagen/" + live.Key
+	}
 
 	// The three figures beside the curve: current power, today's energy and
 	// the lifetime total, all reported by the installation.
@@ -708,6 +716,63 @@ func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time
 		})
 	}
 	return v
+}
+
+// handleHubSiteCargadorImagen serves GET /hub/{site}/cargador/imagen/{key}: the
+// charger picture of a remote installation, streamed from that installation's
+// own image endpoint. It is a passthrough: Content-Type, ETag and Cache-Control
+// come from the origin, a matching If-None-Match is answered 304 by the origin
+// and forwarded, and a site without that picture is a 404 with no body.
+func (u *UI) handleHubSiteCargadorImagen(w http.ResponseWriter, r *http.Request) {
+	key, _ := splitSitePath(r.URL.Path)
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if t.IsPush() {
+		w.WriteHeader(http.StatusConflict)
+		return
+	}
+	// The key is validated before anything is asked of the origin: a bad key
+	// never leaves the hub.
+	imgKey := chi.URLParam(r, "key")
+	if !extensions.SanitizeImageKey(imgKey) {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	c := hub.NewSiteClient(t.URL, t.Token)
+	resp, err := c.ChargerImage(r.Context(), imgKey, r.Header.Get("If-None-Match"))
+	if err != nil {
+		w.WriteHeader(http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+
+	// ETag and Cache-Control come from the origin unchanged: the browser
+	// revalidates against the installation's picture, never against anything
+	// the hub could invent about it.
+	if v := resp.Header.Get("ETag"); v != "" {
+		w.Header().Set("ETag", v)
+	}
+	if v := resp.Header.Get("Cache-Control"); v != "" {
+		w.Header().Set("Cache-Control", v)
+	}
+
+	switch resp.StatusCode {
+	case http.StatusOK:
+		if v := resp.Header.Get("Content-Type"); v != "" {
+			w.Header().Set("Content-Type", v)
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.Copy(w, resp.Body)
+	case http.StatusNotModified:
+		w.WriteHeader(http.StatusNotModified)
+	case http.StatusNotFound:
+		w.WriteHeader(http.StatusNotFound)
+	default:
+		w.WriteHeader(resp.StatusCode)
+	}
 }
 
 // handleHubSiteHistorico serves GET /hub/{site}/historico. The period
