@@ -449,9 +449,16 @@ func bottomRoundedBarPath(x, y, w, h, r float64) string {
 		x, y, x, yb-r, x, yb, x+r, yb, x2-r, yb, x2, yb, x2, yb-r, x2, y)
 }
 
-// buildLast14 ports Last14Chart: daily production * share for the trailing 14
-// days, last bar full opacity, XAxis interval=1.
-func buildLast14(lang string, rows []db.DailyRow, share float64, colorHex string) last14Model {
+// buildLast14 ports Last14Chart: what one inverter produced over the trailing
+// 14 days, last bar full opacity, XAxis interval=1.
+//
+// Each day is read from the split stored with that day (inverters_kwh, or the
+// legacy solis/fox columns). Only a day with no split at all falls back to the
+// total times share, which is a fraction in [0, 1], never a percentage: the
+// page knows the split as a percentage, and feeding it in raw multiplied every
+// bar by a hundred, which is how a 5 kWh day ended up drawn, and labelled, as
+// 500 kWh.
+func buildLast14(lang string, rows []db.DailyRow, key string, share float64, colorHex string) last14Model {
 	m := last14Model{W: last14W, H: last14H, Lang: lang, Color: colorHex, PlotBottomY: last14H - last14Bottom}
 	window := lastN(rows, 14)
 	if len(window) == 0 {
@@ -460,7 +467,11 @@ func buildLast14(lang string, rows []db.DailyRow, share float64, colorHex string
 	maxKwh := 0.0
 	kwhs := make([]float64, len(window))
 	for i, r := range window {
-		kwhs[i] = derefF(r.ProductionKwh) * share
+		if hasInvSplit(r) {
+			kwhs[i] = dailyInvKwh(r, key)
+		} else {
+			kwhs[i] = derefF(r.ProductionKwh) * share
+		}
 		if kwhs[i] > maxKwh {
 			maxKwh = kwhs[i]
 		}

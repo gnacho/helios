@@ -39,6 +39,15 @@ func dailyInvKwh(row db.DailyRow, key string) float64 {
 	return 0
 }
 
+// hasInvSplit reports whether a daily row knows how its production was split
+// between inverters. A row either stores the whole split or none of it.
+func hasInvSplit(row db.DailyRow) bool {
+	if row.InvertersKwh != nil && *row.InvertersKwh != "" {
+		return true
+	}
+	return derefF(row.SolisKwh) > 0 || derefF(row.FoxKwh) > 0
+}
+
 // kwhSum adds the per-inverter kWh across rows.
 func kwhSum(rows []db.DailyRow, key string) float64 {
 	var sum float64

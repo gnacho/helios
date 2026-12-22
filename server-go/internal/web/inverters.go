@@ -341,8 +341,10 @@ func buildSingleView(lang string, pal Palette, m dashboardModel, metas []invMeta
 			SolarFieldText: T(lang, "inverter.solarField"),
 			CoupledText:    T(lang, "inverter.batteryCoupled"),
 		},
-		Chart:  BuildInverterDayChart(lang, m.Series.Points, key, meta.Name, color, untilMin(m)),
-		Last14: buildLast14(lang, hist, share, color),
+		Chart: BuildInverterDayChart(lang, m.Series.Points, key, meta.Name, color, untilMin(m)),
+		// share is a percentage here; the chart works in fractions, and only
+		// for the days that stored no split of their own.
+		Last14: buildLast14(lang, hist, key, share/100, color),
 	}
 
 	perf := 0.0
