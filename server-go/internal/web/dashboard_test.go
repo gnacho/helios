@@ -175,6 +175,27 @@ func TestDashboardSignalsWhenHADown(t *testing.T) {
 	if live["gridStatus"] != "—" {
 		t.Fatalf("gridStatus = %v, esperado guion con HA caído", live["gridStatus"])
 	}
+
+	// El subtexto del KPI de batería decía "0% · En reposo", que afirma un
+	// estado de batería que nadie ha medido: con HA caído el soc llega a 0 y
+	// el flujo a nada, así que se queda vacío igual que el resto del bloque.
+	kpis := s["kpis"].(map[string]any)
+	if got := kpis["socSubText"]; got != "" {
+		t.Fatalf("socSubText = %q, esperado vacío con HA caído", got)
+	}
+	if got := socSub("es", m); got != "" {
+		t.Fatalf("socSub = %q, esperado vacío con HA caído", got)
+	}
+
+	// Y con HA conectado los dos vuelven a decir lo que miden, que es la otra
+	// mitad del arreglo: gatear no puede significar apagarlo siempre.
+	up := m
+	upLive := *m.Live
+	upLive.Connected = true
+	up.Live = &upLive
+	if got := socSub("es", up); got != "64% · Descargando" {
+		t.Fatalf("socSub con HA conectado = %q", got)
+	}
 }
 
 func TestDecodeLivePayload(t *testing.T) {

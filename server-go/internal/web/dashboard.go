@@ -195,8 +195,8 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 		"gridImportKwh":  m.Kpis.GridImportKwh,
 		"gridBalanceKwh": m.Kpis.GridExportKwh,
 	}
-	if m.Live != nil {
-		kpis["socSubText"] = fmtInt(lang, m.Live.Soc) + "% · " + T(lang, "common."+batteryState(m.Live.BatteryPower))
+	if l := connectedLive(m.Live); l != nil {
+		kpis["socSubText"] = fmtInt(lang, l.Soc) + "% · " + T(lang, "common."+batteryState(l.BatteryPower))
 	}
 	signals["kpis"] = kpis
 

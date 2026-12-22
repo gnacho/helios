@@ -714,10 +714,14 @@ func buildDashboardView(lang string, p pageProps, pal Palette, m dashboardModel,
 }
 
 func socSub(lang string, m dashboardModel) string {
-	if m.Live == nil {
+	// Gated like the rest of the live block: with Home Assistant down the soc
+	// is zero and the flow is nothing, so this used to read "0% · En reposo",
+	// which states a battery state nobody measured (#338).
+	l := connectedLive(m.Live)
+	if l == nil {
 		return ""
 	}
-	return fmtInt(lang, m.Live.Soc) + "% · " + T(lang, "common."+batteryState(m.Live.BatteryPower))
+	return fmtInt(lang, l.Soc) + "% · " + T(lang, "common."+batteryState(l.BatteryPower))
 }
 
 // userLang resolves the page language from the user profile.
