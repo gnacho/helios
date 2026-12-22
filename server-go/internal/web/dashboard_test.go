@@ -95,13 +95,18 @@ func TestDashboardSignals(t *testing.T) {
 	grid := f(-2.5)
 	m := dashboardModel{
 		Palette: pal,
-		Online:  true,
 		Live: &solar.LiveData{
 			Production: 1.234, Consumption: &cons, Grid: grid,
 			Soc: 84.4, BatteryPower: -1.2, At: 810,
 		},
 	}
 	s := dashboardSignals("es", m)
+	// "online" is not here on purpose: it was sent on every stream tick and no
+	// template or script ever read it. The connection state is told by the
+	// alerts and by the stream itself going quiet, not by a signal nobody binds.
+	if _, ok := s["online"]; ok {
+		t.Fatal("la señal online volvió al payload sin que nadie la lea")
+	}
 
 	live := s["live"].(map[string]any)
 	if live["productionText"] != "1,23" {
