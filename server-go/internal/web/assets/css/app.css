@@ -351,7 +351,11 @@
     background-color: var(--surface);
     border: 1px solid var(--line);
     border-radius: 16px;
-    transition: background-color 0.45s ease, border-color 0.45s ease,
+    /* 0.15s, no 0.45s: la tarjeta es la superficie interactiva principal y
+     * casi todas llevan hover:bg-surface-2/40 hover:border-brand/40. Con el
+     * medio segundo del fundido de tema, el raton llegaba y se iba antes de
+     * que el color terminase de cambiar. El fundido lo hace html.theming. */
+    transition: background-color 0.15s ease, border-color 0.15s ease,
       transform 0.2s ease, box-shadow 0.2s ease;
   }
   /* Gradiente de marca: logo, botón primario, marcador "ahora" (sigue el acento) */
