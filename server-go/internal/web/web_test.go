@@ -489,3 +489,26 @@ func TestLoginRedirectRejectsControlCharacters(t *testing.T) {
 		t.Fatalf("location = %q, esperado %q", loc, "/")
 	}
 }
+
+// TestNotFoundRendersOneFooter covers #331: the not-found page wrapped its card
+// in shellLayout, which already closes the page with the versioned footer, and
+// then added a second one. Any mistyped address or stale bookmark showed the
+// footer twice, separator included, on the installation and on the hub.
+func TestNotFoundRendersOneFooter(t *testing.T) {
+	_, r, _ := testUI(t)
+	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
+
+	req := httptest.NewRequest("GET", "/una-ruta-que-no-existe", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	if rec.Code != 404 {
+		t.Fatalf("una ruta inexistente da %d, se espera 404", rec.Code)
+	}
+	// The footer is the only place that prints the version line.
+	body := rec.Body.String()
+	if got := strings.Count(body, "border-t border-app pt-4 pb-6"); got != 1 {
+		t.Fatalf("la página de no encontrado pinta %d pies, se espera 1", got)
+	}
+}
