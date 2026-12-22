@@ -147,11 +147,14 @@ func buildRemoteDashboard(ctx context.Context, t hub.Target, pal Palette) (dashb
 		dayErr  error
 		topo    install.Topology
 		topoErr error
+		kpis    solar.DayKpis
+		kpisErr error
 	)
-	wg.Add(3)
+	wg.Add(4)
 	go func() { defer wg.Done(); live, liveErr = c.Live(ctx) }()
 	go func() { defer wg.Done(); series, dayErr = c.Day(ctx, solar.TodayStr()) }()
 	go func() { defer wg.Done(); topo, topoErr = c.Topology(ctx) }()
+	go func() { defer wg.Done(); kpis, kpisErr = c.Kpis(ctx, solar.TodayStr()) }()
 	wg.Wait()
 
 	// Live is the one read that cannot be missing: without it there are no
@@ -172,7 +175,27 @@ func buildRemoteDashboard(ctx context.Context, t hub.Target, pal Palette) (dashb
 			}
 		}
 	}
+	// The figures of the day come from the installation's own consolidated
+	// KPIs, the same ones its pages show (exactDayKpis locally). Integrating
+	// the series is only the fallback: it is an approximation, and showing a
+	// different number here than on the installation would be the exact drift
+	// this whole view exists to avoid.
 	m.Kpis = IntegrateSeries(m.Series.Points, untilMin(m), liveSoc(m.Live))
+	if kpisErr == nil {
+		m.Kpis = DayKpis{
+			ProductionKwh:        kpis.ProductionKwh,
+			ConsumptionKwh:       kpis.ConsumptionKwh,
+			GridImportKwh:        kpis.GridImportKwh,
+			GridExportKwh:        kpis.GridExportKwh,
+			BatteryChargedKwh:    kpis.BatteryChargedKwh,
+			BatteryDischargedKwh: kpis.BatteryDischargedKwh,
+			Soc:                  liveSoc(m.Live),
+			AutoconsumoPct:       kpis.AutoconsumoPct,
+			AutosuficienciaPct:   kpis.AutosuficienciaPct,
+			PeakProductionKw:     kpis.PeakProductionKw,
+			PeakAt:               kpis.PeakAt,
+		}
+	}
 	return m, nil
 }
 

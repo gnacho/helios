@@ -28,7 +28,7 @@ func fakeSite(t *testing.T, seen *string) *httptest.Server {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"date":"2026-12-22","estimated":false,"points":[{"min":600,"solis":1.2}]}`))
+		_, _ = w.Write([]byte(`{"date":"2026-12-22","estimated":false,"points":[{"t":600,"solis":1.2,"production":1.2,"consumption":0.9,"soc":55}]}`))
 	})
 	mux.HandleFunc("/api/install", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -69,6 +69,11 @@ func TestSiteClientDayAndTopology(t *testing.T) {
 	}
 	if len(series.Points) != 1 {
 		t.Fatalf("puntos: %d", len(series.Points))
+	}
+	// The payload is solar.DayPoint itself: the minute is "t" and the power is
+	// "production". Decoding it by eye would leave a series of silent zeros.
+	if series.Points[0].T != 600 || series.Points[0].Production != 1.2 {
+		t.Fatalf("punto mal decodificado: %+v", series.Points[0])
 	}
 	topo, err := c.Topology(context.Background())
 	if err != nil {

@@ -38,7 +38,7 @@ func remoteSite(t *testing.T) *httptest.Server {
 		_, _ = w.Write([]byte(`{"connected":true,"production":3.1,"soc":64,"batteryPower":1.2,"at":720}`))
 	})
 	mux.HandleFunc("/api/solar/day", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"date":"2026-12-22","points":[{"min":480,"solis":0.8},{"min":720,"solis":3.1}]}`))
+		_, _ = w.Write([]byte(`{"date":"2026-12-22","points":[{"t":480,"solis":0.8,"production":0.8,"consumption":0.5,"grid":-0.3,"soc":40},{"t":720,"solis":3.1,"production":3.1,"consumption":1.2,"grid":-1.9,"soc":64}]}`))
 	})
 	mux.HandleFunc("/api/install", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"topology":{"inverters":[{"key":"solis","name":"Solis"}],"battery":{"enabled":true,"capacityKwh":10.2}},"priceImportEur":0.21,"priceExportEur":0.07,"co2KgPerKwh":0.25}`))
@@ -384,5 +384,62 @@ func TestHubSitePagesResolveThroughNavPatch(t *testing.T) {
 		if got := u.pageHandler(path) != nil; got != want {
 			t.Fatalf("pageHandler(%q) resuelto = %v, esperado %v", path, got, want)
 		}
+	}
+}
+
+// The figures of the day must be the installation's own consolidated KPIs, not
+// an integration of its curve: showing a different number in the hub than on
+// the installation is the drift this view exists to avoid.
+func TestRemoteDashboardUsesTheSiteKpis(t *testing.T) {
+	srv := remoteSite(t)
+	defer srv.Close()
+
+	m, err := buildRemoteDashboard(context.Background(), hub.Target{
+		Name: "Montesol", URL: srv.URL, Token: "t", Mode: db.ModePull,
+	}, newPalette())
+	if err != nil {
+		t.Fatalf("modelo remoto: %v", err)
+	}
+	if m.Kpis.ProductionKwh != 11.4 || m.Kpis.ConsumptionKwh != 9.8 {
+		t.Fatalf("los KPIs no vienen del sitio: %+v", m.Kpis)
+	}
+	if m.Kpis.BatteryChargedKwh != 4.2 || m.Kpis.BatteryDischargedKwh != 3.9 {
+		t.Fatalf("batería del día: %+v", m.Kpis)
+	}
+	if m.Kpis.AutoconsumoPct != 88.6 {
+		t.Fatalf("autoconsumo: %v", m.Kpis.AutoconsumoPct)
+	}
+	if m.Kpis.Soc != 64 {
+		t.Fatalf("el SoC debe seguir al dato en vivo: %v", m.Kpis.Soc)
+	}
+}
+
+// A site that cannot serve KPIs still gets a page: the curve is integrated as
+// an approximation instead of leaving the day empty.
+func TestRemoteDashboardFallsBackToTheSeries(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/solar/live", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"connected":true,"production":2.0,"soc":50,"at":720}`))
+	})
+	mux.HandleFunc("/api/solar/day", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"date":"2026-12-22","points":[{"t":600,"production":2.0,"consumption":1.0,"soc":50},{"t":720,"production":2.0,"consumption":1.0,"soc":50}]}`))
+	})
+	mux.HandleFunc("/api/install", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"topology":{}}`))
+	})
+	mux.HandleFunc("/api/solar/kpis", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	m, err := buildRemoteDashboard(context.Background(), hub.Target{
+		Name: "Casa", URL: srv.URL, Token: "t", Mode: db.ModePull,
+	}, newPalette())
+	if err != nil {
+		t.Fatalf("sin KPIs no debe fallar: %v", err)
+	}
+	if m.Kpis.ProductionKwh <= 0 {
+		t.Fatalf("la integración de respaldo no produjo nada: %+v", m.Kpis)
 	}
 }
