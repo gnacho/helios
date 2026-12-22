@@ -7,7 +7,7 @@ import "strconv"
 // bind to the $live.* signals patched by /ui/stream.
 templ BateriaPage(v bateriaView) {
 	@shellLayout(v.pageProps) {
-		<div data-signals={ v.Signals } data-init={ "@get('/ui/stream')" } class="w-full">
+		<div data-signals={ v.Signals } data-init={ "@get('" + v.StreamURL + "')" } class="w-full">
 			<div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
 				<!-- Estado de la batería y origen de la energía en la misma tarjeta:
 				     mitad izquierda el SOC con sus datos, mitad derecha el reparto. -->

@@ -80,7 +80,11 @@ templ hubMetric(lang string, labelKey string, value string, cls string) {
 // installation that reports by pushing may have no public address, and a dead
 // link that reloads the board is worse than plain content.
 templ hubCard(c hubCardView, lang string) {
-	if c.URL != "" {
+	if c.Detail != "" {
+		<a href={ templ.URL(c.Detail) } class="helios-card group flex flex-col gap-3 p-4 transition-colors hover:border-brand/40 hover:bg-surface-2/40 sm:p-5" aria-label={ c.Name + " - " + T(lang, "hub.open") }>
+			@hubCardBody(c, lang)
+		</a>
+	} else if c.URL != "" {
 		<a href={ templ.URL(c.URL) } target="_blank" rel="noopener" class="helios-card group flex flex-col gap-3 p-4 transition-colors hover:border-brand/40 hover:bg-surface-2/40 sm:p-5" aria-label={ c.Name + " - " + T(lang, "hub.open") }>
 			@hubCardBody(c, lang)
 		</a>
@@ -160,7 +164,7 @@ templ hubCardBody(c hubCardView, lang string) {
 			} else {
 				<span></span>
 			}
-			if c.URL != "" {
+			if c.Detail != "" || c.URL != "" {
 				<span class="inline-flex items-center gap-1 text-xs font-medium text-brand group-hover:underline">
 					{ T(lang, "hub.open") }
 					@iconArrowRight("h-3.5 w-3.5")

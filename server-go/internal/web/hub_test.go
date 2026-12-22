@@ -87,10 +87,15 @@ func TestHubPageCardsAndNav(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"Casa", "En línea", "7,5", "9,2", "81,3", "Abrir instalación", `href="http://casa"`} {
+	// The card now opens the installation inside the hub instead of sending
+	// the browser to its own site: that is the whole point of the detail view.
+	for _, want := range []string{"Casa", "En línea", "7,5", "9,2", "81,3", "Abrir instalación", `href="/hub/casa"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("falta %q en el tablero", want)
 		}
+	}
+	if strings.Contains(body, `href="http://casa"`) {
+		t.Fatal("la tarjeta ya no debe saltar fuera del hub")
 	}
 	// Con una instalación, el hub aparece en la navegación.
 	rec = ajustesGetPath(t, r, cookie, "/")

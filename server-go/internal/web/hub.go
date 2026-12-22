@@ -19,9 +19,12 @@ import (
 // board that refills on the next request.
 
 type hubCardView struct {
-	ID         string
-	Name       string
-	URL        string
+	ID   string
+	Name string
+	URL  string
+	// Detail is the hub's own page for this installation, empty when the hub
+	// cannot read it (a push site has no token to query with).
+	Detail     string
 	IsPush     bool
 	Color      string
 	State      string
@@ -85,6 +88,9 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 			ID: c.Target.ID, Name: c.Target.Name, URL: c.Target.LinkURL(),
 			IsPush: c.Target.IsPush(),
 			Color:  c.Target.Color, State: c.State, Error: c.Err,
+		}
+		if !c.Target.IsPush() {
+			card.Detail = "/hub/" + siteKey(c.Target)
 		}
 		switch c.State {
 		case hub.StateOK:

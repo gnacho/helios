@@ -871,7 +871,20 @@
     "pushSetup": "On the installation, add these variables to its envfile and restart its service:",
     "pushTestOk": "Last message received at {{name}}",
     "pushNoData": "The installation has sent nothing",
-    "manifestDescription": "Overview of several Helios installations: production, consumption and state of each one, with no cloud."
+    "manifestDescription": "Overview of several Helios installations: production, consumption and state of each one, with no cloud.",
+    "siteBack": "Back to the hub",
+    "siteUnavailable": "Installation unavailable",
+    "siteUnknown": "This installation is not in the hub",
+    "siteUnknownDetail": "The address does not match any registered installation, or it is disabled.",
+    "sitePush": "Installation in push mode",
+    "sitePushDetail": "This installation sends its summary to the hub, but the hub cannot query it. Seeing it in full needs pull mode, with an address and a token.",
+    "siteToken": "The installation rejected the token",
+    "siteTokenDetail": "The stored token is no longer valid: it may be revoked or expired. Issue a new one on the installation and update it here.",
+    "siteNoLive": "The installation reports no live data",
+    "siteNoLiveDetail": "It answers, but it has no Home Assistant connected, so there are no instantaneous figures to show.",
+    "siteUnreachable": "The installation is not answering",
+    "siteUnreachableDetail": "It could not be reached. It may be powered off, off the network, or behind a tunnel that is down.",
+    "siteOpenRemote": "Open its own site"
   },
   "invhistorico": {
     "title": "Per-inverter history",

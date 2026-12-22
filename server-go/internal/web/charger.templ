@@ -13,7 +13,7 @@ import (
 
 templ ChargerPage(v chargerView) {
 	@shellLayout(v.pageProps) {
-		<div data-signals={ v.Signals } data-init={ "@get('/ui/stream')" } class="w-full">
+		<div data-signals={ v.Signals } data-init={ "@get('" + v.StreamURL + "')" } class="w-full">
 			<!-- Panel de la pestaña activa: /ui/chg parchea solo esto al cambiar de cargador. -->
 			<div id="chg-body" class="flex flex-col gap-4 lg:gap-5">
 				<!--#chg-body-->

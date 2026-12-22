@@ -6,7 +6,7 @@ import "strconv"
 // live texts bind to the $inv.* signals patched by /ui/stream.
 templ InversoresPage(v inversoresView) {
 	@shellLayout(v.pageProps) {
-		<div data-signals={ v.Signals } data-init={ "@get('/ui/stream')" } class="w-full">
+		<div data-signals={ v.Signals } data-init={ "@get('" + v.StreamURL + "')" } class="w-full">
 			<!-- Panel activo (inversor o comparativa): /ui/inv parchea solo esto. -->
 			<div id="inv-body" class="flex flex-col gap-4 lg:gap-5">
 				<!--#inv-body-->
