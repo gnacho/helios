@@ -127,3 +127,59 @@ func TestThemeFadeIsNotBakedIntoTheColourUtilities(t *testing.T) {
 		t.Fatal("heliosTheme ya no marca el fundido: el cambio de tema seria instantaneo")
 	}
 }
+
+// Declaring a utility with @utility is not free of consequences: if @theme
+// already carries a token of the same name, Tailwind merges both definitions
+// into a single rule and writes the theme's declaration last, so the theme
+// wins. That is how #308 broke the secondary text: .text-muted ended up with
+// "color: var(--text-muted); color: var(--color-muted)", and --muted is a
+// background tone, almost white, which left 167 uses of text-muted unreadable.
+//
+// Nothing fails when it happens, the class is there and the colour is simply
+// the wrong one, so the check is mechanical: no rule of an app utility may
+// declare the same property twice.
+func TestNoAppUtilityCollidesWithAThemeToken(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("assets", "css", "app.css"))
+	if err != nil {
+		t.Fatalf("fuente css: %v", err)
+	}
+	names := regexp.MustCompile(`(?m)^@utility\s+([a-zA-Z0-9_-]+)`).FindAllStringSubmatch(string(src), -1)
+	if len(names) < 5 {
+		t.Fatalf("solo %d utilidades propias encontradas: el patron ha dejado de leer app.css", len(names))
+	}
+	own := map[string]bool{}
+	for _, m := range names {
+		own[m[1]] = true
+	}
+
+	css, err := os.ReadFile(filepath.Join("assets", "css", "app.build.css"))
+	if err != nil {
+		t.Fatalf("hoja compilada: %v", err)
+	}
+	rules := regexp.MustCompile(`\n\s*(\.[a-zA-Z][\w\\:/.\[\]-]*)\s*\{([^{}]*)\}`)
+	props := regexp.MustCompile(`([a-z-]+)\s*:`)
+	// The base class of ".hover\:text-muted:hover" is "text-muted".
+	base := regexp.MustCompile(`^\.(?:[a-z-]+\\:)*([a-zA-Z][\w-]*)`)
+
+	checked := 0
+	for _, r := range rules.FindAllStringSubmatch(string(css), -1) {
+		m := base.FindStringSubmatch(r[1])
+		if m == nil || !own[m[1]] {
+			continue
+		}
+		checked++
+		seen := map[string]int{}
+		for _, p := range props.FindAllStringSubmatch(r[2], -1) {
+			seen[p[1]]++
+		}
+		for p, n := range seen {
+			if n > 1 {
+				t.Errorf("%s declara %s %d veces: choca con un token de @theme del mismo nombre y manda el del tema (%s)",
+					r[1], p, n, strings.Join(strings.Fields(r[2]), " "))
+			}
+		}
+	}
+	if checked < 5 {
+		t.Fatalf("solo %d reglas de utilidades propias revisadas: la hoja no se esta leyendo", checked)
+	}
+}
