@@ -885,6 +885,8 @@
     "siteTokenDetail": "El token guardado ya no vale: puede estar revocado o caducado. Crea uno nuevo en la instalación y actualízalo aquí.",
     "siteNoLive": "La instalación no da datos en vivo",
     "siteNoLiveDetail": "Responde, pero no tiene Home Assistant conectado, así que no hay cifras instantáneas que mostrar.",
+    "siteNoCharger": "Esta instalación no tiene cargador",
+    "siteNoChargerDetail": "No tiene la extensión del cargador activa o no tiene ningún cargador configurado, así que no hay nada que mostrar aquí.",
     "siteUnreachable": "La instalación no responde",
     "siteUnreachableDetail": "No se ha podido contactar con ella. Puede estar apagada, sin red o detrás de un túnel caído.",
     "siteOpenRemote": "Abrir en su propia web",

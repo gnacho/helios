@@ -13,32 +13,44 @@ import (
 
 templ ChargerPage(v chargerView) {
 	@shellLayout(v.pageProps) {
-		<div data-signals={ v.Signals } data-init={ "@get('" + v.StreamURL + "')" } class="w-full">
-			<!-- Panel de la pestaña activa: /ui/chg parchea solo esto al cambiar de cargador. -->
-			<div id="chg-body" class="flex flex-col gap-4 lg:gap-5">
-				<!--#chg-body-->
-				if len(v.Tabs) > 1 {
-					@chgTabs(v)
-				}
-				<!-- Track de los paneles: en movil se desliza con el dedo y ya
-				     tiene pintada la vecina; en escritorio solo se ve la activa. -->
-				if len(v.Panels) > 1 {
-					<div class="overflow-hidden lg:overflow-visible" data-pager data-param="tab" data-active={ strconv.Itoa(v.ActiveIndex) }>
-						<div class="flex w-full items-start will-change-transform" data-pager-track style={ pagerStyle(v.ActiveIndex) }>
-							for _, pnl := range v.Panels {
-								<div class={ "w-full shrink-0", templ.KV("lg:hidden", pnl.Key != v.Active.Key) } data-panel={ pnl.Key }>
-									@chgSingle(v, pnl)
-								</div>
-							}
-						</div>
-					</div>
-				} else if v.Active != nil {
-					@chgSingle(v, v.Active)
-				}
-				<!--/#chg-body-->
+		if v.ReadOnly {
+			// The hub view of a remote charger has no stream and no signals:
+			// it is a snapshot, and nothing on the page ever posts back.
+			<div class="w-full">
+				@chgBody(v)
 			</div>
-		</div>
+		} else {
+			<div data-signals={ v.Signals } data-init={ "@get('" + v.StreamURL + "')" } class="w-full">
+				@chgBody(v)
+			</div>
+		}
 	}
+}
+
+templ chgBody(v chargerView) {
+	<!-- Panel de la pestaña activa: /ui/chg parchea solo esto al cambiar de cargador. -->
+	<div id="chg-body" class="flex flex-col gap-4 lg:gap-5">
+		<!--#chg-body-->
+		if len(v.Tabs) > 1 {
+			@chgTabs(v)
+		}
+		<!-- Track de los paneles: en movil se desliza con el dedo y ya
+		     tiene pintada la vecina; en escritorio solo se ve la activa. -->
+		if len(v.Panels) > 1 {
+			<div class="overflow-hidden lg:overflow-visible" data-pager data-param="tab" data-active={ strconv.Itoa(v.ActiveIndex) }>
+				<div class="flex w-full items-start will-change-transform" data-pager-track style={ pagerStyle(v.ActiveIndex) }>
+					for _, pnl := range v.Panels {
+						<div class={ "w-full shrink-0", templ.KV("lg:hidden", pnl.Key != v.Active.Key) } data-panel={ pnl.Key }>
+							@chgSingle(v, pnl)
+						</div>
+					}
+				</div>
+			</div>
+		} else if v.Active != nil {
+			@chgSingle(v, v.Active)
+		}
+		<!--/#chg-body-->
+	</div>
 }
 
 // chgTabs is the segmented control (sticky on mobile, like the React page).
@@ -97,9 +109,15 @@ templ chgSingle(v chargerView, s *chgSingleView) {
 					</span>
 				}
 			</div>
-			<div id={ "chg-curve-" + s.Key } data-on-interval__duration.60s={ "@get('/ui/chg-curve?key=" + s.Key + "')" }>
-				@chgCurveSVG(s.Curve)
-			</div>
+			if s.ReadOnly {
+				<div id={ "chg-curve-" + s.Key }>
+					@chgCurveSVG(s.Curve)
+				</div>
+			} else {
+				<div id={ "chg-curve-" + s.Key } data-on-interval__duration.60s={ "@get('/ui/chg-curve?key=" + s.Key + "')" }>
+					@chgCurveSVG(s.Curve)
+				</div>
+			}
 		</section>
 		<section id="historial-carga" class="helios-card col-span-12 scroll-mt-24 shadow-card dark:shadow-card-dark lg:col-span-8" aria-label={ T(v.Lang, "cargador.historyAria") }>
 			<div class="flex flex-wrap items-center gap-2 px-4 pb-1 pt-4 sm:px-5">
@@ -196,10 +214,16 @@ templ chgHero(v chargerView, s *chgSingleView) {
 			<!-- El chip sigue a $chg.KEY.state (texto y color): un cargador
 			     cargando no se queda en "En reposo" hasta recargar. Sin icono:
 			     el pill es estrecho en movil y el icono lo partia en dos filas. -->
-			<span class={ "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold", s.Chip.Cls } data-attr:class={ s.ChipClassExpr }>
-				<span data-text={ s.ChipTextExpr }>{ s.Chip.Text }</span>
-			</span>
-			if v.IsAdmin {
+			if s.ReadOnly {
+				<span class={ "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold", s.Chip.Cls }>
+					{ s.Chip.Text }
+				</span>
+			} else {
+				<span class={ "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold", s.Chip.Cls } data-attr:class={ s.ChipClassExpr }>
+					<span data-text={ s.ChipTextExpr }>{ s.Chip.Text }</span>
+				</span>
+			}
+			if v.IsAdmin && !s.ReadOnly {
 				<!-- Como el React: solo el icono; al elegir la foto se sube sola. -->
 				<form method="post" action="/cargador/charger-image" enctype="multipart/form-data" class="ml-auto">
 					<input type="hidden" name="charger" value={ s.Key }/>
@@ -213,6 +237,7 @@ templ chgHero(v chargerView, s *chgSingleView) {
 		if v.ImgErr {
 			<p class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-600 dark:text-rose-400">{ T(v.Lang, "cargador.imageError") }</p>
 		}
+		if !s.ReadOnly {
 		<div class="flex flex-col gap-5 lg:flex-row lg:items-stretch">
 			<!-- La foto no participa en el flujo: si lo hiciera, su tamaño intrínseco
 			     estiraría la tarjeta y cada cargador tendría un alto distinto. -->
@@ -334,6 +359,7 @@ templ chgHero(v chargerView, s *chgSingleView) {
 				}
 			</div>
 		</div>
+		}
 	</section>
 }
 
@@ -384,7 +410,9 @@ templ chgPeriodNav(v chargerView, s *chgSingleView) {
 			for _, tb := range s.Sel.Tabs {
 				<a
 					href={ templ.URL(tb.URL) }
-					data-on:click__prevent={ chgPeriodSwapClick(tb.URL) }
+					if !s.ReadOnly {
+						data-on:click__prevent={ chgPeriodSwapClick(tb.URL) }
+					}
 					role="tab"
 					aria-selected={ boolStr(tb.Active) }
 					class={ "relative flex h-8 items-center rounded-full px-3 text-[13px] font-medium transition-colors sm:px-3.5", templ.KV("text-app", tb.Active), templ.KV("text-faint hover:text-muted", !tb.Active) }
@@ -397,14 +425,14 @@ templ chgPeriodNav(v chargerView, s *chgSingleView) {
 			}
 		</div>
 		<div class="flex h-9 items-center gap-0.5 rounded-full border border-app bg-surface p-0.5">
-			<a href={ templ.URL(s.Sel.PrevURL) } data-on:click__prevent={ chgPeriodSwapClick(s.Sel.PrevURL) } aria-label={ s.Sel.PrevAria } class="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-app">
+			<a href={ templ.URL(s.Sel.PrevURL) } if !s.ReadOnly { data-on:click__prevent={ chgPeriodSwapClick(s.Sel.PrevURL) } } aria-label={ s.Sel.PrevAria } class="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-app">
 				@iconChevronLeft("h-4 w-4")
 			</a>
 			<div class="flex h-8 min-w-[92px] items-center justify-center overflow-hidden px-1 sm:min-w-[110px]">
 				<span class="text-[13px] font-semibold tabular-nums text-app">{ s.NavLabel }</span>
 			</div>
 			if s.Sel.CanNext {
-				<a href={ templ.URL(s.Sel.NextURL) } data-on:click__prevent={ chgPeriodSwapClick(s.Sel.NextURL) } aria-label={ s.Sel.NextAria } class="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-app">
+				<a href={ templ.URL(s.Sel.NextURL) } if !s.ReadOnly { data-on:click__prevent={ chgPeriodSwapClick(s.Sel.NextURL) } } aria-label={ s.Sel.NextAria } class="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-app">
 					@iconChevronRight("h-4 w-4")
 				</a>
 			} else {
@@ -414,7 +442,7 @@ templ chgPeriodNav(v chargerView, s *chgSingleView) {
 			}
 		</div>
 		if !s.Sel.IsCurrent {
-			<a href={ templ.URL(s.Sel.TodayURL) } data-on:click__prevent={ chgPeriodSwapClick(s.Sel.TodayURL) } class="h-9 rounded-full border border-amber-500/40 px-3.5 text-[13px] font-semibold leading-9 text-amber-600 transition-transform hover:bg-amber-500/10 active:scale-95 dark:text-amber-400">
+			<a href={ templ.URL(s.Sel.TodayURL) } if !s.ReadOnly { data-on:click__prevent={ chgPeriodSwapClick(s.Sel.TodayURL) } } class="h-9 rounded-full border border-amber-500/40 px-3.5 text-[13px] font-semibold leading-9 text-amber-600 transition-transform hover:bg-amber-500/10 active:scale-95 dark:text-amber-400">
 				{ T(v.Lang, "common.today") }
 			</a>
 		}

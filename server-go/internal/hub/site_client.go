@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"helios-server/internal/db"
+	"helios-server/internal/extensions"
 	"helios-server/internal/install"
 	"helios-server/internal/solar"
 )
@@ -268,4 +269,70 @@ func invJSON(m map[string]float64) *string {
 	}
 	s := string(b)
 	return &s
+}
+
+// RemoteChargerState is the answer of GET /api/charger/state of one
+// installation: whether its charger is active and the live state of each
+// charger. The state itself is read-only: the hub never acts on a charger.
+type RemoteChargerState struct {
+	Active   bool
+	Chargers []extensions.LiveCharger
+}
+
+// ChargerState reads the charger live state of an installation. The endpoint
+// answers 200 with an empty list when the extension is off, so "no charger"
+// and "request failed" stay tellable apart by the caller.
+func (c *SiteClient) ChargerState(ctx context.Context) (RemoteChargerState, error) {
+	var out RemoteChargerState
+	if err := c.getJSON(ctx, "/api/charger/state", &out); err != nil {
+		return RemoteChargerState{}, err
+	}
+	return out, nil
+}
+
+// RemoteChargerDay is the answer of GET /api/charger/day: the 5-minute curve
+// plus the two energy figures the page prints beside it. The energy comes from
+// the installation's own accounting, never from integrating the curve here.
+type RemoteChargerDay struct {
+	Date     string
+	Points   []extensions.CurvePoint
+	DayKwh   float64
+	TotalKwh float64
+}
+
+// ChargerDay reads the day curve and energy figures of one charger.
+func (c *SiteClient) ChargerDay(ctx context.Context, key, date string) (RemoteChargerDay, error) {
+	var body struct {
+		Date     string                  `json:"date"`
+		Points   []extensions.CurvePoint `json:"points"`
+		DayKwh   float64                 `json:"day_kwh"`
+		TotalKwh float64                 `json:"total_kwh"`
+	}
+	q := "/api/charger/day?charger=" + url.QueryEscape(key) + "&date=" + url.QueryEscape(date)
+	if err := c.getJSON(ctx, q, &body); err != nil {
+		return RemoteChargerDay{}, err
+	}
+	return RemoteChargerDay{Date: body.Date, Points: body.Points, DayKwh: body.DayKwh, TotalKwh: body.TotalKwh}, nil
+}
+
+// RemoteChargerHistory is the answer of GET /api/charger/history?times=1: the
+// daily charged energy plus the charging windows, which are the slow read of
+// the page and therefore only travel when asked for.
+type RemoteChargerHistory struct {
+	Days  []extensions.ChargerHistoryRow
+	Times map[string]extensions.ChargerDayTimes
+}
+
+// ChargerHistory reads the daily history and charging windows of one charger.
+func (c *SiteClient) ChargerHistory(ctx context.Context, from, to, key string) (RemoteChargerHistory, error) {
+	var body struct {
+		Days  []extensions.ChargerHistoryRow        `json:"days"`
+		Times map[string]extensions.ChargerDayTimes `json:"times"`
+	}
+	q := "/api/charger/history?from=" + url.QueryEscape(from) + "&to=" + url.QueryEscape(to) +
+		"&charger=" + url.QueryEscape(key) + "&times=1"
+	if err := c.getJSON(ctx, q, &body); err != nil {
+		return RemoteChargerHistory{}, err
+	}
+	return RemoteChargerHistory{Days: body.Days, Times: body.Times}, nil
 }
