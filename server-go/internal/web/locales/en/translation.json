@@ -885,6 +885,8 @@
     "siteTokenDetail": "The stored token is no longer valid: it may be revoked or expired. Issue a new one on the installation and update it here.",
     "siteNoLive": "The installation reports no live data",
     "siteNoLiveDetail": "It answers, but it has no Home Assistant connected, so there are no instantaneous figures to show.",
+    "siteNoCharger": "This installation has no charger",
+    "siteNoChargerDetail": "Its charger extension is off or no charger is configured, so there is nothing to show here.",
     "siteUnreachable": "The installation is not answering",
     "siteUnreachableDetail": "It could not be reached. It may be powered off, off the network, or behind a tunnel that is down.",
     "siteOpenRemote": "Open its own site",

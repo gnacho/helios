@@ -170,6 +170,9 @@ type chgSingleView struct {
 	Lang   string
 	Pal    Palette
 	Period Period // active history period (recreates the bars on change)
+	// ReadOnly hides every control: a hub shows a remote installation, and
+	// the hub is a window, never a remote control.
+	ReadOnly bool
 
 	HasImage   bool
 	ImageURL   string
@@ -256,6 +259,9 @@ type chargerView struct {
 	ActiveIndex int
 	IsAdmin     bool
 	ImgErr      bool
+	// ReadOnly is the hub view of a remote installation: no stream, no
+	// signals, no controls, only the figures.
+	ReadOnly bool
 }
 
 // chargerSignals builds the $chg subtree for every charger: server-formatted
@@ -1240,23 +1246,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 
 	// Histórico del cargador (energía diaria, issue 146): ventana de 400 días
 	// como la carga de React + periodo visible semana/mes/año.
-	period := PeriodSemana
-	if ps, ok := periodOf(r.URL.Query().Get("period")); ok && ps != PeriodDia {
-		period = ps
-	}
-	// La semana del cargador ancla a HOY por defecto (incluye el día en curso),
-	// pero el ancla de la query manda: la flecha del histórico pide las semanas
-	// anteriores con period=semana&anchor=<fecha>, y al ignorarlo la flecha
-	// volvía a pedir la misma semana y no hacía nada.
-	anchor := today
-	if period != PeriodSemana {
-		anchor = initialAnchor(period, today)
-	}
-	if raw := r.URL.Query().Get("anchor"); raw != "" {
-		if a, err := time.ParseInLocation("2006-01-02", raw, time.Local); err == nil {
-			anchor = startOfDay(a)
-		}
-	}
+	period, anchor := chgPeriodFrom(r.URL.Query(), today)
 
 	var hist []extensions.ChargerHistoryRow
 	if u.Ext != nil {
@@ -1282,32 +1272,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 	// día) y TODAS las URLs apuntan a /cargador conservando el cargador activo
 	// (antes solo la de semana lo hacía y el resto saltaba al Histórico).
 	sv.Period = period
-	sv.Sel = buildPeriodSelector(lang, histNav(""), period, anchor, today, 0)
-	tabKey := charger.Key
-	chgTabAnchor := func(p Period) time.Time {
-		if p == PeriodSemana {
-			return today // la semana del cargador incluye el día en curso
-		}
-		return initialAnchor(p, today)
-	}
-	tabs := sv.Sel.Tabs[:0]
-	for _, tab := range sv.Sel.Tabs {
-		p := Period(tab.Key)
-		if p == PeriodDia {
-			continue
-		}
-		tab.URL = histURLChg(p, chgTabAnchor(p), tabKey)
-		tabs = append(tabs, tab)
-	}
-	sv.Sel.Tabs = tabs
-	sv.Sel.PrevURL = histURLChg(period, shiftAnchor(period, anchor, -1), tabKey)
-	sv.Sel.NextURL = histURLChg(period, shiftAnchor(period, anchor, 1), tabKey)
-	sv.Sel.TodayURL = histURLChg(period, chgTabAnchor(period), tabKey)
-	sv.Sel.CanNext = canGoNext(period, anchor, today)
-	// El cargador ancla la semana en HOY, no en AYER como el Histórico, así
-	// que "periodo actual" se compara con su propio ancla: si no, el chip Hoy
-	// salía siempre visible (también estando ya en la semana en curso).
-	sv.Sel.IsCurrent = sameDay(anchor, chgTabAnchor(period))
+	sv.Sel = buildChgSel(lang, "", period, anchor, today, charger.Key)
 	sv.NavLabel = periodNavLabel(period, anchor, lang)
 	sv.HistSub = periodSubtitle(period, anchor, lang)
 
@@ -1317,26 +1282,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 	// production, which is always > 0 and would hide the empty state forever.
 	sv.HistHasData = st.Kwh > 0
 
-	sv.TotalKwh = st.Kwh
-	sv.TotalKwhText = fmtEnergy(lang, st.Kwh)
-	sv.PctSolar = 0
-	if st.Kwh > 0 {
-		sv.PctSolar = st.Pv / st.Kwh * 100
-	}
-	sv.PctSolarText = fmtInt(lang, sv.PctSolar)
-	sv.PvKwhText = fmtEnergy(lang, st.Pv)
-	sv.RestKwhText = fmtEnergy(lang, math.Max(0, st.Kwh-st.Pv))
-	sv.ProdKwhText = fmtEnergy(lang, st.Prod)
-	pctOfProd := 0.0
-	if st.Prod > 0 {
-		pctOfProd = st.Kwh / st.Prod * 100
-	}
-	sv.PctOfProdText = fmtInt(lang, pctOfProd)
-	avgDay := 0.0
-	if st.ActiveDays > 0 {
-		avgDay = st.Kwh / float64(st.ActiveDays)
-	}
-	sv.AvgDayText = fmtEnergy(lang, avgDay)
+	fillChgTotals(sv, lang, st)
 	return sv
 }
 
@@ -1408,13 +1354,95 @@ func (u *UI) handleCargador(w http.ResponseWriter, r *http.Request) {
 	_ = ChargerPage(v).Render(r.Context(), w)
 }
 
-// histURLChg is the cargador history navigation URL (keeps the active
-// charger tab so period changes stay in the same card).
-func histURLChg(p Period, anchor time.Time, tabKey string) string {
-	u := "/cargador?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02")
+// chgHistURL is the cargador history navigation URL, prefixed with the hub
+// site base when the page shows a remote installation (empty locally). It
+// keeps the active charger so a period change stays in the same card.
+func chgHistURL(base string, p Period, anchor time.Time, tabKey string) string {
+	u := base + "/cargador?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02")
 	if tabKey != "" {
 		u += "&tab=" + url.QueryEscape(tabKey)
 	}
 	// #historial-carga: mantener la vista en la tarjeta del histórico.
 	return u + "#historial-carga"
+}
+
+// chgPeriodFrom resolves the period and anchor of a charger view from the
+// query. The week anchors to today by default (it includes the day in
+// progress); the anchor of the query still wins, so the history arrows keep
+// moving back and forward instead of re-asking the current week.
+func chgPeriodFrom(q url.Values, today time.Time) (Period, time.Time) {
+	period := PeriodSemana
+	if ps, ok := periodOf(q.Get("period")); ok && ps != PeriodDia {
+		period = ps
+	}
+	anchor := today
+	if period != PeriodSemana {
+		anchor = initialAnchor(period, today)
+	}
+	if raw := q.Get("anchor"); raw != "" {
+		if a, err := time.ParseInLocation("2006-01-02", raw, time.Local); err == nil {
+			anchor = startOfDay(a)
+		}
+	}
+	return period, anchor
+}
+
+// buildChgSel builds the period selector of a charger view: semana/mes/año
+// (no day), every URL keeping the active charger and the site base.
+func buildChgSel(lang, base string, period Period, anchor, today time.Time, tabKey string) periodSelectorView {
+	chgTabAnchor := func(p Period) time.Time {
+		if p == PeriodSemana {
+			return today // la semana del cargador incluye el día en curso
+		}
+		return initialAnchor(p, today)
+	}
+	var tabs []periodTabView
+	for _, p := range []Period{PeriodSemana, PeriodMes, PeriodAno} {
+		tabs = append(tabs, periodTabView{
+			Key:    string(p),
+			Label:  T(lang, "historico.periods."+string(p)),
+			URL:    chgHistURL(base, p, chgTabAnchor(p), tabKey),
+			Active: p == period,
+		})
+	}
+	// El cargador ancla la semana en HOY, no en AYER como el Histórico, así
+	// que "periodo actual" se compara con su propio ancla: si no, el chip Hoy
+	// salía siempre visible (también estando ya en la semana en curso).
+	return periodSelectorView{
+		Lang:      lang,
+		Tabs:      tabs,
+		PrevURL:   chgHistURL(base, period, shiftAnchor(period, anchor, -1), tabKey),
+		NextURL:   chgHistURL(base, period, shiftAnchor(period, anchor, 1), tabKey),
+		TodayURL:  chgHistURL(base, period, chgTabAnchor(period), tabKey),
+		CanNext:   canGoNext(period, anchor, today),
+		IsCurrent: sameDay(anchor, chgTabAnchor(period)),
+		PrevAria:  T(lang, "historico.prevAria"),
+		NextAria:  T(lang, "historico.nextAria"),
+	}
+}
+
+// fillChgTotals computes the side-card figures (period totals, solar share,
+// share of production, daily average) from the period stats. Shared by the
+// local and the read-only hub view so the two never drift apart.
+func fillChgTotals(sv *chgSingleView, lang string, st chgPeriodStats) {
+	sv.TotalKwh = st.Kwh
+	sv.TotalKwhText = fmtEnergy(lang, st.Kwh)
+	sv.PctSolar = 0
+	if st.Kwh > 0 {
+		sv.PctSolar = st.Pv / st.Kwh * 100
+	}
+	sv.PctSolarText = fmtInt(lang, sv.PctSolar)
+	sv.PvKwhText = fmtEnergy(lang, st.Pv)
+	sv.RestKwhText = fmtEnergy(lang, math.Max(0, st.Kwh-st.Pv))
+	sv.ProdKwhText = fmtEnergy(lang, st.Prod)
+	pctOfProd := 0.0
+	if st.Prod > 0 {
+		pctOfProd = st.Kwh / st.Prod * 100
+	}
+	sv.PctOfProdText = fmtInt(lang, pctOfProd)
+	avgDay := 0.0
+	if st.ActiveDays > 0 {
+		avgDay = st.Kwh / float64(st.ActiveDays)
+	}
+	sv.AvgDayText = fmtEnergy(lang, avgDay)
 }

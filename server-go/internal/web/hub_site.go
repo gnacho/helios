@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 
 	"helios-server/internal/auth"
 	"helios-server/internal/db"
+	"helios-server/internal/extensions"
 	"helios-server/internal/hub"
 	"helios-server/internal/install"
 	"helios-server/internal/solar"
@@ -213,6 +215,11 @@ func buildRemoteDashboard(ctx context.Context, t hub.Target, pal Palette) (dashb
 
 var errHubSitePushOnly = errors.New("la instalación informa por push: el hub no puede consultarla")
 
+// errHubSiteNoCharger marks an installation whose charger extension is off or
+// has no charger configured: the page exists only when there is something to
+// show, and the menu must not offer it either.
+var errHubSiteNoCharger = errors.New("la instalación no tiene cargador")
+
 // hubSiteCacheTTL is how long the slow reads of an installation are reused. The
 // daily history is up to three years of rows and the period navigation
 // re-renders the page on every click, so without this each click would download
@@ -322,7 +329,55 @@ func (u *UI) siteProps(r *http.Request, userID string, t hub.Target, sub string)
 	p.SiteBase = base
 	p.StreamURL = base + "/stream"
 	p.SiteSwitch = u.siteSwitch(t, sub)
+	p.SiteCharger = u.siteHasCharger(r.Context(), t)
 	return p
+}
+
+// hubChargerCache reuses the charger state of an installation across the pages
+// of its detail view, exactly like the slow reads: the menu of every page asks
+// for it (to decide whether the charger entry belongs), and it changes far
+// slower than a page render.
+type hubChargerEntry struct {
+	at    time.Time
+	state hub.RemoteChargerState
+}
+
+var hubChargerCache = struct {
+	mu      sync.Mutex
+	entries map[string]hubChargerEntry
+}{entries: map[string]hubChargerEntry{}}
+
+// remoteChargerState reads the charger state of an installation, cached like
+// the slow reads. Only a good answer is cached: a site that just went quiet is
+// asked again on the next render, so the menu entry does not linger on a dead
+// installation.
+func (u *UI) remoteChargerState(ctx context.Context, t hub.Target) (hub.RemoteChargerState, error) {
+	if t.IsPush() {
+		return hub.RemoteChargerState{}, errHubSitePushOnly
+	}
+	hubChargerCache.mu.Lock()
+	e, ok := hubChargerCache.entries[t.URL]
+	hubChargerCache.mu.Unlock()
+	if ok && time.Since(e.at) < hubSiteCacheTTL {
+		return e.state, nil
+	}
+	c := hub.NewSiteClient(t.URL, t.Token)
+	state, err := c.ChargerState(ctx)
+	if err != nil {
+		return hub.RemoteChargerState{}, err
+	}
+	hubChargerCache.mu.Lock()
+	hubChargerCache.entries[t.URL] = hubChargerEntry{at: time.Now(), state: state}
+	hubChargerCache.mu.Unlock()
+	return state, nil
+}
+
+// siteHasCharger reports whether an installation has an active charger. A
+// failed read answers false: the menu entry is a convenience, and hiding it on
+// a transient error is safer than pointing at a page that cannot render.
+func (u *UI) siteHasCharger(ctx context.Context, t hub.Target) bool {
+	state, err := u.remoteChargerState(ctx, t)
+	return err == nil && state.Active && len(state.Chargers) > 0
 }
 
 // siteSwitchItem is one installation in the switcher of a detail view.
@@ -501,6 +556,142 @@ func (u *UI) handleHubSiteInvHistorico(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = InvHistoryPage(v).Render(r.Context(), w)
+}
+
+// handleHubSiteCargador serves GET /hub/{site}/cargador: the charger of an
+// installation, read-only. The hub is a window, never a remote control, so the
+// page carries no action: the charger state, the day curve and the history come
+// from the installation's own API and nothing is ever posted back.
+func (u *UI) handleHubSiteCargador(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	key, _ := splitSitePath(r.URL.Path)
+
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
+		return
+	}
+
+	// The state decides both the menu entry and this page, and it is cached so
+	// the two reads share one round trip.
+	state, err := u.remoteChargerState(r.Context(), t)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+	if !state.Active || len(state.Chargers) == 0 {
+		u.renderHubSiteError(w, r, lang, t, errHubSiteNoCharger)
+		return
+	}
+	charger := pickRemoteCharger(state.Chargers, r.URL.Query().Get("tab"))
+
+	c := hub.NewSiteClient(t.URL, t.Token)
+	today := startOfDay(time.Now())
+	from := today.AddDate(0, 0, -chargerHistoryFromDays).Format("2006-01-02")
+
+	// The three reads run together: the day curve + energy, the daily history
+	// with its charging windows, and the site's own production rows (for the
+	// solar share of each bar).
+	var (
+		wg       sync.WaitGroup
+		day      hub.RemoteChargerDay
+		dayErr   error
+		chgHist  hub.RemoteChargerHistory
+		histErr  error
+		solarHis []db.DailyRow
+		slowErr  error
+	)
+	wg.Add(3)
+	go func() { defer wg.Done(); day, dayErr = c.ChargerDay(r.Context(), charger.Key, solar.TodayStr()) }()
+	go func() {
+		defer wg.Done()
+		chgHist, histErr = c.ChargerHistory(r.Context(), from, solar.TodayStr(), charger.Key)
+	}()
+	go func() { defer wg.Done(); solarHis, _, slowErr = slowReads(r.Context(), t) }()
+	wg.Wait()
+	if dayErr != nil {
+		u.renderHubSiteError(w, r, lang, t, dayErr)
+		return
+	}
+	if histErr != nil {
+		u.renderHubSiteError(w, r, lang, t, histErr)
+		return
+	}
+	if slowErr != nil {
+		u.renderHubSiteError(w, r, lang, t, slowErr)
+		return
+	}
+
+	p := u.siteProps(r, userID, t, "/cargador")
+	p.Title = T(lang, "nav.cargador") + " · " + t.Name
+	v := buildChargerReadOnly(lang, p, newPalette(), today, "/hub/"+siteKey(t), charger, day, chgHist, solarHis, r.URL.Query())
+	_ = ChargerPage(v).Render(r.Context(), w)
+}
+
+// pickRemoteCharger selects the charger the page shows: the one the tab asks
+// for when it exists, otherwise the first, which is the main charger.
+func pickRemoteCharger(chargers []extensions.LiveCharger, key string) extensions.LiveCharger {
+	if key != "" {
+		for _, c := range chargers {
+			if c.Key == key {
+				return c
+			}
+		}
+	}
+	return chargers[0]
+}
+
+// buildChargerReadOnly assembles the read-only charger view of a remote
+// installation. It reuses the same pure builders as the local page (chip, day
+// curve, history and stats) but leaves every control unset: the ReadOnly flag
+// on the view is what the template respects to hide them.
+func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time, base string, live extensions.LiveCharger, day hub.RemoteChargerDay, chgHist hub.RemoteChargerHistory, solarRows []db.DailyRow, q url.Values) chargerView {
+	v := chargerView{pageProps: p, Palette: pal, ReadOnly: true, IsAdmin: false}
+
+	state := "idle"
+	if live.Charging {
+		state = "charging"
+	} else if live.Connected {
+		state = "connected"
+	}
+	sv := &chgSingleView{
+		Key:      live.Key,
+		Name:     live.Name,
+		Lang:     lang,
+		Pal:      pal,
+		ReadOnly: true,
+		Chip:     chgChipFor(lang, state),
+	}
+	sv.Chip.Text = chgStateText(lang, state, live)
+	if sv.Name == "" {
+		sv.Name = T(lang, "nav.cargador")
+	}
+
+	// The three figures beside the curve: current power, today's energy and
+	// the lifetime total, all reported by the installation.
+	sv.Stats = []chgLiveStat{
+		{IconKey: "zap", Label: T(lang, "cargador.currentPower"), Value: fmtKwVal(lang, live.PowerKw) + " kW"},
+		{IconKey: "sun", Label: T(lang, "inversores.energyToday"), Value: fmtEnergy(lang, day.DayKwh) + " kWh"},
+		{IconKey: "gauge", Label: T(lang, "cargador.lifetime"), Value: fmtEnergy(lang, day.TotalKwh) + " kWh"},
+	}
+	sv.Curve = chgDayCurveChart(lang, day.Points, pal.Consumo)
+
+	period, anchor := chgPeriodFrom(q, today)
+	sv.Period = period
+	sv.Sel = buildChgSel(lang, base, period, anchor, today, sv.Key)
+	sv.NavLabel = periodNavLabel(period, anchor, lang)
+	sv.HistSub = periodSubtitle(period, anchor, lang)
+
+	st := chgStats(lang, period, anchor, today, chgHist.Days, solarRows)
+	sv.Hist, _ = chgHistoryChart(lang, period, anchor, today, chgHist.Days, solarRows, chgHist.Times, pal)
+	sv.HistHasData = st.Kwh > 0
+	fillChgTotals(sv, lang, st)
+
+	v.Panels = []*chgSingleView{sv}
+	v.Active = sv
+	v.ActiveIndex = 0
+	return v
 }
 
 // handleHubSiteHistorico serves GET /hub/{site}/historico. The period
@@ -717,6 +908,10 @@ func (u *UI) renderHubSiteError(w http.ResponseWriter, r *http.Request, lang str
 		v.Headline = T(lang, "hub.sitePush")
 		v.Detail = T(lang, "hub.sitePushDetail")
 		status = http.StatusConflict
+	case errors.Is(cause, errHubSiteNoCharger):
+		v.Headline = T(lang, "hub.siteNoCharger")
+		v.Detail = T(lang, "hub.siteNoChargerDetail")
+		status = http.StatusNotFound
 	case errors.As(cause, &httpErr) && httpErr.Unauthorized():
 		v.Headline = T(lang, "hub.siteToken")
 		v.Detail = T(lang, "hub.siteTokenDetail")
