@@ -70,6 +70,7 @@
     "title": "Today",
     "flowTitle": "Energy flow",
     "live": "LIVE",
+    "offline": "Offline",
     "productionToday": "Production today",
     "consumptionToday": "Consumption today",
     "gridBalance": "Grid balance",

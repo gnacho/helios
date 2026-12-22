@@ -70,6 +70,7 @@
     "title": "Hoy",
     "flowTitle": "Flujo de energía",
     "live": "EN VIVO",
+    "offline": "Sin conexión",
     "productionToday": "Producción hoy",
     "consumptionToday": "Consumo hoy",
     "gridBalance": "Balance de red",

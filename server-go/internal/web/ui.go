@@ -649,7 +649,8 @@ func buildDashboardView(lang string, p pageProps, pal Palette, m dashboardModel,
 	}
 
 	invKeys, invNames := chartInvKeys(m)
-	flow := buildFlow(lang, m.Live)
+	live := connectedLive(m.Live)
+	flow := buildFlow(lang, live)
 	d := dashboardView{
 		pageProps:       p,
 		Signals:         string(signals),
@@ -659,6 +660,7 @@ func buildDashboardView(lang string, p pageProps, pal Palette, m dashboardModel,
 		GridKwText:      "—",
 		GridStatus:      "—",
 		GridColor:       pal.RedCompra,
+		LiveConnected:   live != nil,
 		KSocSub:         socSub(lang, m),
 		AutoconsumoPct:  m.Kpis.AutoconsumoPct,
 		KProdKwh:        m.Kpis.ProductionKwh,
@@ -668,23 +670,23 @@ func buildDashboardView(lang string, p pageProps, pal Palette, m dashboardModel,
 		KGridExportKwh:  m.Kpis.GridExportKwh,
 		KGridImportKwh:  m.Kpis.GridImportKwh,
 		Flow:            flow,
-		Arc:             buildArc(lang, m.Live, m.Kpis, sunrise, sunset),
+		Arc:             buildArc(lang, live, m.Kpis, sunrise, sunset),
 		Invs:            buildInvCards(lang, m, m.Series.Points, pal),
 	}
-	if m.Live != nil {
-		d.LiveProdKw = m.Live.Production
-		d.LiveConsKw = derefKw(m.Live.Consumption)
-		d.LiveBatKw = abs(m.Live.BatteryPower)
-		if m.Live.Grid != nil {
-			d.GridKw = abs(*m.Live.Grid)
+	if live != nil {
+		d.LiveProdKw = live.Production
+		d.LiveConsKw = derefKw(live.Consumption)
+		d.LiveBatKw = abs(live.BatteryPower)
+		if live.Grid != nil {
+			d.GridKw = abs(*live.Grid)
 		}
-		exporting := m.Live.Grid != nil && *m.Live.Grid < -0.05
+		exporting := live.Grid != nil && *live.Grid < -0.05
 		gridStatus := T(lang, "live.balanced")
-		if m.Live.Grid == nil {
+		if live.Grid == nil {
 			gridStatus = "—"
-		} else if *m.Live.Grid > 0.05 {
+		} else if *live.Grid > 0.05 {
 			gridStatus = T(lang, "live.buying")
-		} else if *m.Live.Grid < -0.05 {
+		} else if *live.Grid < -0.05 {
 			gridStatus = T(lang, "live.exporting")
 		}
 		gridColor := pal.RedCompra
@@ -692,30 +694,34 @@ func buildDashboardView(lang string, p pageProps, pal Palette, m dashboardModel,
 			gridColor = pal.RedVertido
 		}
 		prodIconColor := pal.Solar
-		if m.Live.Production <= 0.1 {
+		if live.Production <= 0.1 {
 			prodIconColor = ""
 		}
-		d.AtText = fmtTime(m.Live.At)
-		d.Soc = m.Live.Soc
-		d.Charging = m.Live.BatteryPower > 0.05
+		d.AtText = fmtTime(live.At)
+		d.Soc = live.Soc
+		d.Charging = live.BatteryPower > 0.05
 		d.ProdIconColor = prodIconColor
-		d.GridKwText = fmtKw(lang, absPtr(m.Live.Grid))
+		d.GridKwText = fmtKw(lang, absPtr(live.Grid))
 		d.GridStatus = gridStatus
 		d.GridColor = gridColor
 		d.GridExporting = exporting
-		d.ProductionText = fmtKwVal(lang, m.Live.Production)
-		d.ConsumptionText = fmtKw(lang, m.Live.Consumption)
-		d.BatteryKwText = fmtKwVal(lang, abs(m.Live.BatteryPower))
-		d.BatteryStatus = T(lang, "common."+batteryState(m.Live.BatteryPower))
+		d.ProductionText = fmtKwVal(lang, live.Production)
+		d.ConsumptionText = fmtKw(lang, live.Consumption)
+		d.BatteryKwText = fmtKwVal(lang, abs(live.BatteryPower))
+		d.BatteryStatus = T(lang, "common."+batteryState(live.BatteryPower))
 	}
 	return d
 }
 
 func socSub(lang string, m dashboardModel) string {
-	if m.Live == nil {
+	// Gated like the rest of the live block: with Home Assistant down the soc
+	// is zero and the flow is nothing, so this used to read "0% · En reposo",
+	// which states a battery state nobody measured (#338).
+	l := connectedLive(m.Live)
+	if l == nil {
 		return ""
 	}
-	return fmtInt(lang, m.Live.Soc) + "% · " + T(lang, "common."+batteryState(m.Live.BatteryPower))
+	return fmtInt(lang, l.Soc) + "% · " + T(lang, "common."+batteryState(l.BatteryPower))
 }
 
 // userLang resolves the page language from the user profile.

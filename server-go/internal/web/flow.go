@@ -56,6 +56,8 @@ type flowModel struct {
 func buildFlow(lang string, live *solar.LiveData) flowModel {
 	m := flowModel{Live: live, Lang: lang, BatteryText: T(lang, "common.idle"), GridText: "—", HomeColor: "var(--text-faint)"}
 	if live == nil {
+		// Without live data the battery does not know its state: a dash, not "idle".
+		m.BatteryText = "—"
 		return m
 	}
 	cons := 0.0

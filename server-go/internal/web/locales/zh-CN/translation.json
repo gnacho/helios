@@ -70,6 +70,7 @@
     "title": "今日",
     "flowTitle": "能量流向",
     "live": "实时",
+    "offline": "离线",
     "productionToday": "今日发电",
     "consumptionToday": "今日用电",
     "gridBalance": "电网平衡",

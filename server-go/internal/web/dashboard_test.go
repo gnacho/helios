@@ -97,7 +97,7 @@ func TestDashboardSignals(t *testing.T) {
 		Palette: pal,
 		Live: &solar.LiveData{
 			Production: 1.234, Consumption: &cons, Grid: grid,
-			Soc: 84.4, BatteryPower: -1.2, At: 810,
+			Soc: 84.4, BatteryPower: -1.2, At: 810, Connected: true,
 		},
 	}
 	s := dashboardSignals("es", m)
@@ -139,6 +139,65 @@ func TestDashboardSignals(t *testing.T) {
 	}
 }
 
+// TestDashboardSignalsWhenHADown covers #338: with Home Assistant configured
+// but unreachable, ComputeLive returns a LiveData full of zeros and the page
+// presented them as live readings. The connection flag must demote the live
+// block to the honest no-data defaults (dashes) instead of claiming figures
+// that were never read.
+func TestDashboardSignalsWhenHADown(t *testing.T) {
+	cons := 0.45
+	grid := f(-2.5)
+	m := dashboardModel{
+		Palette: newPalette(),
+		Live: &solar.LiveData{
+			Production: 3.1, Consumption: &cons, Grid: grid,
+			Soc: 64.4, BatteryPower: -1.2, At: 810, Connected: false,
+		},
+	}
+	s := dashboardSignals("es", m)
+	live := s["live"].(map[string]any)
+
+	if live["productionText"] != "—" {
+		t.Fatalf("productionText = %v, esperado guion con HA caído", live["productionText"])
+	}
+	if live["consumptionText"] != "—" {
+		t.Fatalf("consumptionText = %v, esperado guion con HA caído", live["consumptionText"])
+	}
+	if live["gridKwText"] != "—" {
+		t.Fatalf("gridKwText = %v, esperado guion con HA caído", live["gridKwText"])
+	}
+	if live["atText"] != "--:--" {
+		t.Fatalf("atText = %v, esperado --:-- con HA caído", live["atText"])
+	}
+	if live["batteryText"] != "—" {
+		t.Fatalf("batteryText = %v, esperado guion con HA caído", live["batteryText"])
+	}
+	if live["gridStatus"] != "—" {
+		t.Fatalf("gridStatus = %v, esperado guion con HA caído", live["gridStatus"])
+	}
+
+	// El subtexto del KPI de batería decía "0% · En reposo", que afirma un
+	// estado de batería que nadie ha medido: con HA caído el soc llega a 0 y
+	// el flujo a nada, así que se queda vacío igual que el resto del bloque.
+	kpis := s["kpis"].(map[string]any)
+	if got := kpis["socSubText"]; got != "" {
+		t.Fatalf("socSubText = %q, esperado vacío con HA caído", got)
+	}
+	if got := socSub("es", m); got != "" {
+		t.Fatalf("socSub = %q, esperado vacío con HA caído", got)
+	}
+
+	// Y con HA conectado los dos vuelven a decir lo que miden, que es la otra
+	// mitad del arreglo: gatear no puede significar apagarlo siempre.
+	up := m
+	upLive := *m.Live
+	upLive.Connected = true
+	up.Live = &upLive
+	if got := socSub("es", up); got != "64% · Descargando" {
+		t.Fatalf("socSub con HA conectado = %q", got)
+	}
+}
+
 func TestDecodeLivePayload(t *testing.T) {
 	payload := []byte(`{"type":"live","data":{"production":0.99,"soc":84.6,"inverters":[{"key":"solis","name":"Solis","kw":0.61}]}}`)
 	live, err := decodeLivePayload(payload)
@@ -167,14 +226,22 @@ func TestDashboardPageRenders(t *testing.T) {
 		`data-init=`,
 		`ui/stream`,
 		`$kpis.productionKwh`,
-		`$live.productionKw`,
 		`data-show="$live.gridExporting"`,
 		"Ahora mismo",
 		"Producción hoy",
+		// Without HA the live block degrades to the honest state: no-data time
+		// and an offline badge instead of figures and a green dot (#338).
+		"--:--",
+		"Sin conexión",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("dashboard sin %q", want)
 		}
+	}
+	// Without HA no live-figure binding may remain: the strip shows static
+	// dashes, not a counter that would chase a stream that does not exist.
+	if strings.Contains(body, "$live.productionKw") {
+		t.Fatal("la tira en vivo lleva binding de producción sin HA conectado")
 	}
 	// Señales iniciales embebidas como JSON válido.
 	start := strings.Index(body, `data-signals="`)

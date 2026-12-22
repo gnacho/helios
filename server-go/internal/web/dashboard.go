@@ -63,6 +63,17 @@ func liveSoc(l *solar.LiveData) float64 {
 	return l.Soc
 }
 
+// connectedLive is the live payload only while Home Assistant is connected.
+// When HA is unconfigured or down it returns nil, so the view and the signals
+// treat both the same: honest no-data defaults instead of zeros that read as
+// live figures. The consolidated KPIs and the day chart are unaffected.
+func connectedLive(l *solar.LiveData) *solar.LiveData {
+	if l == nil || !l.Connected {
+		return nil
+	}
+	return l
+}
+
 func untilMin(m dashboardModel) int {
 	if m.Live != nil {
 		return m.Live.At
@@ -114,7 +125,7 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 		"gridExporting":   false,
 		"gridColor":       defaults.RedCompra,
 		"gridColorSoft":   colorSoft(defaults.RedCompra),
-		"batteryText":     T(lang, "common.idle"),
+		"batteryText":     "—",
 		"gridText":        "—",
 		"atText":          "--:--",
 		// Numeric twins for the count-up tween (animNumLive).
@@ -124,9 +135,8 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 		"consumptionKw": 0.0,
 		"soc":           0,
 	}
-	if m.Live != nil {
+	if l := connectedLive(m.Live); l != nil {
 		p := &m.Palette
-		l := m.Live
 		exporting := l.Grid != nil && *l.Grid < -0.05
 		gridColor := p.RedCompra
 		gridStatus := T(lang, "live.balanced")
@@ -155,8 +165,8 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 			"gridExporting":   exporting,
 			"gridColor":       gridColor,
 			"gridColorSoft":   colorSoft(gridColor),
-			"batteryText":     batteryFlowText(lang, m.Live),
-			"gridText":        gridFlowText(lang, m.Live),
+			"batteryText":     batteryFlowText(lang, l),
+			"gridText":        gridFlowText(lang, l),
 			"atText":          fmtTime(l.At),
 			"productionKw":    l.Production,
 			"batteryKw":       abs(l.BatteryPower),
@@ -185,8 +195,8 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 		"gridImportKwh":  m.Kpis.GridImportKwh,
 		"gridBalanceKwh": m.Kpis.GridExportKwh,
 	}
-	if m.Live != nil {
-		kpis["socSubText"] = fmtInt(lang, m.Live.Soc) + "% · " + T(lang, "common."+batteryState(m.Live.BatteryPower))
+	if l := connectedLive(m.Live); l != nil {
+		kpis["socSubText"] = fmtInt(lang, l.Soc) + "% · " + T(lang, "common."+batteryState(l.BatteryPower))
 	}
 	signals["kpis"] = kpis
 

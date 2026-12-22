@@ -45,3 +45,15 @@ func TestFlowHomeColor(t *testing.T) {
 		}
 	}
 }
+
+// Without live data the flow's battery node does not know its state: a dash
+// instead of "idle", same as the grid (#338).
+func TestFlowBatteryTextWithoutLive(t *testing.T) {
+	m := buildFlow("es", nil)
+	if m.BatteryText != "—" {
+		t.Fatalf("BatteryText sin live = %q, esperado guion", m.BatteryText)
+	}
+	if m.GridText != "—" {
+		t.Fatalf("GridText sin live = %q, esperado guion", m.GridText)
+	}
+}

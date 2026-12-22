@@ -10,13 +10,22 @@ templ flowCard(d dashboardView, f flowModel) {
 	<section class="anim-in helios-card order-2 col-span-12 flex flex-col p-5 shadow-card dark:shadow-card-dark lg:order-4 lg:col-span-4 xl:col-span-3" aria-label={ T(d.Lang, "flow.aria") }>
 		<div class="mb-2 flex items-center justify-between">
 			<h2 class="text-[15px] font-semibold text-app">{ T(d.Lang, "dashboard.flowTitle") }</h2>
-			<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-600 dark:text-emerald-400">
-				<span class="relative flex h-1.5 w-1.5">
-					<span class="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-500 opacity-60"></span>
-					<span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+			if d.LiveConnected {
+				<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-600 dark:text-emerald-400">
+					<span class="relative flex h-1.5 w-1.5">
+						<span class="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-500 opacity-60"></span>
+						<span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+					</span>
+					{ T(d.Lang, "dashboard.live") }
 				</span>
-				{ T(d.Lang, "dashboard.live") }
-			</span>
+			} else {
+				<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-600 dark:text-amber-400">
+					<span class="relative flex h-1.5 w-1.5">
+						<span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+					</span>
+					{ T(d.Lang, "dashboard.offline") }
+				</span>
+			}
 		</div>
 		<div class="my-auto">
 			@flowSVG(d, f)
@@ -91,7 +100,11 @@ templ flowNodeBattery(d dashboardView, f flowModel) {
 		<foreignObject x={ r2(flowBatX - 28) } y={ r2(flowBatY - 30) } width="56" height="62">
 			<div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;width:56px;height:62px;flex-direction:column;align-items:center;justify-content:center;gap:1px;">
 				@iconBattery("h-[20px] w-[20px] text-[var(--c-bateria)]", soc, f.Live != nil && f.Live.BatteryPower > 0.05)
-				<span style={ "font: 700 11px Inter, sans-serif; font-variant-numeric: tabular-nums; color: var(--c-bateria); line-height: 1;" }>{ fmtInt(d.Lang, soc) }%</span>
+				if f.Live != nil {
+					<span style={ "font: 700 11px Inter, sans-serif; font-variant-numeric: tabular-nums; color: var(--c-bateria); line-height: 1;" }>{ fmtInt(d.Lang, soc) }%</span>
+				} else {
+					<span style={ "font: 700 11px Inter, sans-serif; font-variant-numeric: tabular-nums; color: var(--text-faint); line-height: 1;" }>—</span>
+				}
 			</div>
 		</foreignObject>
 		<text x={ r2(flowBatX) } y={ r2(flowBatY + 50) } text-anchor="middle" style="fill: var(--text-faint); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em;">{ T(d.Lang, "common.battery") }</text>
