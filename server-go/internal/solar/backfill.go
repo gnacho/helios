@@ -97,6 +97,15 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 	minKey := dateKey(start)
 	today := TodayStr()
 
+	// Días a descartar al escribir (issue #316). noBaseline: el primer día de un
+	// contador acumulativo no tiene fila anterior con la que hacer la diferencia,
+	// así que su total de por vida aterrizaría entero como energía de ese día.
+	// implausible: un día cuya producción supera el tope del inversor no es un
+	// día real (fuga del acumulado o glitch), así que se descarta en vez de
+	// recortarse y propagarse a las ventanas.
+	noBaseline := map[string]struct{}{}
+	implausible := map[string]struct{}{}
+
 	// byDate: fecha -> columna -> valor (se queda con el máximo entre fuentes).
 	byDate := map[string]map[string]float64{}
 	ensure := func(key string) map[string]float64 {
@@ -158,6 +167,17 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 				}
 
 				// acc 'state': acumulador creciente con reparto de huecos.
+				if prevKey == "" {
+					// Primera fila de este contador acumulativo: no hay valor
+					// previo con el que hacer la diferencia, así que el acumulado
+					// entero caería como energía de este día. Un día sin línea
+					// base es un día sin datos (issue #316): se guarda la
+					// referencia y el día queda fuera de la tabla diaria.
+					prev = raw
+					prevKey = key
+					noBaseline[key] = struct{}{}
+					continue
+				}
 				outKey := mapping[field]
 				var glitch float64
 				if outKey != "" {
@@ -228,10 +248,20 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 				value += daily[key]
 			}
 			if src.Cap > 0 && value > src.Cap {
-				// Recortar un día en silencio es como falsear el histórico: si
-				// pasa, que se vea en el log y se pueda subir el tope.
-				log.Printf("[backfill] %s: %s recortado de %.2f a %.2f kWh por el tope configurado",
-					key, field, value, src.Cap)
+				if isInvField(field) {
+					// Una producción por encima del tope del inversor no es un
+					// día real: es el acumulado colándose (issue #316) o un
+					// glitch. Se descarta el día entero en vez de recortarlo y
+					// propagar una cifra falsa a las ventanas de 7 y 30 días.
+					log.Printf("[backfill] %s: producción implausible (%.2f > %.2f kWh), día descartado",
+						key, value, src.Cap)
+					implausible[key] = struct{}{}
+				} else {
+					// Recortar un día en silencio es como falsear el histórico: si
+					// pasa, que se vea en el log y se pueda subir el tope.
+					log.Printf("[backfill] %s: %s recortado de %.2f a %.2f kWh por el tope configurado",
+						key, field, value, src.Cap)
+				}
 				value = src.Cap
 			}
 
@@ -263,7 +293,25 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 		}
 	}
 
+	// Solo el primer día del conjunto se descarta por falta de línea base. Un
+	// contador que aparece a mitad del histórico (un inversor añadido después)
+	// también estrena su primera fila ese día, y tirar un día entero con meses
+	// de datos buenos detrás por eso sería peor que la enfermedad: ese contador
+	// ya se queda fuera de ese día por el salto de arriba, y una producción
+	// heredada que se cuele la para la guarda del tope.
+	firstDate := ""
+	if len(dates) > 0 {
+		firstDate = dates[0]
+	}
 	for _, date := range dates {
+		if _, skip := noBaseline[date]; skip && date == firstDate {
+			log.Printf("[backfill] %s: día sin línea base previa, descartado (issue #316)", date)
+			continue
+		}
+		if _, skip := implausible[date]; skip {
+			log.Printf("[backfill] %s: producción implausible, fila descartada", date)
+			continue
+		}
 		f := byDate[date]
 
 		perInv := map[string]float64{}
@@ -426,6 +474,11 @@ func rowDayKey(t time.Time) string {
 		return ""
 	}
 	return dateKey(t)
+}
+
+// isInvField informa si una clave de fuente corresponde a un inversor (producción).
+func isInvField(field string) bool {
+	return len(field) >= 3 && field[:3] == "inv"
 }
 
 func fptr(v float64) *float64 { return &v }
