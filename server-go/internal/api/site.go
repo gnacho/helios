@@ -29,9 +29,14 @@ func (s *Server) BuildSummary() hub.Summary {
 			Name:    s.installName(),
 			Version: summaryVersion(),
 		},
+		// Windows end yesterday, which is the rule the rest of the app already
+		// states at history_stats.go: full days and weeks end yesterday. Ending
+		// them today put a day with no consolidated row inside every window, so
+		// a hub reported 22,9 kWh for the week where the history page of the
+		// same installation said 28,7 (#334).
 		Windows: map[string]hub.Window{
-			"7":  s.buildWindow(today, 7),
-			"30": s.buildWindow(today, 30),
+			"7":  s.buildWindow(previousDay(today), 7),
+			"30": s.buildWindow(previousDay(today), 30),
 		},
 		Today: s.buildToday(today),
 		Live:  s.buildLive(),
@@ -119,8 +124,20 @@ func (s *Server) buildLive() *hub.Live {
 	}
 }
 
-// buildWindow sums the consolidated rows of the last N days. Missing days are
-// counted, not invented: the hub needs to know how much of the window is real.
+// previousDay returns the day before the given one, or the input unchanged when
+// it cannot be parsed, so a malformed date degrades into the old behaviour
+// instead of emptying the windows.
+func previousDay(day string) string {
+	d, err := time.ParseInLocation("2006-01-02", day, time.Local)
+	if err != nil {
+		return day
+	}
+	return d.AddDate(0, 0, -1).Format("2006-01-02")
+}
+
+// buildWindow sums the consolidated rows of the last N days, ending on the day
+// it is given, which BuildSummary makes yesterday. Missing days are counted,
+// not invented: the hub needs to know how much of the window is real.
 func (s *Server) buildWindow(today string, days int) hub.Window {
 	end, err := time.ParseInLocation("2006-01-02", today, time.Local)
 	if err != nil {
