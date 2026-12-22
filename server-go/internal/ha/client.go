@@ -386,9 +386,22 @@ func (c *Client) scheduleReconnect() {
 	c.retries++
 	c.mu.Unlock()
 
-	base := math.Min(30000, 1000*math.Pow(2, math.Min(float64(retries), 5)))
-	delay := time.Duration(base * (0.5 + rand.Float64()))
-	time.AfterFunc(delay, c.connect)
+	time.AfterFunc(reconnectDelay(retries, rand.Float64()), c.connect)
+}
+
+// reconnectDelay is the backoff between reconnection attempts: one second
+// doubling up to a thirty second ceiling, with jitter between half and one and
+// a half of it so a hub and its installations do not come back in lockstep.
+//
+// The arithmetic used to live inline and produced milliseconds, which went into
+// time.Duration with no unit and therefore counted as nanoseconds: the ceiling
+// was thirty microseconds instead of thirty seconds, and a Home Assistant that
+// was down became a tight loop of 877 attempts per second (#336). jitter is the
+// caller's random number in [0,1), so the delay can be checked without waiting.
+func reconnectDelay(retries int, jitter float64) time.Duration {
+	steps := math.Min(float64(retries), 5)
+	base := time.Duration(math.Min(30000, 1000*math.Pow(2, steps))) * time.Millisecond
+	return time.Duration(float64(base) * (0.5 + jitter))
 }
 
 func (c *Client) handle(msg haMessage, ws *websocket.Conn) {
