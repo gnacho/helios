@@ -882,6 +882,8 @@
     "siteTokenDetail": "保存的令牌已失效：可能已被吊销或过期。请在该安装上重新签发并在此更新。",
     "siteNoLive": "该安装没有实时数据",
     "siteNoLiveDetail": "它有响应，但未连接 Home Assistant，因此没有可显示的瞬时数值。",
+    "siteNoCharger": "该安装没有充电器",
+    "siteNoChargerDetail": "其充电器扩展未启用或未配置任何充电器，因此这里没有可显示的内容。",
     "siteUnreachable": "该安装没有响应",
     "siteUnreachableDetail": "无法联系到它。可能已关机、断网，或其隧道已中断。",
     "siteOpenRemote": "打开它自己的网站",

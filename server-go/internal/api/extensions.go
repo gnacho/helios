@@ -93,7 +93,17 @@ func (s *Server) handleChargerDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	curve := s.Ext.ChargerDayCurve(s.ExtHA, keyDate, charger)
-	writeJSON(w, 200, map[string]any{"date": keyDate, "points": curve.Points})
+	out := map[string]any{"date": keyDate, "points": curve.Points}
+	// The energy of the day and the lifetime total come with the curve rather
+	// than from an endpoint of their own: they are the two figures the page
+	// prints right beside it, and they are one aggregate query each.
+	if s.DB != nil {
+		if dayKwh, totalKwh, err := s.DB.ChargerEnergyTotals(charger.Key, keyDate); err == nil {
+			out["day_kwh"] = dayKwh
+			out["total_kwh"] = totalKwh
+		}
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) handleChargerHistory(w http.ResponseWriter, r *http.Request) {
@@ -132,7 +142,14 @@ func (s *Server) handleChargerHistory(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]any{"error": "error interno"})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"from": fromFinal, "to": toFinal, "days": days})
+	out := map[string]any{"from": fromFinal, "to": toFinal, "days": days}
+	// The charging windows are read from Home Assistant's state history, which
+	// is the slow read of this page, so they only travel when asked for. Every
+	// caller that does not need them keeps the answer it had.
+	if r.URL.Query().Get("times") == "1" && s.Ext != nil {
+		out["times"] = s.Ext.ChargerDayTimes(s.ExtHA, fromFinal, toFinal, charger)
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) handleChargerAction(w http.ResponseWriter, r *http.Request) {

@@ -200,6 +200,11 @@ func navEntriesForProps(p pageProps) []navEntry {
 		{Path: p.SiteBase + "/bateria", Key: "nav.bateria", IconKey: "battery"},
 		{Path: p.SiteBase + "/historico", Key: "nav.historico", IconKey: "chart"},
 	}
+	// The charger entry only belongs when that installation has one: pointing
+	// at a page that cannot render would be a dead link in the menu.
+	if p.SiteCharger {
+		items = append(items, navEntry{Path: p.SiteBase + "/cargador", Key: "nav.cargador", IconKey: "car"})
+	}
 	return append(items, navEntry{Path: "/hub", Key: "nav.hub", IconKey: "grid", Exact: true})
 }
 

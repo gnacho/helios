@@ -115,6 +115,9 @@ type pageProps struct {
 	// being shown, each one pointing at the page the reader is already on, so
 	// comparing two installations is one click and not a trip to the board.
 	SiteSwitch []siteSwitchItem
+	// SiteCharger marks an installation with an active charger: the menu of its
+	// detail view offers the charger page only then.
+	SiteCharger bool
 
 	// Per-device appearance prefs (cookies, like the React localStorage).
 	AccentName   string // naranja|verde|azul|violeta
@@ -287,6 +290,8 @@ func (u *UI) pageHandler(path string) http.HandlerFunc {
 			return u.handleHubSiteInversores
 		case "/inversores/historico":
 			return u.handleHubSiteInvHistorico
+		case "/cargador":
+			return u.handleHubSiteCargador
 		}
 		return nil
 	}
@@ -585,6 +590,7 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/hub/{site}/ui/inv-charts", u.handleHubSiteInversores)
 		r.Get("/hub/{site}/inversores/historico", u.handleHubSiteInvHistorico)
 		r.Get("/hub/{site}/ui/inv-historico", u.handleHubSiteInvHistorico)
+		r.Get("/hub/{site}/cargador", u.handleHubSiteCargador)
 
 		// Ajustes form wrappers (PRG): llaman a los mismos servicios en
 		// proceso que los endpoints JSON (ver ajustes.go).
