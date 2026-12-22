@@ -28,6 +28,25 @@ func readScript(t *testing.T) string {
 	return string(out)
 }
 
+// The version lookup used to spend GitHub API quota (60 requests/hour per IP).
+// It must resolve the tag through the web redirect, which costs no quota, and
+// distinguish a quota limit from other failures.
+func TestDeployScriptResolvesVersionWithoutAPI(t *testing.T) {
+	src := readScript(t)
+	if strings.Contains(src, "api.github.com") {
+		t.Fatal("la resolución de la versión sigue usando la API, que gasta cuota")
+	}
+	if !strings.Contains(src, "https://github.com/$REPO/releases/latest") {
+		t.Fatal("la versión no se resuelve contra la web releases/latest")
+	}
+	if !strings.Contains(src, "releases/tag/") {
+		t.Fatal("no se extrae el tag de la redirección releases/tag/")
+	}
+	if !strings.Contains(src, "limite de peticiones de GitHub alcanzado") {
+		t.Fatal("no se distingue el límite de peticiones del resto de errores")
+	}
+}
+
 func TestDeployScriptSyntax(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sh disponible solo en linux")
