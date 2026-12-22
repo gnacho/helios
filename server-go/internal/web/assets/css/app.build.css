@@ -65,8 +65,6 @@
     --color-solar: var(--c-solar);
     --color-border: hsl(var(--border));
     --color-ring: hsl(var(--ring));
-    --color-muted: hsl(var(--muted));
-    --font-display: 'Space Grotesk', Inter, system-ui, sans-serif;
     --animate-ping-soft: ping-soft 2s cubic-bezier(0, 0, 0.2, 1) infinite;
   }
 }
@@ -1455,7 +1453,6 @@
   .font-display {
     font-family: "Space Grotesk", Inter, system-ui, sans-serif;
     font-feature-settings: "tnum";
-    font-family: var(--font-display);
   }
   .font-mono {
     font-family: var(--font-mono);
@@ -1645,7 +1642,6 @@
   }
   .text-muted {
     color: var(--text-muted);
-    color: var(--color-muted);
   }
   .text-red-500 {
     color: var(--color-red-500);
@@ -2094,7 +2090,6 @@
     }
     .hover\:text-muted:hover {
       color: var(--text-muted);
-      color: var(--color-muted);
     }
     .hover\:text-rose-500:hover {
       color: var(--color-rose-500);
