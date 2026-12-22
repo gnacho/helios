@@ -73,8 +73,10 @@ func TestBackfillHistoryBasic(t *testing.T) {
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
 	}
-	if n != 2 {
-		t.Fatalf("filas = %d (esperado 2)", n)
+	// El día 20 es el primero (sin línea base previa) y se descarta; solo se
+	// consolida el 21, que ya puede diferir contra el 20.
+	if n != 1 {
+		t.Fatalf("filas = %d (esperado 1)", n)
 	}
 
 	row, err := d.DailyRowByDate("2026-10-21")
@@ -174,12 +176,49 @@ func TestBackfillHistoryAppliesGlitchOffset(t *testing.T) {
 	}
 }
 
-func TestBackfillHistoryCapsAnomaly(t *testing.T) {
+// TestBackfillHistoryFirstDayWithoutBaseline reproduce el caso de Montesol
+// (#316): en una instalación recién montada, el primer día del contador de por
+// vida (producción y consumo) es su valor acumulado entero, no el del día. Sin
+// una fila anterior con la que hacer la diferencia, ese día no tiene línea base
+// y debe quedar SIN DATOS, no guardarse como si fuera la energía del día.
+//
+// Usa GenericTopology (un único inversor con contador acumulativo y tope 100)
+// para reflejar el Deye: la producción 100 del primer día NO supera el tope, de
+// modo que solo la falta de línea base (y no el recorte por tope) lo descarta.
+func TestBackfillHistoryFirstDayWithoutBaseline(t *testing.T) {
+	d := testDB(t)
+	store := install.NewStore()
+	store.Set(install.GenericTopology)
+	s := New(store, d)
+	f := newCounting()
+
+	// Un solo día de datos (el alta): los acumuladores arrancan ya con su total
+	// de por vida (el Deye llevaba tiempo funcionando antes de montar Helios).
+	f.stats = ha.Stats{
+		"sensor.inverter_energy_total": {
+			dayRow("2026-10-20T00:00:00Z", nil, floatPtr(100)),
+		},
+		"sensor.house_energy": {
+			dayRow("2026-10-20T00:00:00Z", nil, floatPtr(189.3)),
+		},
+	}
+
+	if _, err := s.BackfillHistory(f); err != nil {
+		t.Fatalf("backfill: %v", err)
+	}
+
+	if row, _ := d.DailyRowByDate("2026-10-20"); row != nil {
+		t.Fatalf("el primer día sin línea base no debe consolidarse, se escribió: %+v", row)
+	}
+}
+
+func TestBackfillHistoryRefusesImplausibleProduction(t *testing.T) {
 	d := testDB(t)
 	s := New(install.NewStore(), d)
 	f := newCounting()
 
-	// Fox con salto absurdo (1000 kWh) -> cap 20.
+	// Fox con un salto absurdo (1000 kWh) por encima de su tope plausible (20):
+	// el día se descarta entero, no se recorta a 20 y se propaga (issue #316).
 	f.stats = ha.Stats{
 		"sensor.almacen_pinza_energy_produced_b": {
 			dayRow("2026-10-20T00:00:00Z", nil, floatPtr(100)),
@@ -192,12 +231,12 @@ func TestBackfillHistoryCapsAnomaly(t *testing.T) {
 		t.Fatalf("backfill: %v", err)
 	}
 
-	row, _ := d.DailyRowByDate("2026-10-21")
-	if row == nil || row.FoxKwh == nil {
-		t.Fatal("sin fila")
-	}
-	if *row.FoxKwh != 20 {
-		t.Fatalf("fox = %v (esperado cap 20)", *row.FoxKwh)
+	// El día 20 es el primero (sin línea base) y el 21 tiene producción
+	// implausible: ninguno debe quedar escrito.
+	for _, date := range []string{"2026-10-20", "2026-10-21"} {
+		if row, _ := d.DailyRowByDate(date); row != nil {
+			t.Fatalf("día %s no debería escribirse, se escribió: %+v", date, row)
+		}
 	}
 }
 
