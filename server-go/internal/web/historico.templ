@@ -115,7 +115,7 @@ templ historicoEmpty(v historicoView) {
 	<div class="helios-card flex flex-col items-center gap-4 p-10 text-center shadow-card dark:shadow-card-dark">
 		<img src="/empty-solar.svg" alt="" class="w-full max-w-[300px]"/>
 		<p class="text-sm font-medium text-muted">{ T(v.Lang, "historico.empty") }</p>
-		<p class="max-w-xs text-xs text-faint">{ T(v.Lang, "historico.emptyDetail") }</p>
+		<p class="max-w-xs text-xs text-faint">{ v.EmptyDetail }</p>
 		<a href={ templ.URL(v.BackToToday) } class="bg-brand-gradient rounded-full px-5 py-2 text-[13px] font-semibold text-white shadow-md transition-transform hover:scale-[1.03] active:scale-95">
 			{ T(v.Lang, "historico.backToToday") }
 		</a>

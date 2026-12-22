@@ -151,6 +151,19 @@ func fmtDayMonth(lang string, t time.Time) string {
 	}
 }
 
+// fmtFullDate is fmtDayMonthLong with the year, for sentences that name a date
+// far from the period on screen: "15 de enero de 2024" / "January 15, 2024".
+func fmtFullDate(lang string, t time.Time) string {
+	switch normalizeLang(lang) {
+	case "zh-CN":
+		return strconv.Itoa(t.Year()) + "年" + strconv.Itoa(int(t.Month())) + "月" + strconv.Itoa(t.Day()) + "日"
+	case "en":
+		return monthName(lang, t.Month(), false) + " " + strconv.Itoa(t.Day()) + ", " + strconv.Itoa(t.Year())
+	default:
+		return strconv.Itoa(t.Day()) + " de " + monthName(lang, t.Month(), false) + " de " + strconv.Itoa(t.Year())
+	}
+}
+
 // fmtDayMonthLong mirrors fmtDayMonthLong(): `31 de julio` / `July 31`.
 func fmtDayMonthLong(lang string, t time.Time) string {
 	switch normalizeLang(lang) {
