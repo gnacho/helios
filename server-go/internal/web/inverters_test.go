@@ -105,16 +105,20 @@ func testDailyRows() []db.DailyRow {
 }
 
 func TestBuildLast14(t *testing.T) {
-	m := buildLast14("es", testDailyRows(), 0.5, "#F59E0B")
+	m := buildLast14("es", testDailyRows(), "solis", 0.5, "#F59E0B")
 	if len(m.Bars) != 3 {
 		t.Fatalf("bars = %d", len(m.Bars))
 	}
-	// Barra 1: 20 kWh * 0.5 = 10 kWh sobre yMax = 20*0.5+4 = 14.
+	// Las filas guardan su reparto, así que la barra es lo que produjo ese
+	// inversor ese día (12 kWh), no la producción total por un porcentaje.
 	b := m.Bars[1]
 	plotH := last14H - last14Top - last14Bottom
-	wantH := 10.0 / 14.0 * plotH
+	wantH := 12.0 / 16.0 * plotH
 	if math.Abs(b.H-wantH) > 0.01 {
 		t.Fatalf("h = %v (esperado %v)", b.H, wantH)
+	}
+	if b.KwhText != "12,0" {
+		t.Fatalf("la barra dice %q, esperado 12,0 kWh de Solis", b.KwhText)
 	}
 	if !m.Bars[2].IsLast || m.Bars[0].IsLast {
 		t.Fatal("solo la última barra es destacada")
@@ -127,8 +131,14 @@ func TestBuildLast14(t *testing.T) {
 		t.Fatalf("label = %q", m.Bars[1].Label)
 	}
 	// Vacío.
-	if e := buildLast14("es", nil, 1, "#000"); len(e.Bars) != 0 {
+	if e := buildLast14("es", nil, "solis", 1, "#000"); len(e.Bars) != 0 {
 		t.Fatal("sin filas no debería haber barras")
+	}
+	// Una fila sin reparto guardado es el único caso que usa el share, y lo
+	// usa como fracción: 20 kWh al 50 % son 10 kWh, no 1000.
+	noSplit := []db.DailyRow{{Date: "2026-10-02", ProductionKwh: f64Ptr(20)}}
+	if got := buildLast14("es", noSplit, "solis", 0.5, "#000").Bars[0].KwhText; got != "10,0" {
+		t.Fatalf("respaldo sin reparto: %q, esperado 10,0", got)
 	}
 }
 
@@ -375,5 +385,38 @@ func TestInversoresSingleHidesCompareAndHistory(t *testing.T) {
 	body2 := rec2.Body.String()
 	if !strings.Contains(body2, "/inversores/historico") || !strings.Contains(body2, "Comparativa") {
 		t.Fatal("con dos inversores deberían aparecer la comparativa y el histórico")
+	}
+}
+
+// The last-14-days bars of one inverter must show the kWh that inverter
+// produced, not its production times the share percentage. A 60 % inverter on a
+// 10 kWh day produces 6 kWh, and that is what the bar and its tooltip must say.
+func TestSingleViewLast14UsesAFraction(t *testing.T) {
+	kwh := func(v float64) *float64 { return &v }
+	hist := []db.DailyRow{{
+		Date: "2026-12-21", ProductionKwh: kwh(10), SolisKwh: kwh(6), FoxKwh: kwh(4),
+	}}
+	pal := newPalette()
+	m := dashboardModel{Invs: []install.Inverter{
+		{Key: "solis", Name: "Solis"},
+		{Key: "fox", Name: "Fox"},
+	}}
+	metas := invMetasOf(m.Invs, hist, time.Now())
+	keys, _ := invKeysAndNames(m, metas)
+
+	v := buildSingleView("es", "", pal, m, metas, keys, "solis", hist)
+	if v == nil || len(v.Last14.Bars) == 0 {
+		t.Fatal("sin barras que comprobar")
+	}
+	last := v.Last14.Bars[len(v.Last14.Bars)-1]
+	if last.KwhText != "6,0" {
+		t.Fatalf("la barra del día dice %q, esperado 6,0 kWh (60 %% de 10)", last.KwhText)
+	}
+	// And the tooltip of that bar carries the same figure.
+	if len(v.Last14.Hover) == 0 || len(v.Last14.Hover[len(v.Last14.Hover)-1].Rows) == 0 {
+		t.Fatal("la barra no tiene bocadillo")
+	}
+	if got := v.Last14.Hover[len(v.Last14.Hover)-1].Rows[0].Value; got != "6,0 kWh" {
+		t.Fatalf("el bocadillo dice %q, esperado 6,0 kWh", got)
 	}
 }
