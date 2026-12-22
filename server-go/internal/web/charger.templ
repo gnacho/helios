@@ -398,7 +398,7 @@ templ chgDrop(label string, v chgSelectView) {
 		<div data-drop-panel role="listbox" class="absolute left-0 top-full z-40 mt-1 hidden max-h-60 w-full overflow-y-auto rounded-xl border border-app bg-surface p-1 shadow-xl">
 			for _, o := range v.Options {
 				if o.Selected {
-					<button type="button" data-drop-opt data-value={ o.Value } data-label={ o.Label } aria-selected="true" class="flex h-9 w-full items-center rounded-lg bg-brand/10 px-2 text-sm font-semibold text-brand">{ o.Label }</button>
+					<button type="button" data-drop-opt data-value={ o.Value } data-label={ o.Label } aria-selected="true" class="flex h-9 w-full items-center rounded-lg bg-brand/10 px-2 text-sm font-semibold text-brand-ink">{ o.Label }</button>
 				} else {
 					<button type="button" data-drop-opt data-value={ o.Value } data-label={ o.Label } aria-selected="false" class="flex h-9 w-full items-center rounded-lg px-2 text-sm text-app hover:bg-surface-2">{ o.Label }</button>
 				}
@@ -411,7 +411,7 @@ templ chgDrop(label string, v chgSelectView) {
 // ampClass devuelve las clases del chip segun su estado activo.
 func ampClass(active bool) string {
 	if active {
-		return "inline-flex h-9 min-w-10 items-center justify-center rounded-xl border border-brand bg-brand/10 px-3 text-sm font-semibold tabular-nums text-brand transition-colors disabled:opacity-50"
+		return "inline-flex h-9 min-w-10 items-center justify-center rounded-xl border border-brand bg-brand/10 px-3 text-sm font-semibold tabular-nums text-brand-ink transition-colors disabled:opacity-50"
 	}
 	return "inline-flex h-9 min-w-10 items-center justify-center rounded-xl border border-app bg-surface px-3 text-sm font-semibold tabular-nums text-muted transition-colors hover:bg-surface-2 hover:text-app disabled:opacity-50"
 }

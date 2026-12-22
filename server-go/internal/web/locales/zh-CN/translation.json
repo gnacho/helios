@@ -814,7 +814,7 @@
     "title": "安装中心",
     "subtitle": "每个安装的发电与用电",
     "empty": "没有已注册的安装。",
-    "emptyAdmin": "从<a class=\"text-brand\" href=\"/hub/sites\">安装</a>添加第一个。",
+    "emptyAdmin": "从<a class=\"text-brand-ink\" href=\"/hub/sites\">安装</a>添加第一个。",
     "manage": "安装",
     "today": "今天",
     "production": "发电",

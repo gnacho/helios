@@ -260,14 +260,14 @@ func TestSidebarToggleReadsNextFromTheQuery(t *testing.T) {
 		t.Fatalf("status = %d, esperado 200", rec.Code)
 	}
 	body := rec.Body.String()
-	// La entrada activa se pinta "bg-surface-2 text-brand"; la inactiva es
-	// text-muted con hover. El marcador tiene que ser text-brand: buscar
+	// La entrada activa se pinta "bg-surface-2 text-brand-ink"; la inactiva es
+	// text-muted con hover. El marcador tiene que ser text-brand-ink: buscar
 	// bg-surface-2 a secas también casa con el "hover:bg-surface-2/50" de las
 	// inactivas y la comprobación pasaría siempre.
-	if a := navAnchor(t, body, "/historico"); !strings.Contains(a, "text-brand") {
+	if a := navAnchor(t, body, "/historico"); !strings.Contains(a, "text-brand-ink") {
 		t.Errorf("histórico debería quedar activo tras plegar estando en él: %s", a)
 	}
-	if a := navAnchor(t, body, "/"); strings.Contains(a, "text-brand") {
+	if a := navAnchor(t, body, "/"); strings.Contains(a, "text-brand-ink") {
 		t.Errorf("el panel no es la página actual y sale activo: %s", a)
 	}
 	// Y lo peor: el patch toca #page, así que con next vacío plegar el menú

@@ -482,10 +482,10 @@ templ invShareCard(v inversoresView, c *invCompareView) {
 	<section class="helios-card flex flex-col p-4 shadow-card dark:shadow-card-dark sm:p-5 lg:col-span-5" aria-label={ T(v.Lang, "inversores.shareAria") }>
 		<div class="flex items-center gap-2">
 			<h2 class="mr-auto text-[15px] font-semibold text-app">{ T(v.Lang, "inversores.shareTitle") }</h2>
-			<button data-on:click="$share.mode = 'barra'" data-class="{ 'border-brand bg-brand/10 text-brand': $share.mode == 'barra' }" class="inline-flex h-7 items-center rounded-full border border-app px-2.5 text-xs font-medium capitalize text-faint transition-colors hover:text-muted">
+			<button data-on:click="$share.mode = 'barra'" data-class="{ 'border-brand bg-brand/10 text-brand-ink': $share.mode == 'barra' }" class="inline-flex h-7 items-center rounded-full border border-app px-2.5 text-xs font-medium capitalize text-faint transition-colors hover:text-muted">
 				{ T(v.Lang, "inversores.bars") }
 			</button>
-			<button data-on:click="$share.mode = 'donut'" data-class="{ 'border-brand bg-brand/10 text-brand': $share.mode == 'donut' }" class="inline-flex h-7 items-center rounded-full border border-app px-2.5 text-xs font-medium text-faint transition-colors hover:text-muted">
+			<button data-on:click="$share.mode = 'donut'" data-class="{ 'border-brand bg-brand/10 text-brand-ink': $share.mode == 'donut' }" class="inline-flex h-7 items-center rounded-full border border-app px-2.5 text-xs font-medium text-faint transition-colors hover:text-muted">
 				Donut
 			</button>
 		</div>

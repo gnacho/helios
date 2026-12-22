@@ -359,7 +359,7 @@ templ ajustesThemeOption(v ajustesView, theme string) {
 				} else {
 					@iconSunMoon("h-3.5 w-3.5")
 				}
-				<span data-class={ themeLabelClassExpr(theme) } class={ "text-xs font-medium", templ.KV("text-brand", active), templ.KV("text-muted", !active) }>{ label }</span>
+				<span data-class={ themeLabelClassExpr(theme) } class={ "text-xs font-medium", templ.KV("text-brand-ink", active), templ.KV("text-muted", !active) }>{ label }</span>
 			</div>
 			<span data-show={ themeActiveExpr(theme) } class={ "absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white", templ.KV("hidden", !active) }>
 				@iconCheck("h-3 w-3")
@@ -448,7 +448,7 @@ templ ajustesConnection(v ajustesView) {
 					}
 				</span>
 				if v.IsAdmin {
-					<label for="topo-edit" title={ T(v.Lang, "ajustes.topology.edit") } class="ml-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-app bg-surface px-4 text-[13px] font-medium text-app transition-colors hover:border-brand/50 hover:text-brand group-has-[#topo-edit:checked]:border-brand group-has-[#topo-edit:checked]:bg-brand/5 group-has-[#topo-edit:checked]:text-brand">
+					<label for="topo-edit" title={ T(v.Lang, "ajustes.topology.edit") } class="ml-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-app bg-surface px-4 text-[13px] font-medium text-app transition-colors hover:border-brand/50 hover:text-brand-ink group-has-[#topo-edit:checked]:border-brand group-has-[#topo-edit:checked]:bg-brand/5 group-has-[#topo-edit:checked]:text-brand-ink">
 						@iconPencil("h-[13px] w-[13px]")
 						{ T(v.Lang, "ajustes.topology.edit") }
 					</label>
@@ -696,18 +696,18 @@ templ ajustesExtensions(v ajustesView) {
 			<input id="byd-config" type="checkbox" class="sr-only" checked?={ v.Saved == "extensions" }/>
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
 				<div class="flex items-center gap-2.5">
-					@iconPuzzle("h-[18px] w-[18px] shrink-0 text-brand")
+					@iconPuzzle("h-[18px] w-[18px] shrink-0 text-brand-ink")
 					<span class="text-sm font-semibold text-app">{ T(v.Lang, "ajustes.extensions.enable") }</span>
 					@ajCheckbox("ext.enabled", v.ExtEnabled, "")
 				</div>
 				if v.ExtEnabled {
 					<div class="hidden h-6 w-px bg-app sm:block"></div>
 					<div class="flex items-center gap-2.5">
-						@iconCarFront("h-[18px] w-[18px] shrink-0 text-brand")
+						@iconCarFront("h-[18px] w-[18px] shrink-0 text-brand-ink")
 						<span class="text-sm font-semibold text-app">{ T(v.Lang, "ajustes.extensions.carCharger") }</span>
 						@ajCheckbox("chg.enabled", v.ChargerEnabled, "")
 						if v.ChargerEnabled {
-							<label for="chg-config" title={ T(v.Lang, "ajustes.extensions.configure") } aria-controls="ext-charger-config" class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-app bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-app group-has-[#chg-config:checked]:border-brand group-has-[#chg-config:checked]:bg-brand/10 group-has-[#chg-config:checked]:text-brand">
+							<label for="chg-config" title={ T(v.Lang, "ajustes.extensions.configure") } aria-controls="ext-charger-config" class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-app bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-app group-has-[#chg-config:checked]:border-brand group-has-[#chg-config:checked]:bg-brand/10 group-has-[#chg-config:checked]:text-brand-ink">
 								@iconSettings2("h-[15px] w-[15px]")
 							</label>
 						}
@@ -715,7 +715,7 @@ templ ajustesExtensions(v ajustesView) {
 					<div class="flex items-center gap-2.5">
 						<span class="text-sm font-semibold text-app">BYD</span>
 						@ajCheckbox("byd.enabled", v.BydEnabled, "")
-						<label for="byd-config" title={ T(v.Lang, "ajustes.extensions.configure") } aria-controls="byd-config-panel" class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-app bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-app group-has-[#byd-config:checked]:border-brand group-has-[#byd-config:checked]:bg-brand/10 group-has-[#byd-config:checked]:text-brand">
+						<label for="byd-config" title={ T(v.Lang, "ajustes.extensions.configure") } aria-controls="byd-config-panel" class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-app bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-app group-has-[#byd-config:checked]:border-brand group-has-[#byd-config:checked]:bg-brand/10 group-has-[#byd-config:checked]:text-brand-ink">
 							@iconSettings2("h-[15px] w-[15px]")
 						</label>
 					</div>
@@ -729,7 +729,7 @@ templ ajustesExtensions(v ajustesView) {
 				<div id="ext-charger-config" class="hidden flex-col gap-3 group-has-[#chg-config:checked]:flex">
 					<div class="flex flex-wrap items-center gap-2" role="tablist" aria-label={ T(v.Lang, "ajustes.extensions.chargerSelect") }>
 						for _, c := range v.Chargers {
-							<button type="button" role="tab" aria-selected={ pickStr(c.Idx == v.ChargerSel, "true", "false") } data-on:click={ chgTabClick(c.Idx) } data-class={ "{ 'border-brand bg-brand/10 text-brand': $chgSel == " + strconv.Itoa(c.Idx) + " }" } class="inline-flex h-7 items-center gap-1.5 rounded-full border border-app bg-surface px-3 text-xs font-medium text-muted transition-colors hover:text-app">
+							<button type="button" role="tab" aria-selected={ pickStr(c.Idx == v.ChargerSel, "true", "false") } data-on:click={ chgTabClick(c.Idx) } data-class={ "{ 'border-brand bg-brand/10 text-brand-ink': $chgSel == " + strconv.Itoa(c.Idx) + " }" } class="inline-flex h-7 items-center gap-1.5 rounded-full border border-app bg-surface px-3 text-xs font-medium text-muted transition-colors hover:text-app">
 								{ c.Name }
 							</button>
 						}
@@ -875,7 +875,7 @@ templ ajustesProfile(v ajustesView) {
 			<input id="perfil-pwd" type="checkbox" class="sr-only peer/pwd"/>
 			<input id="perfil-notif" type="checkbox" class="sr-only peer/notif"/>
 			<div class="flex flex-wrap items-center gap-3">
-				<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand/12 text-brand">
+				<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand/12 text-brand-ink">
 					@iconUser("h-5 w-5")
 				</div>
 				<div class="min-w-0">
@@ -930,18 +930,18 @@ templ ajustesProfile(v ajustesView) {
 									<button type="submit" class={ "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-2", templ.KV("font-semibold text-app", active), templ.KV("text-muted", !active) }>
 										<span>{ l.Flag } { l.Name }</span>
 										if active {
-											<span class="ml-auto text-brand">@iconCheck("h-3.5 w-3.5")</span>
+											<span class="ml-auto text-brand-ink">@iconCheck("h-3.5 w-3.5")</span>
 										}
 									</button>
 								</form>
 							}
 						</div>
 					</details>
-					<label for="perfil-pwd" title={ T(v.Lang, "ajustes.security.change") } class="flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-app bg-surface px-2.5 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-app group-has-[#perfil-pwd:checked]:border-brand group-has-[#perfil-pwd:checked]:bg-brand/10 group-has-[#perfil-pwd:checked]:text-brand">
+					<label for="perfil-pwd" title={ T(v.Lang, "ajustes.security.change") } class="flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-app bg-surface px-2.5 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-app group-has-[#perfil-pwd:checked]:border-brand group-has-[#perfil-pwd:checked]:bg-brand/10 group-has-[#perfil-pwd:checked]:text-brand-ink">
 						@iconKeyRound("h-4 w-4")
 						<span class="hidden xl:inline">{ T(v.Lang, "common.password") }</span>
 					</label>
-					<label for="perfil-notif" title={ T(v.Lang, "ajustes.sections.notificaciones") } class="flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-app bg-surface px-2.5 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-app group-has-[#perfil-notif:checked]:border-brand group-has-[#perfil-notif:checked]:bg-brand/10 group-has-[#perfil-notif:checked]:text-brand">
+					<label for="perfil-notif" title={ T(v.Lang, "ajustes.sections.notificaciones") } class="flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-app bg-surface px-2.5 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-app group-has-[#perfil-notif:checked]:border-brand group-has-[#perfil-notif:checked]:bg-brand/10 group-has-[#perfil-notif:checked]:text-brand-ink">
 						@iconBell("h-4 w-4")
 						<span class="hidden xl:inline">{ T(v.Lang, "ajustes.sections.notificaciones") }</span>
 					</label>
@@ -1032,7 +1032,7 @@ templ ajustesProfile(v ajustesView) {
 templ ajustesTokens(v ajustesView) {
 	<section id="tokens" class="helios-card scroll-mt-20 p-5 shadow-card dark:shadow-card-dark">
 		<div class="mb-4 flex items-center gap-2.5">
-			@iconKeyRound("h-[18px] w-[18px] text-brand")
+			@iconKeyRound("h-[18px] w-[18px] text-brand-ink")
 			<h2 class="font-display text-[15px] font-semibold text-app">{ T(v.Lang, "ajustes.tokens.title") }</h2>
 		</div>
 		<p class="mb-4 text-[13px] text-muted">{ T(v.Lang, "ajustes.tokens.descripcion") }</p>
@@ -1118,7 +1118,7 @@ templ ajustesAdmin(v ajustesView) {
 		<!-- Barra horizontal como el AdminZone del React: update + dos paneles. -->
 		<div class="flex flex-wrap items-start gap-3">
 			<div class="flex h-9 shrink-0 items-center gap-2">
-				@iconShieldCheck("h-[18px] w-[18px] text-brand")
+				@iconShieldCheck("h-[18px] w-[18px] text-brand-ink")
 				<h2 class="font-display text-[15px] font-semibold text-app">{ T(v.Lang, "ajustes.sections.administracion") }</h2>
 			</div>
 			<div class="hidden h-6 w-px bg-app sm:block"></div>
@@ -1136,12 +1136,12 @@ templ ajustesAdmin(v ajustesView) {
 				<span data-show="$checked && !$available && !$running && !$error" class="text-[10px] font-medium text-emerald-500">{ T(v.Lang, "ajustes.about.upToDate", map[string]string{"version": v.RepoVersion}) }</span>
 				<span data-show="$checked && $error" data-text="$error" class="text-[10px] font-medium text-rose-500">{ T(v.Lang, "ajustes.about.checkError") }</span>
 				<span data-show="$mismatch && !$running" class="text-[10px] font-medium text-amber-500">{ T(v.Lang, "ajustes.about.buildMismatch") }</span>
-				<button type="button" data-show="$available && !$running" data-on:click="$confirm = true" class="inline-flex h-7 w-fit items-center gap-1.5 rounded-lg border border-brand bg-brand/10 px-2.5 text-[11px] font-semibold text-brand transition-colors hover:bg-brand/20">
+				<button type="button" data-show="$available && !$running" data-on:click="$confirm = true" class="inline-flex h-7 w-fit items-center gap-1.5 rounded-lg border border-brand bg-brand/10 px-2.5 text-[11px] font-semibold text-brand-ink transition-colors hover:bg-brand/20">
 					{ T(v.Lang, "ajustes.about.updateNow") }
 				</button>
 			</div>
 			<details class="group">
-				<summary class="inline-flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-app bg-surface px-3 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app group-open:border-brand group-open:bg-brand/10 group-open:text-brand">
+				<summary class="inline-flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-app bg-surface px-3 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app group-open:border-brand group-open:bg-brand/10 group-open:text-brand-ink">
 					@iconUserPlus("h-4 w-4")
 					<span class="hidden sm:inline">{ T(v.Lang, "ajustes.sections.usuarios") }</span>
 					@iconChevronDown("h-3.5 w-3.5 transition-transform group-open:rotate-180")
@@ -1151,7 +1151,7 @@ templ ajustesAdmin(v ajustesView) {
 				</div>
 			</details>
 			<details class="group">
-				<summary class="inline-flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-app bg-surface px-3 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app group-open:border-brand group-open:bg-brand/10 group-open:text-brand">
+				<summary class="inline-flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-app bg-surface px-3 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app group-open:border-brand group-open:bg-brand/10 group-open:text-brand-ink">
 					@iconFileText("h-4 w-4")
 					<span class="hidden sm:inline">{ T(v.Lang, "audit.title") }</span>
 					@iconChevronDown("h-3.5 w-3.5 transition-transform group-open:rotate-180")
@@ -1184,7 +1184,7 @@ templ ajustesUpdateBox(v ajustesView) {
 			</button>
 			<span data-show="$checked && !$available && !$running && !$error" class="text-xs font-medium text-emerald-500">{ T(v.Lang, "ajustes.about.upToDate", map[string]string{"version": v.RepoVersion}) }</span>
 			<span data-show="$mismatch && !$running" class="text-xs font-medium text-amber-500">{ T(v.Lang, "ajustes.about.buildMismatch") }</span>
-			<button type="button" data-show="$available && !$running" data-on:click="$confirm = true" class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-brand bg-brand/10 px-2.5 text-[11px] font-semibold text-brand transition-colors hover:bg-brand/20">
+			<button type="button" data-show="$available && !$running" data-on:click="$confirm = true" class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-brand bg-brand/10 px-2.5 text-[11px] font-semibold text-brand-ink transition-colors hover:bg-brand/20">
 				{ T(v.Lang, "ajustes.about.updateNow") }
 			</button>
 		</div>
@@ -1196,13 +1196,13 @@ templ ajustesUpdateBox(v ajustesView) {
 templ ajustesUpdateConfirm(v ajustesView) {
 	<div data-show="$confirm && !$running" class="flex flex-col gap-3 rounded-xl border border-app bg-surface p-4">
 		<p class="flex items-center gap-2 text-sm font-semibold text-app">
-			@iconCloudDownload("h-4 w-4 text-brand")
+			@iconCloudDownload("h-4 w-4 text-brand-ink")
 			{ T(v.Lang, "update.dialog.title") }
 		</p>
 		<div class="flex items-center justify-center gap-3 rounded-xl border border-app bg-surface-2 px-4 py-3">
 			<span class="font-mono text-sm text-muted">{ v.RepoVersion }</span>
 			@iconArrowRight("h-4 w-4 text-faint")
-			<span class="font-mono text-sm font-semibold text-brand" data-text="$latest">...</span>
+			<span class="font-mono text-sm font-semibold text-brand-ink" data-text="$latest">...</span>
 		</div>
 		<div class="max-h-44 overflow-y-auto rounded-xl border border-app bg-surface-2 px-3.5 py-2.5">
 			<p class="text-xs font-semibold uppercase tracking-wider text-faint">{ T(v.Lang, "update.dialog.changelogTitle") }</p>
@@ -1254,7 +1254,7 @@ templ ajustesUpdateProgress(v ajustesView) {
 					<span data-show={ updateStepShow(i, "done") } class="flex h-4 w-4 items-center justify-center text-emerald-500">
 						@iconCheck("h-4 w-4")
 					</span>
-					<span data-show={ updateStepShow(i, "active") } class="flex h-4 w-4 items-center justify-center text-brand">
+					<span data-show={ updateStepShow(i, "active") } class="flex h-4 w-4 items-center justify-center text-brand-ink">
 						@iconLoaderCircle("h-4 w-4 animate-spin")
 					</span>
 					<span data-show={ updateStepShow(i, "idle") } class="flex h-4 w-4 items-center justify-center text-faint opacity-40">
@@ -1275,7 +1275,7 @@ templ ajustesUpdateProgress(v ajustesView) {
 		</div>
 		<p class="text-center text-xs text-faint" data-show="$step !== 'done' && $step !== 'restart'">{ T(v.Lang, "update.dialog.hideHint") }</p>
 		<p class="flex flex-col items-center gap-1 py-2 text-center" data-show="$step === 'done' || $step === 'restart'">
-			@iconLoaderCircle("h-8 w-8 animate-spin text-brand")
+			@iconLoaderCircle("h-8 w-8 animate-spin text-brand-ink")
 			<span class="text-sm font-medium text-app">{ T(v.Lang, "update.dialog.restarting") }</span>
 			<span class="text-xs text-faint">{ T(v.Lang, "update.dialog.reloadSoon") }</span>
 		</p>
@@ -1474,7 +1474,7 @@ templ ajustesAbout(v ajustesView) {
 
 // The icon is passed as children (children pass-through pattern).
 templ ajustesAboutLink(href, label string) {
-	<a href={ templ.URL(href) } target="_blank" rel="noreferrer" class="flex items-center gap-2.5 rounded-xl border border-app px-3.5 py-2.5 text-sm text-muted transition-colors hover:border-brand/40 hover:text-brand">
+	<a href={ templ.URL(href) } target="_blank" rel="noreferrer" class="flex items-center gap-2.5 rounded-xl border border-app px-3.5 py-2.5 text-sm text-muted transition-colors hover:border-brand/40 hover:text-brand-ink">
 		{ children... }
 		<span>{ label }</span>
 	</a>

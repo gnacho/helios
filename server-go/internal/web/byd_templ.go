@@ -75,7 +75,7 @@ func CochePage(v bydView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = iconCar("h-5 w-5 text-brand").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = iconCar("h-5 w-5 text-brand-ink").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -143,7 +143,7 @@ func CochePage(v bydView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = iconMapPin("h-4 w-4 text-brand").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = iconMapPin("h-4 w-4 text-brand-ink").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -173,7 +173,7 @@ func CochePage(v bydView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" loading=\"lazy\" class=\"h-64 w-full rounded-lg border border-app\"></iframe> <a data-attr:href=\"'https://www.openstreetmap.org/?mlat=' + $byd.lat + '&mlon=' + $byd.lon + '#map=16/' + $byd.lon + '/' + $byd.lat\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"w-fit text-xs text-brand hover:underline\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" loading=\"lazy\" class=\"h-64 w-full rounded-lg border border-app\"></iframe> <a data-attr:href=\"'https://www.openstreetmap.org/?mlat=' + $byd.lat + '&mlon=' + $byd.lon + '#map=16/' + $byd.lon + '/' + $byd.lat\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"w-fit text-xs text-brand-ink hover:underline\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -544,7 +544,7 @@ func bydChips(v bydView) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if v.HasSentry {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<span data-show=\"$byd.sentry\" class=\"inline-flex h-6 items-center gap-1 rounded-full border border-brand/30 bg-brand/10 px-2.5 text-[11px] font-medium text-brand\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<span data-show=\"$byd.sentry\" class=\"inline-flex h-6 items-center gap-1 rounded-full border border-brand/30 bg-brand/10 px-2.5 text-[11px] font-medium text-brand-ink\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

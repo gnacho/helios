@@ -45,7 +45,7 @@
         var on = o === opt;
         o.setAttribute("aria-selected", on ? "true" : "false");
         o.classList.toggle("bg-brand/10", on);
-        o.classList.toggle("text-brand", on);
+        o.classList.toggle("text-brand-ink", on);
         o.classList.toggle("font-semibold", on);
         o.classList.toggle("text-app", !on);
       });

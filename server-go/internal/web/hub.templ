@@ -53,7 +53,7 @@ templ HubPage(v hubView) {
 					<h2 class="text-sm font-semibold text-app">{ T(v.Lang, "hub.totals") }</h2>
 					<div class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
 						@hubMetric(v.Lang, "hub.production", todayTotal(v.Lang, v.HasToday, v.Totals.ProductionKwh), "text-emerald-500")
-						@hubMetric(v.Lang, "hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand")
+						@hubMetric(v.Lang, "hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand-ink")
 						@hubMetric(v.Lang, "hub.days7", fmtWindowEnergy(v.Lang, v.TotalsD7), "text-muted")
 						@hubMetric(v.Lang, "hub.days30", fmtWindowEnergy(v.Lang, v.TotalsD30), "text-muted")
 					</div>
@@ -137,7 +137,7 @@ templ hubCardBody(c hubCardView, lang string) {
 					if c.HasToday {
 						<div class="grid grid-cols-2 gap-3">
 							@hubMetric(lang, "hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-500")
-							@hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand")
+							@hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand-ink")
 						</div>
 					} else {
 						<p class="text-sm text-muted">{ T(lang, "hub.todayNoData") }</p>
@@ -192,7 +192,7 @@ templ hubCardBody(c hubCardView, lang string) {
 				<span></span>
 			}
 			if c.Detail != "" || c.URL != "" {
-				<span class="inline-flex items-center gap-1 text-xs font-medium text-brand group-hover:underline">
+				<span class="inline-flex items-center gap-1 text-xs font-medium text-brand-ink group-hover:underline">
 					{ T(lang, "hub.open") }
 					@iconArrowRight("h-3.5 w-3.5")
 				</span>
@@ -276,7 +276,7 @@ templ HubSitesPage(v hubView) {
 					<h1 class="text-xl font-semibold text-app">{ T(v.Lang, "hub.sitesTitle") }</h1>
 					<p class="text-sm text-muted">{ T(v.Lang, "hub.sitesSubtitle") }</p>
 				</div>
-				<a href="/hub" class="text-sm font-medium text-brand hover:underline">← { T(v.Lang, "hub.title") }</a>
+				<a href="/hub" class="text-sm font-medium text-brand-ink hover:underline">← { T(v.Lang, "hub.title") }</a>
 			</header>
 
 			if v.Error != "" {

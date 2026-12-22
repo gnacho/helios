@@ -817,7 +817,7 @@
     "title": "Hub de instalaciones",
     "subtitle": "Producción y consumo de cada instalación",
     "empty": "No hay instalaciones registradas.",
-    "emptyAdmin": "Añade la primera desde <a class=\"text-brand\" href=\"/hub/sites\">Instalaciones</a>.",
+    "emptyAdmin": "Añade la primera desde <a class=\"text-brand-ink\" href=\"/hub/sites\">Instalaciones</a>.",
     "manage": "Instalaciones",
     "today": "Hoy",
     "production": "Producción",

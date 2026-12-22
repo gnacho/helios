@@ -178,5 +178,5 @@ func ajustesThemeOptionClassExpr(key string) string {
 
 // themeLabelClassExpr is the label colour of one Appearance card.
 func themeLabelClassExpr(key string) string {
-	return fmt.Sprintf("{'text-brand': $shTheme === %[1]q, 'text-muted': $shTheme !== %[1]q}", key)
+	return fmt.Sprintf("{'text-brand-ink': $shTheme === %[1]q, 'text-muted': $shTheme !== %[1]q}", key)
 }

@@ -19,6 +19,12 @@
   --color-text-muted: rgb(var(--text-muted-rgb));
   --color-brand: rgb(var(--accent-rgb));
   --color-brand-soft: rgb(var(--accent-rgb) / 0.12);
+  /* El ambar de marca pinta bien un fondo, una barra o un borde, pero como
+   * LETRA sobre el fondo claro daba 1,98 de contraste (2,15 sobre tarjeta
+   * blanca), muy por debajo del 4,5 que pide AA. Por eso el texto de marca
+   * tiene su propio tono: en claro un ambar tostado, en oscuro el mismo de
+   * siempre, que ahi ya daba 11,62. */
+  --color-brand-ink: rgb(var(--brand-ink-rgb));
   --color-ok: rgb(var(--ok-rgb));
   --color-warn: rgb(var(--warn-rgb));
   --color-danger: rgb(var(--danger-rgb));
@@ -135,6 +141,7 @@
     --text-secondary-rgb: 91 107 132;
     --text-muted-rgb: 148 163 184;
     --accent-rgb: 245 158 11; /* ámbar marca Helios */
+    --brand-ink-rgb: 168 73 10; /* ámbar tostado: 5,36 sobre el fondo, 5,12 sobre la superficie elevada del menú, 5,80 sobre tarjeta */
     --ok-rgb: 16 185 129;
     --warn-rgb: 217 119 6;
     --danger-rgb: 244 63 94;
@@ -209,6 +216,7 @@
     --text-secondary-rgb: 147 161 184;
     --text-muted-rgb: 92 107 133;
     --accent-rgb: 251 191 36;
+    --brand-ink-rgb: 251 191 36; /* sobre el fondo oscuro ya da 11,62: el mismo ámbar */
     --ok-rgb: 52 211 153;
     --warn-rgb: 251 191 36;
     --danger-rgb: 251 113 133;

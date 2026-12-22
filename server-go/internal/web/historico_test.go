@@ -408,7 +408,7 @@ func TestNavPatchRendersFragments(t *testing.T) {
 		}
 	}
 	// El ítem activo tiene que ser Ajustes, no Hoy.
-	if !strings.Contains(body, "bg-brand/15 text-brand") {
+	if !strings.Contains(body, "bg-brand/15 text-brand-ink") {
 		t.Fatal("el menú no marca Ajustes como activo")
 	}
 }
