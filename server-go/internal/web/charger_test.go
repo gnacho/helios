@@ -4,8 +4,8 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -1011,5 +1011,75 @@ func TestChargerWeekHidesTodayChip(t *testing.T) {
 	}
 	if strings.Contains(secs[0], ">Hoy<") {
 		t.Fatal("el chip Hoy sobra en la semana en curso")
+	}
+}
+
+// TestChargerPageSurvivesWithoutHomeAssistant covers the panic of #328: an
+// installation with a charger configured and no Home Assistant token keeps a
+// genuinely nil extensions.HA, and one of the eleven call sites handed it
+// straight to ChargerDayTimes, which dereferenced it. The page answered an
+// empty response: the connection closed with no status at all.
+//
+// The fixtures missed it because none of them set StateID or ChargingStates,
+// and the service returns early without those, so the nil client was never
+// reached. A real configuration has both.
+func TestChargerPageSurvivesWithoutHomeAssistant(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "chg-noha.db"))
+	if err != nil {
+		t.Fatalf("db: %v", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	cfg := extensions.Config{Enabled: true}
+	cfg.CarCharger.Enabled = true
+	cfg.CarCharger.Chargers = []extensions.Charger{{
+		Key: "main", Name: "Pared", PowerID: "sensor.p", EnergyTotalID: "sensor.et",
+		StateID: "sensor.pared_estado", ChargingStates: []string{"charging"},
+	}}
+	extStore := extensions.NewStore()
+	extStore.Set(cfg)
+	ext := extensions.New(extStore, d, nil)
+
+	// buildChargerUI wires ExtHA as nil, which is exactly the state of an
+	// installation without a token.
+	_, r := buildChargerUI(t, d, extStore, ext)
+	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
+
+	req := httptest.NewRequest("GET", "/cargador", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	if rec.Code != 200 {
+		t.Fatalf("sin Home Assistant la página del cargador da %d, se espera 200", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "Pared") {
+		t.Fatal("sin Home Assistant la página del cargador llega vacía: falta hasta el nombre del cargador")
+	}
+}
+
+// TestChargerServicesTolerateNilClient keeps the two services honest on their
+// own: the page guard is back, but a service that panics on a nil client is
+// one forgetful caller away from taking a page down again.
+func TestChargerServicesTolerateNilClient(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "chg-nilsvc.db"))
+	if err != nil {
+		t.Fatalf("db: %v", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	extStore := extensions.NewStore()
+	ext := extensions.New(extStore, d, nil)
+	charger := &extensions.Charger{
+		Key: "main", PowerID: "sensor.p",
+		StateID: "sensor.estado", ChargingStates: []string{"charging"},
+	}
+	today := solar.TodayStr()
+
+	if got := ext.ChargerDayTimes(nil, today, today, charger); len(got) != 0 {
+		t.Fatalf("ChargerDayTimes con cliente nulo devuelve %d días, se espera vacío", len(got))
+	}
+	if got := ext.ChargerDayCurve(nil, today, charger); len(got.Points) != 0 {
+		t.Fatalf("ChargerDayCurve con cliente nulo devuelve %d puntos, se espera vacío", len(got.Points))
 	}
 }

@@ -28,7 +28,9 @@ const stepMin = 5
 // ChargerDayCurve construye la curva del día (kW cada 5 min) por interpolación
 // escalonada del historial de estados del sensor de potencia.
 func (e *Ext) ChargerDayCurve(h HA, dateStr string, c *Charger) ChargerCurve {
-	if c == nil || c.PowerID == "" {
+	// Same reasoning as ChargerDayTimes: the sibling service must not depend on
+	// every caller remembering that the client can be nil (#328).
+	if h == nil || c == nil || c.PowerID == "" {
 		return ChargerCurve{Points: []CurvePoint{}}
 	}
 
