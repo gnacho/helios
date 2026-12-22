@@ -2,8 +2,11 @@ package update
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -21,8 +24,10 @@ import (
 const DefaultMarker = "/opt/helios/.release-id"
 
 var (
-	Repo   = getenv("GITHUB_REPO", "gnacho/helios")
-	Marker = getenv("RELEASE_MARKER", DefaultMarker)
+	Repo    = getenv("GITHUB_REPO", "gnacho/helios")
+	WebBase = getenv("GITHUB_WEB_BASE", "https://github.com")
+	APIBase = getenv("GITHUB_API_BASE", "https://api.github.com")
+	Marker  = getenv("RELEASE_MARKER", DefaultMarker)
 )
 
 // BuiltVersion is the version compiled into this binary. It is a variable so
@@ -152,51 +157,168 @@ func CurrentID() string {
 	return strings.TrimSpace(string(b))
 }
 
-// LatestRelease consulta releases/latest con caché de 5 min en kv.
+// LatestRelease resolves releases/latest with a 5-minute cache in kv. The tag
+// comes from the web redirect, which costs no API quota; the release notes are
+// only fetched when the tag changed, so the "up to date" check spends zero API
+// calls.
 func LatestRelease(database *db.DB) (*releaseEntry, error) {
-	if cached, err := database.KVGet(cacheKey); err == nil && cached != "" {
+	var cached *releaseEntry
+	if raw, err := database.KVGet(cacheKey); err == nil && raw != "" {
 		var c releaseEntry
-		if err := json.Unmarshal([]byte(cached), &c); err == nil {
+		if err := json.Unmarshal([]byte(raw), &c); err == nil {
+			cached = &c
 			if time.Since(time.UnixMilli(c.At)) < cacheTTL {
 				return &c, nil
 			}
 		}
 	}
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	req, err := http.NewRequest("GET", "https://api.github.com/repos/"+Repo+"/releases/latest", nil)
+	tag, err := latestTag()
 	if err != nil {
 		return nil, err
+	}
+	id := strings.TrimPrefix(tag, "v")
+
+	// Same tag as cached: the release did not move, so reuse the cached body and
+	// refresh its timestamp without spending an API call.
+	if cached != nil && cached.ID == id {
+		cached.At = time.Now().UnixMilli()
+		if raw, err := json.Marshal(cached); err == nil {
+			database.KVSet(cacheKey, string(raw))
+		}
+		return cached, nil
+	}
+
+	entry := &releaseEntry{
+		At: time.Now().UnixMilli(),
+		ID: id,
+	}
+	// Notes are fetched only for a new tag. A failure that is not a quota
+	// exhaustion still returns the tag: knowing a release exists beats its notes.
+	if body, err := releaseBody(tag); err != nil {
+		var rl *rateLimitError
+		if errors.As(err, &rl) {
+			return nil, rl
+		}
+	} else {
+		entry.Body = body
+	}
+	if raw, err := json.Marshal(entry); err == nil {
+		database.KVSet(cacheKey, string(raw))
+	}
+	return entry, nil
+}
+
+// latestTag resolves the latest release tag by following the web redirect.
+// https://github.com/{repo}/releases/latest answers 302 with a Location ending
+// in /releases/tag/vX.Y.Z and does not count against the API quota, unlike the
+// equivalent API endpoint.
+func latestTag() (string, error) {
+	// ErrUseLastResponse stops the client on the 302 so Location can be read
+	// without downloading the destination page.
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	req, err := http.NewRequest("GET", WebBase+"/"+Repo+"/releases/latest", nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "helios-updater")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 300 || resp.StatusCode >= 400 {
+		return "", fmt.Errorf("resolver la última versión: GitHub respondió %d", resp.StatusCode)
+	}
+	tag := tagFromLocation(resp.Header.Get("Location"))
+	if tag == "" {
+		return "", fmt.Errorf("resolver la última versión: la redirección no lleva tag")
+	}
+	return tag, nil
+}
+
+// tagFromLocation extracts the tag from the tail of a URL shaped like
+// .../releases/tag/vX.Y.Z.
+func tagFromLocation(loc string) string {
+	u, err := url.Parse(loc)
+	if err != nil {
+		return ""
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	for i := 0; i+2 < len(parts); i++ {
+		if parts[i] == "releases" && parts[i+1] == "tag" {
+			return parts[i+2]
+		}
+	}
+	return ""
+}
+
+// releaseBody fetches the notes of one release from the API. It is only called
+// when the resolved tag differs from the cached one, so an up-to-date check
+// never hits the API.
+func releaseBody(tag string) (string, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	req, err := http.NewRequest("GET", APIBase+"/repos/"+Repo+"/releases/tags/"+url.PathEscape(tag), nil)
+	if err != nil {
+		return "", err
 	}
 	req.Header.Set("User-Agent", "helios-updater")
 	req.Header.Set("Accept", "application/vnd.github+json")
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, nil
+	if rl := rateLimitFrom(resp); rl != nil {
+		return "", rl
 	}
-
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("notas de la release: GitHub respondió %d", resp.StatusCode)
+	}
 	var data struct {
-		TagName string `json:"tag_name"`
-		Body    string `json:"body"`
+		Body string `json:"body"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&data); err != nil {
-		return nil, err
+		return "", err
 	}
+	return strings.TrimSpace(data.Body), nil
+}
 
-	entry := &releaseEntry{
-		At:   time.Now().UnixMilli(),
-		ID:   strings.TrimPrefix(data.TagName, "v"),
-		Body: strings.TrimSpace(data.Body),
+// rateLimitError describes an exhausted API quota: GitHub answers 403 or 429
+// with x-ratelimit-remaining: 0 and the reset instant in x-ratelimit-reset.
+type rateLimitError struct {
+	reset time.Time
+}
+
+func (e *rateLimitError) Error() string {
+	msg := "límite de peticiones de GitHub alcanzado"
+	if !e.reset.IsZero() {
+		msg += ", se reinicia a las " + e.reset.Local().Format("15:04")
 	}
-	if raw, err := json.Marshal(entry); err == nil {
-		database.KVSet(cacheKey, string(raw))
+	return msg
+}
+
+// rateLimitFrom returns a quota error when the response is 403 or 429 with
+// x-ratelimit-remaining: 0, and nil otherwise.
+func rateLimitFrom(resp *http.Response) *rateLimitError {
+	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusTooManyRequests {
+		return nil
 	}
-	return entry, nil
+	if strings.TrimSpace(resp.Header.Get("x-ratelimit-remaining")) != "0" {
+		return nil
+	}
+	reset := time.Time{}
+	if v, err := strconv.ParseInt(resp.Header.Get("x-ratelimit-reset"), 10, 64); err == nil {
+		reset = time.Unix(v, 0)
+	}
+	return &rateLimitError{reset: reset}
 }
 
 func compareSemver(a, b string) int {
@@ -297,6 +419,10 @@ func GetStatus(database *db.DB, dataDir string) (*StatusResult, error) {
 func statusError(current, latest string, err error) string {
 	switch {
 	case err != nil:
+		var rl *rateLimitError
+		if errors.As(err, &rl) {
+			return rl.Error()
+		}
 		return "no se pudo consultar GitHub"
 	case latest == "":
 		return "GitHub no devolvió ninguna versión publicada"

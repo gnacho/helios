@@ -197,13 +197,22 @@ health_port() {
 
 rm -f "$STATE_DIR/.update-requested" 2>/dev/null || true
 
-VER="$(curl -fsSL $CURL_NET --max-time "$API_MAX_TIME" --max-filesize "$API_MAX_BYTES" \
-  "https://api.github.com/repos/$REPO/releases/latest" \
-  | sed -n 's/.*"tag_name": *"\(v\?[0-9][^"]*\)".*/\1/p' | head -n1)"
+# The version is resolved through the web redirect (/releases/latest answers 302
+# towards /releases/tag/vX.Y.Z), which costs no API quota. Read the status code
+# and the Location without downloading the destination page.
+_latest_resp="$(curl -sS $CURL_NET --max-time "$API_MAX_TIME" --max-filesize "$API_MAX_BYTES" \
+  -o /dev/null -w '%{http_code} %{redirect_url}' \
+  "https://github.com/$REPO/releases/latest" || true)"
+VER="$(printf '%s' "$_latest_resp" | sed -n 's#.*/releases/tag/\(v\?[0-9][^ ]*\).*#\1#p')"
 if [ -z "$VER" ]; then
   log "no se pudo resolver release latest"
   [ "$CHECK" = "1" ] || progress "error" 0
-  echo "error: no se pudo consultar la ultima release" >&2
+  case "$_latest_resp" in
+    403*|429*)
+      echo "error: limite de peticiones de GitHub alcanzado, intentalo mas tarde" >&2 ;;
+    *)
+      echo "error: no se pudo consultar la ultima release" >&2 ;;
+  esac
   exit 4
 fi
 VER_NO_V="$(printf '%s' "$VER" | sed 's/^v//')"
