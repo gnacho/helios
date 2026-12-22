@@ -625,7 +625,7 @@ func (u *UI) handleHubSiteCargador(w http.ResponseWriter, r *http.Request) {
 
 	p := u.siteProps(r, userID, t, "/cargador")
 	p.Title = T(lang, "nav.cargador") + " · " + t.Name
-	v := buildChargerReadOnly(lang, p, newPalette(), today, "/hub/"+siteKey(t), charger, day, chgHist, solarHis, r.URL.Query())
+	v := buildChargerReadOnly(lang, p, newPalette(), today, "/hub/"+siteKey(t), charger, state.Chargers, day, chgHist, solarHis, r.URL.Query())
 	_ = ChargerPage(v).Render(r.Context(), w)
 }
 
@@ -646,7 +646,7 @@ func pickRemoteCharger(chargers []extensions.LiveCharger, key string) extensions
 // installation. It reuses the same pure builders as the local page (chip, day
 // curve, history and stats) but leaves every control unset: the ReadOnly flag
 // on the view is what the template respects to hide them.
-func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time, base string, live extensions.LiveCharger, day hub.RemoteChargerDay, chgHist hub.RemoteChargerHistory, solarRows []db.DailyRow, q url.Values) chargerView {
+func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time, base string, live extensions.LiveCharger, all []extensions.LiveCharger, day hub.RemoteChargerDay, chgHist hub.RemoteChargerHistory, solarRows []db.DailyRow, q url.Values) chargerView {
 	v := chargerView{pageProps: p, Palette: pal, ReadOnly: true, IsAdmin: false}
 
 	state := "idle"
@@ -691,6 +691,22 @@ func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time
 	v.Panels = []*chgSingleView{sv}
 	v.Active = sv
 	v.ActiveIndex = 0
+	// An installation with two chargers has to offer both. Only the chosen one
+	// is read in full (one round trip each would double the page), but every
+	// charger of the site gets its tab, or the second one is reachable by
+	// typing the query string and no other way.
+	for _, c := range all {
+		name := c.Name
+		if name == "" {
+			name = c.Key
+		}
+		v.Tabs = append(v.Tabs, chgTabView{
+			Key:      c.Key,
+			Name:     name,
+			Active:   c.Key == live.Key,
+			Charging: c.Charging,
+		})
+	}
 	return v
 }
 
