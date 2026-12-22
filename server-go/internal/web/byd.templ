@@ -10,7 +10,7 @@ templ CochePage(v bydView) {
 		<div data-signals={ v.Signals } data-init={ "@get('" + v.StreamURL + "')" } class="flex w-full flex-col gap-4 lg:gap-5">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<h1 class="flex items-center gap-2 text-xl font-semibold text-app">
-					@iconCar("h-5 w-5 text-brand")
+					@iconCar("h-5 w-5 text-brand-ink")
 					{ T(v.Lang, "nav.coche") }
 				</h1>
 				<span
@@ -38,7 +38,7 @@ templ CochePage(v bydView) {
 
 			<section data-show="$byd.mapSrc != ''" class="flex flex-col gap-2 rounded-xl border border-app bg-surface p-4">
 				<h2 class="flex items-center gap-2 text-sm font-semibold text-app">
-					@iconMapPin("h-4 w-4 text-brand")
+					@iconMapPin("h-4 w-4 text-brand-ink")
 					{ T(v.Lang, "coche.location") }
 				</h2>
 				<p data-text="$byd.locText" class="text-xs text-muted"></p>
@@ -52,7 +52,7 @@ templ CochePage(v bydView) {
 					data-attr:href="'https://www.openstreetmap.org/?mlat=' + $byd.lat + '&mlon=' + $byd.lon + '#map=16/' + $byd.lon + '/' + $byd.lat"
 					target="_blank"
 					rel="noopener noreferrer"
-					class="w-fit text-xs text-brand hover:underline"
+					class="w-fit text-xs text-brand-ink hover:underline"
 				>
 					{ T(v.Lang, "coche.openMap") }
 				</a>
@@ -165,7 +165,7 @@ templ bydChips(v bydView) {
 			{ T(v.Lang, "coche.windows") }
 		</span>
 		if v.HasSentry {
-			<span data-show="$byd.sentry" class="inline-flex h-6 items-center gap-1 rounded-full border border-brand/30 bg-brand/10 px-2.5 text-[11px] font-medium text-brand">
+			<span data-show="$byd.sentry" class="inline-flex h-6 items-center gap-1 rounded-full border border-brand/30 bg-brand/10 px-2.5 text-[11px] font-medium text-brand-ink">
 				@iconShieldCheck("h-3 w-3")
 				{ "Sentry" }
 			</span>

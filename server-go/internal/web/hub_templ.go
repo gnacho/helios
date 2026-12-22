@@ -246,7 +246,7 @@ func HubPage(v hubView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = hubMetric(v.Lang, "hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = hubMetric(v.Lang, "hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand-ink").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -678,7 +678,7 @@ func hubCardBody(c hubCardView, lang string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand-ink").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -931,7 +931,7 @@ func hubCardBody(c hubCardView, lang string) templ.Component {
 			}
 		}
 		if c.Detail != "" || c.URL != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 81, "<span class=\"inline-flex items-center gap-1 text-xs font-medium text-brand group-hover:underline\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 81, "<span class=\"inline-flex items-center gap-1 text-xs font-medium text-brand-ink group-hover:underline\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1300,14 +1300,14 @@ func HubSitesPage(v hubView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "</p></div><a href=\"/hub\" class=\"text-sm font-medium text-brand hover:underline\">← ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "</p></div><a href=\"/hub\" class=\"text-sm font-medium text-brand-ink hover:underline\">← ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var70 string
 			templ_7745c5c3_Var70, templ_7745c5c3_Err = templ.JoinStringErrs(T(v.Lang, "hub.title"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/hub.templ`, Line: 279, Col: 102}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/hub.templ`, Line: 279, Col: 106}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var70))
 			if templ_7745c5c3_Err != nil {

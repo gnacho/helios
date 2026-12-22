@@ -817,7 +817,7 @@
     "title": "Installation hub",
     "subtitle": "Production and consumption of every installation",
     "empty": "No installations registered.",
-    "emptyAdmin": "Add the first one from <a class=\"text-brand\" href=\"/hub/sites\">Installations</a>.",
+    "emptyAdmin": "Add the first one from <a class=\"text-brand-ink\" href=\"/hub/sites\">Installations</a>.",
     "manage": "Installations",
     "today": "Today",
     "production": "Production",

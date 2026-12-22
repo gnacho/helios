@@ -1135,7 +1135,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 			}
 		}
 		sort.Float64s(opts)
-		ampClassOn := "inline-flex h-9 min-w-10 items-center justify-center rounded-xl border border-brand bg-brand/10 px-3 text-sm font-semibold tabular-nums text-brand transition-colors disabled:opacity-50"
+		ampClassOn := "inline-flex h-9 min-w-10 items-center justify-center rounded-xl border border-brand bg-brand/10 px-3 text-sm font-semibold tabular-nums text-brand-ink transition-colors disabled:opacity-50"
 		ampClassOff := "inline-flex h-9 min-w-10 items-center justify-center rounded-xl border border-app bg-surface px-3 text-sm font-semibold tabular-nums text-muted transition-colors hover:bg-surface-2 hover:text-app disabled:opacity-50"
 		ampsSignal := "$chg." + charger.Key + ".amps"
 		for _, a := range opts {

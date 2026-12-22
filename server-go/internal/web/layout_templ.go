@@ -570,7 +570,7 @@ func sidebar(p pageProps, collapsed bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = settingsIconLink(p, "bg-brand/15 text-brand", "border border-app bg-surface text-muted hover:text-app").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = settingsIconLink(p, "bg-brand/15 text-brand-ink", "border border-app bg-surface text-muted hover:text-app").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -614,7 +614,7 @@ func sidebar(p pageProps, collapsed bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var26 = []any{"flex h-9 flex-1 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors", templ.KV("bg-brand/15 text-brand", navIsActive(p.Path, "/ajustes")), templ.KV("bg-brand/8 text-brand hover:bg-brand/15", !navIsActive(p.Path, "/ajustes"))}
+			var templ_7745c5c3_Var26 = []any{"flex h-9 flex-1 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors", templ.KV("bg-brand/15 text-brand-ink", navIsActive(p.Path, "/ajustes")), templ.KV("bg-brand/8 text-brand-ink hover:bg-brand/15", !navIsActive(p.Path, "/ajustes"))}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var26...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -709,7 +709,7 @@ func navSideLink(p pageProps, item navEntry) templ.Component {
 		}
 		ctx = templ.ClearChildren(ctx)
 		label := navLabel(p, item.Key)
-		var templ_7745c5c3_Var31 = []any{"group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150", templ.KV("bg-surface-2 text-brand", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)), templ.KV("nav-in-down", navItemActive(p.Path, item) && p.NavDir == "down"), templ.KV("nav-in-up", navItemActive(p.Path, item) && p.NavDir == "up")}
+		var templ_7745c5c3_Var31 = []any{"group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150", templ.KV("bg-surface-2 text-brand-ink", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)), templ.KV("nav-in-down", navItemActive(p.Path, item) && p.NavDir == "down"), templ.KV("nav-in-up", navItemActive(p.Path, item) && p.NavDir == "up")}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var31...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -840,7 +840,7 @@ func iconNavLink(p pageProps, item navEntry) templ.Component {
 		}
 		ctx = templ.ClearChildren(ctx)
 		label := navLabel(p, item.Key)
-		var templ_7745c5c3_Var39 = []any{"group relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors", templ.KV("bg-surface-2 text-brand", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)), templ.KV("nav-in-down", navItemActive(p.Path, item) && p.NavDir == "down"), templ.KV("nav-in-up", navItemActive(p.Path, item) && p.NavDir == "up")}
+		var templ_7745c5c3_Var39 = []any{"group relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors", templ.KV("bg-surface-2 text-brand-ink", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)), templ.KV("nav-in-down", navItemActive(p.Path, item) && p.NavDir == "down"), templ.KV("nav-in-up", navItemActive(p.Path, item) && p.NavDir == "up")}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var39...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -1150,7 +1150,7 @@ func rail(p pageProps) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = settingsIconLink(p, "bg-brand/15 text-brand", "border border-app bg-surface text-muted hover:text-app").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = settingsIconLink(p, "bg-brand/15 text-brand-ink", "border border-app bg-surface text-muted hover:text-app").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1450,7 +1450,7 @@ func siteSwitcher(p pageProps) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = iconMapPin("h-3.5 w-3.5 shrink-0 text-brand").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = iconMapPin("h-3.5 w-3.5 shrink-0 text-brand-ink").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1599,7 +1599,7 @@ func siteSwitcherItem(p pageProps, s siteSwitchItem) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if s.Active {
-			templ_7745c5c3_Err = iconCheck("h-3.5 w-3.5 shrink-0 text-brand").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = iconCheck("h-3.5 w-3.5 shrink-0 text-brand-ink").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1854,7 +1854,7 @@ func bottomNavItemInner(item navEntry, active bool, label string) templ.Componen
 			templ_7745c5c3_Var90 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		var templ_7745c5c3_Var91 = []any{"flex", templ.KV("text-brand", active), templ.KV("text-faint", !active)}
+		var templ_7745c5c3_Var91 = []any{"flex", templ.KV("text-brand-ink", active), templ.KV("text-faint", !active)}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var91...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -1884,7 +1884,7 @@ func bottomNavItemInner(item navEntry, active bool, label string) templ.Componen
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var93 = []any{"text-[10px] font-medium", templ.KV("text-brand", active), templ.KV("text-faint", !active)}
+		var templ_7745c5c3_Var93 = []any{"text-[10px] font-medium", templ.KV("text-brand-ink", active), templ.KV("text-faint", !active)}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var93...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -1909,7 +1909,7 @@ func bottomNavItemInner(item navEntry, active bool, label string) templ.Componen
 		var templ_7745c5c3_Var95 string
 		templ_7745c5c3_Var95, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 474, Col: 115}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 474, Col: 119}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var95))
 		if templ_7745c5c3_Err != nil {
@@ -1990,7 +1990,7 @@ func userChip(p pageProps) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, "\" class=\"flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-2.5 transition-colors hover:text-app\"><span class=\"flex h-6 w-6 items-center justify-center rounded-full bg-brand/12 text-brand\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, "\" class=\"flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-2.5 transition-colors hover:text-app\"><span class=\"flex h-6 w-6 items-center justify-center rounded-full bg-brand/12 text-brand-ink\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

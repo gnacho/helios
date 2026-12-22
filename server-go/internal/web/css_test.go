@@ -1,9 +1,11 @@
 package web
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -212,5 +214,125 @@ func TestTheLabelsFadeBeforeTheMenuFolds(t *testing.T) {
 	i := strings.Index(string(css), "#nav-primary.sb-fade {")
 	if i < 0 || !strings.Contains(string(css)[i:i+120], "transition-delay") {
 		t.Error("el ancho no espera al texto: falta transition-delay en #nav-primary.sb-fade")
+	}
+}
+
+// relLuminance and contrastRatio implement WCAG 2.1 so the check is mechanical
+// rather than a colour somebody eyeballed once.
+func relLuminance(r, g, b float64) float64 {
+	lin := func(c float64) float64 {
+		c /= 255
+		if c <= 0.04045 {
+			return c / 12.92
+		}
+		return math.Pow((c+0.055)/1.055, 2.4)
+	}
+	return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b)
+}
+
+func contrastRatio(a, b [3]float64) float64 {
+	la, lb := relLuminance(a[0], a[1], a[2]), relLuminance(b[0], b[1], b[2])
+	hi, lo := math.Max(la, lb), math.Min(la, lb)
+	return (hi + 0.05) / (lo + 0.05)
+}
+
+// TestBrandTextIsReadable: the brand amber is a fine background, bar or border,
+// but as a letter on the light background it measured 1,98 against the page and
+// 2,15 against a white card, well under the 4,5 AA asks of body text. The dark
+// theme was already at 11,62. The failure is silent, so the ratio is computed
+// here from the stylesheet itself: a future tweak of the token that drops below
+// AA breaks the build instead of shipping unreadable text.
+func TestBrandTextIsReadable(t *testing.T) {
+	css, err := os.ReadFile(filepath.Join("assets", "css", "app.css"))
+	if err != nil {
+		t.Fatalf("hoja fuente: %v", err)
+	}
+	sheet := string(css)
+
+	rgb := func(name string, nth int) [3]float64 {
+		re := regexp.MustCompile(`--` + name + `:\s*(\d+)\s+(\d+)\s+(\d+)`)
+		all := re.FindAllStringSubmatch(sheet, -1)
+		if len(all) <= nth {
+			t.Fatalf("--%s: esperaba al menos %d declaraciones, hay %d", name, nth+1, len(all))
+		}
+		var out [3]float64
+		for i := 0; i < 3; i++ {
+			n, convErr := strconv.Atoi(all[nth][i+1])
+			if convErr != nil {
+				t.Fatalf("--%s: %v", name, convErr)
+			}
+			out[i] = float64(n)
+		}
+		return out
+	}
+
+	// The first declaration of each token is the light theme, the second the
+	// dark one, in the order the stylesheet writes them. Every surface the
+	// text actually sits on counts, not just the page: the first cut of this
+	// fix passed against the background and against a card and still measured
+	// 4,44 on the raised surface the side menu uses, which is where the active
+	// entry lives and the whole reason the defect was spotted.
+	cases := []struct {
+		theme string
+		nth   int
+		// The hardest surface each theme has beyond its own tokens: a white
+		// card on light, and on dark nothing is darker than the canvas.
+		extra [3]float64
+	}{
+		{"claro", 0, [3]float64{255, 255, 255}},
+		{"oscuro", 1, [3]float64{8, 13, 26}},
+	}
+	for _, c := range cases {
+		ink := rgb("brand-ink-rgb", c.nth)
+		surfaces := map[string][3]float64{
+			"superficie dura":    c.extra,
+			"fondo":              rgb("canvas-rgb", c.nth),
+			"superficie elevada": rgb("elevated-rgb", c.nth),
+		}
+		for name, s := range surfaces {
+			if got := contrastRatio(ink, s); got < 4.5 {
+				t.Errorf("tema %s: el texto de marca rgb(%v) sobre la %s da %.2f de contraste, AA pide 4,5", c.theme, ink, name, got)
+			}
+		}
+	}
+
+	// The brand amber itself stays untouched: it still paints backgrounds and
+	// bars, and tying it to a text ratio would drain the charts.
+	if !strings.Contains(sheet, "--accent-rgb: 245 158 11") {
+		t.Error("el ámbar de marca del tema claro ha cambiado: solo debía cambiar el tono del TEXTO")
+	}
+}
+
+// TestNothingPaintsTextWithTheRawBrand: --color-brand still exists because it
+// paints backgrounds, bars and borders, so Tailwind keeps generating
+// .text-brand and writing it in a template compiles, ships and reads at 2,15
+// against a white card without anything failing. That is how this defect got
+// in. The guard has to be a grep.
+func TestNothingPaintsTextWithTheRawBrand(t *testing.T) {
+	var files []string
+	for _, pat := range []string{"*.templ", "*.go", "assets/js/*.js", "locales/*/translation.json"} {
+		found, err := filepath.Glob(pat)
+		if err != nil {
+			t.Fatalf("glob %s: %v", pat, err)
+		}
+		files = append(files, found...)
+	}
+	if len(files) == 0 {
+		t.Fatal("no se encontró ningún fichero que revisar")
+	}
+	raw := regexp.MustCompile(`text-brand(?:[^-]|$)`)
+	for _, f := range files {
+		if strings.HasSuffix(f, "_templ.go") || strings.HasSuffix(f, "css_test.go") {
+			continue // generated from the templates, and this file quotes the class on purpose
+		}
+		body, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		for i, line := range strings.Split(string(body), "\n") {
+			if raw.MatchString(line) {
+				t.Errorf("%s:%d usa text-brand para pintar letra: el tono legible es text-brand-ink", f, i+1)
+			}
+		}
 	}
 }

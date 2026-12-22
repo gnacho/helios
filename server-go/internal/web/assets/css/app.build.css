@@ -60,6 +60,7 @@
     --default-mono-font-family: var(--font-mono);
     --color-hover: rgb(var(--hover-rgb));
     --color-brand: rgb(var(--accent-rgb));
+    --color-brand-ink: rgb(var(--brand-ink-rgb));
     --color-surface: var(--surface);
     --color-surface-2: var(--surface-2);
     --color-solar: var(--c-solar);
@@ -1661,6 +1662,9 @@
   .text-brand {
     color: var(--color-brand);
   }
+  .text-brand-ink {
+    color: var(--color-brand-ink);
+  }
   .text-emerald-500 {
     color: var(--color-emerald-500);
   }
@@ -1869,8 +1873,8 @@
       background-color: color-mix(in oklab, var(--color-brand) 10%, transparent);
     }
   }
-  .group-open\:text-brand:is(:where(.group):is([open], :popover-open, :open) *) {
-    color: var(--color-brand);
+  .group-open\:text-brand-ink:is(:where(.group):is([open], :popover-open, :open) *) {
+    color: var(--color-brand-ink);
   }
   @media (hover: hover) {
     .group-hover\:block:is(:where(.group):hover *) {
@@ -1895,8 +1899,8 @@
       background-color: color-mix(in oklab, var(--color-brand) 10%, transparent);
     }
   }
-  .group-has-\[\#byd-config\:checked\]\:text-brand:is(:where(.group):has(:is(#byd-config:checked)) *) {
-    color: var(--color-brand);
+  .group-has-\[\#byd-config\:checked\]\:text-brand-ink:is(:where(.group):has(:is(#byd-config:checked)) *) {
+    color: var(--color-brand-ink);
   }
   .group-has-\[\#chg-config\:checked\]\:flex:is(:where(.group):has(:is(#chg-config:checked)) *) {
     display: flex;
@@ -1910,8 +1914,8 @@
       background-color: color-mix(in oklab, var(--color-brand) 10%, transparent);
     }
   }
-  .group-has-\[\#chg-config\:checked\]\:text-brand:is(:where(.group):has(:is(#chg-config:checked)) *) {
-    color: var(--color-brand);
+  .group-has-\[\#chg-config\:checked\]\:text-brand-ink:is(:where(.group):has(:is(#chg-config:checked)) *) {
+    color: var(--color-brand-ink);
   }
   .group-has-\[\#perfil-mail\:checked\]\:flex:is(:where(.group):has(:is(#perfil-mail:checked)) *) {
     display: flex;
@@ -1934,8 +1938,8 @@
       background-color: color-mix(in oklab, var(--color-brand) 10%, transparent);
     }
   }
-  .group-has-\[\#perfil-notif\:checked\]\:text-brand:is(:where(.group):has(:is(#perfil-notif:checked)) *) {
-    color: var(--color-brand);
+  .group-has-\[\#perfil-notif\:checked\]\:text-brand-ink:is(:where(.group):has(:is(#perfil-notif:checked)) *) {
+    color: var(--color-brand-ink);
   }
   .group-has-\[\#perfil-pwd\:checked\]\:border-brand:is(:where(.group):has(:is(#perfil-pwd:checked)) *) {
     border-color: var(--color-brand);
@@ -1946,8 +1950,8 @@
       background-color: color-mix(in oklab, var(--color-brand) 10%, transparent);
     }
   }
-  .group-has-\[\#perfil-pwd\:checked\]\:text-brand:is(:where(.group):has(:is(#perfil-pwd:checked)) *) {
-    color: var(--color-brand);
+  .group-has-\[\#perfil-pwd\:checked\]\:text-brand-ink:is(:where(.group):has(:is(#perfil-pwd:checked)) *) {
+    color: var(--color-brand-ink);
   }
   .group-has-\[\#topo-edit\:checked\]\:block:is(:where(.group):has(:is(#topo-edit:checked)) *) {
     display: block;
@@ -1961,8 +1965,8 @@
       background-color: color-mix(in oklab, var(--color-brand) 5%, transparent);
     }
   }
-  .group-has-\[\#topo-edit\:checked\]\:text-brand:is(:where(.group):has(:is(#topo-edit:checked)) *) {
-    color: var(--color-brand);
+  .group-has-\[\#topo-edit\:checked\]\:text-brand-ink:is(:where(.group):has(:is(#topo-edit:checked)) *) {
+    color: var(--color-brand-ink);
   }
   .group-has-\[\:checked\]\/switch\:left-\[1\.125rem\]:is(:where(.group\/switch):has(:is(:checked)) *) {
     left: 1.125rem;
@@ -2118,8 +2122,8 @@
     .hover\:text-app:hover {
       color: var(--text);
     }
-    .hover\:text-brand:hover {
-      color: var(--color-brand);
+    .hover\:text-brand-ink:hover {
+      color: var(--color-brand-ink);
     }
     .hover\:text-muted:hover {
       color: var(--text-muted);
@@ -2605,6 +2609,7 @@
     --text-secondary-rgb: 91 107 132;
     --text-muted-rgb: 148 163 184;
     --accent-rgb: 245 158 11;
+    --brand-ink-rgb: 168 73 10;
     --ok-rgb: 16 185 129;
     --warn-rgb: 217 119 6;
     --danger-rgb: 244 63 94;
@@ -2670,6 +2675,7 @@
     --text-secondary-rgb: 147 161 184;
     --text-muted-rgb: 92 107 133;
     --accent-rgb: 251 191 36;
+    --brand-ink-rgb: 251 191 36;
     --ok-rgb: 52 211 153;
     --warn-rgb: 251 191 36;
     --danger-rgb: 251 113 133;
