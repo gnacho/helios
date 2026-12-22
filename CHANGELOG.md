@@ -5,6 +5,104 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.10.0] - 2026-12-22
+
+### Added
+
+- **El hub enseña cada instalación entera, sin cambiar de ventana.** Hasta
+  ahora, el hub resumía las instalaciones en tarjetas y para ver el detalle de
+  una había que abrir su panel aparte, volver a identificarse y perder el hilo.
+  Ahora cada instalación tiene dentro del hub sus propias páginas de hoy,
+  batería, histórico, inversores e histórico por inversor, servidas con el
+  mismo diseño del panel y leídas con el token de esa instalación. El tablero
+  pasa a una instalación por fila, con la gráfica del día de cada una pintada
+  con el mismo componente que usa su panel, no con una miniatura distinta.
+- **La página del cargador de cada instalación, en solo lectura.** Completa el
+  recorrido anterior: desde el hub se ve la carga de hoy, el histórico por
+  semana, mes y año, y los totales de cada cargador, con una pestaña por
+  cargador cuando la instalación tiene más de uno. El hub **nunca** reenvía una
+  orden de encendido ni de amperaje: la página se construye sin un solo control
+  de escritura, a propósito, porque un panel que vigila varias casas no es el
+  sitio desde el que enchufar un coche a ciegas.
+- **La foto del cargador remoto.** La cabecera de esa página enseñaba un nombre
+  y un chip de estado en una tarjeta por lo demás vacía. La foto es una lectura
+  pura y es lo que dice de un vistazo qué coche se está mirando, así que el hub
+  la pide a la instalación y la sirve tal cual, con su `ETag` y su respuesta
+  304, sin leerla entera en memoria. No viene con ningún control: una imagen no
+  enchufa nada.
+
+### Fixed
+
+- **El primer día consolidado guardaba los contadores de por vida.** Al
+  arrancar por primera vez, el relleno del histórico tomaba la lectura inicial
+  de los contadores totales de la instalación y la escribía como si fuera la
+  producción y el consumo de ese día. En una instalación recién montada, el
+  primer día aparecía con 100,0 kWh producidos y 189,3 consumidos, cifras que
+  no eran de ese día sino de toda la vida del inversor, y que además
+  contaminaban las medias de siete y treinta días. Un día sin una lectura
+  anterior con la que comparar es un día **sin datos** y ya no se guarda; un
+  día cuya producción supera el tope configurado se descarta en vez de
+  recortarse a un número inventado.
+- **Las barras de los últimos catorce días por inversor venían multiplicadas
+  por el porcentaje de reparto.** El cálculo esperaba una fracción y recibía un
+  porcentaje, así que en una instalación con un solo inversor los 5,0 kWh de un
+  día se dibujaban como 500,0. De paso, la cifra deja de ser una aproximación:
+  esos catorce días se repartían con el porcentaje de *hoy*, cuando las filas
+  diarias ya guardan el reparto real de cada día.
+- **El ratón volvió a pintar lo que toca.** Los colores de la interfaz estaban
+  escritos a mano dentro de una regla nativa de CSS que el motor de estilos no
+  expande, así que seis de las clases de hover no generaban ninguna regla: las
+  que colorean casi todo lo que se pulsa. Medido en el navegador, una entrada
+  del menú tenía exactamente el mismo color antes y después de pasar el ratón
+  por encima. Con ello se fue también una transición de 0,45 s que se colaba
+  encima de los 150 ms del resto y hacía que los pocos hover que sí funcionaban
+  reaccionaran con retraso.
+- **El menú lateral se pliega con animación.** Medido en el navegador, doce
+  muestras durante un plegado daban las doce el ancho final: no había
+  transición, el menú saltaba. Ahora el lateral, el contenido y la barra
+  superior se mueven juntos, y el texto se desvanece antes de que el ancho
+  termine de encogerse para que no quede recortado a media palabra.
+- **El texto secundario volvió a leerse.** Un alias de color heredado se
+  mezclaba con el token de la aplicación y ganaba la partida, así que el tono
+  de texto secundario se sustituía por un tono de **fondo** casi blanco. Afectó
+  a los 167 sitios donde se usa. Queda una comprobación mecánica en la suite,
+  porque el fallo era silencioso: ninguna regla puede declarar dos veces la
+  misma propiedad.
+- **Plegar el menú ya no te cambiaba de página.** El botón mandaba el destino
+  en la dirección y el servidor lo buscaba solo en el cuerpo de la petición, así
+  que llegaba vacío: plegar el menú en cualquier página que no fuera el resumen
+  la sustituía por el resumen sin mover la URL. En un hub, donde no hay panel
+  principal, la petición fallaba del todo y el lateral se encogía dejando
+  dentro las etiquetas largas.
+- **El ámbar de la marca era ilegible como texto en el tema claro.** Medido en
+  el navegador sobre la entrada activa del menú, el ámbar como letra daba 1,98
+  de contraste contra el fondo de la página y 2,15 contra una tarjeta blanca,
+  cuando la norma de accesibilidad pide 4,5 para texto normal y 3,0 hasta para
+  texto grande y controles. Afectaba a los cuarenta y seis sitios donde la
+  aplicación escribe con el color de marca. El ámbar en sí no cambia, porque
+  pinta bien un fondo, una barra o una gráfica y apagarlo habría deslucido los
+  gráficos; lo que cambia es que el texto tiene ahora su propio tono, un ámbar
+  tostado que mide 5,36 contra el fondo, 5,12 sobre la superficie del menú y
+  5,80 sobre una tarjeta. En el tema oscuro ya se leía bien y se queda igual.
+- **Una ventana sin nada registrado no es una ventana de ceros.** El histórico
+  del cargador decía "sin histórico todavía, se va acumulando día a día" en
+  cualquier periodo que sumara cero, también en una instalación con ciento
+  treinta y seis días registrados a la que simplemente no se le enchufó el
+  coche esa semana: negaba un histórico que existe y prometía algo que ya había
+  pasado. El tablero del hub tenía la misma confusión con peor síntoma, una
+  instalación recién puesta en marcha enseñaba "7 días 0,0" al lado de una
+  gráfica en vivo con 6,7 kWh produciéndose, y la misma tarjeta se contradecía.
+  Ahora un periodo con días registrados y sin cargas lo dice, una ventana sin
+  ningún día enseña un guión en vez de una cifra que no tiene, y un cero real
+  sobre días reales sigue siendo un cero.
+
+### Removed
+
+- **Una señal viva que no leía nadie.** El flujo de datos del panel incluía el
+  estado de conexión en cada latido, en sus dos variantes, y ninguna plantilla,
+  script o manejador lo miraba. El estado de la conexión ya le llega al lector
+  por las alertas y por el propio flujo quedándose callado.
+
 ## [1.9.0] - 2026-12-21
 
 ### Added
