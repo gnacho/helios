@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -132,5 +133,96 @@ func TestSiteClientRejectsGarbage(t *testing.T) {
 func TestSiteClientNeedsAddress(t *testing.T) {
 	if _, err := NewSiteClient("", "t").Live(context.Background()); err == nil {
 		t.Fatal("sin dirección debe fallar en vez de pedir a localhost")
+	}
+}
+
+// The history endpoint answers camelCase keys, which are not the snake_case
+// shape db.DailyRow serialises to: decoding it straight would silently produce
+// a row of zeros.
+func TestSiteClientHistoryDecodesCamelCase(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("from") == "" || r.URL.Query().Get("to") == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`{"total":1,"days":[{"date":"2026-12-21","productionKwh":18.3,` +
+			`"consumptionKwh":12.1,"gridImportKwh":3.4,"gridExportKwh":7.2,` +
+			`"batteryChargedKwh":5.1,"batteryDischargedKwh":4.8,"solisKwh":18.3,"foxKwh":0}]}`))
+	}))
+	defer srv.Close()
+
+	rows, err := NewSiteClient(srv.URL, "t").History(context.Background(), "2026-12-01", "2026-12-21")
+	if err != nil {
+		t.Fatalf("history: %v", err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("filas: %d", len(rows))
+	}
+	r0 := rows[0]
+	if r0.Date != "2026-12-21" {
+		t.Fatalf("fecha: %q", r0.Date)
+	}
+	if r0.ProductionKwh == nil || *r0.ProductionKwh != 18.3 {
+		t.Fatalf("producción mal decodificada: %+v", r0.ProductionKwh)
+	}
+	if r0.BatteryDischargedKwh == nil || *r0.BatteryDischargedKwh != 4.8 {
+		t.Fatalf("descarga mal decodificada: %+v", r0.BatteryDischargedKwh)
+	}
+}
+
+// A long history arrives in pages: stopping at the first one would silently cut
+// the year view short.
+func TestSiteClientHistoryFollowsPagination(t *testing.T) {
+	var calls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		offset := r.URL.Query().Get("offset")
+		if offset == "0" {
+			var b strings.Builder
+			b.WriteString(`{"total":1001,"days":[`)
+			for i := 0; i < 1000; i++ {
+				if i > 0 {
+					b.WriteByte(',')
+				}
+				fmt.Fprintf(&b, `{"date":"2024-01-01","productionKwh":%d}`, i)
+			}
+			b.WriteString(`]}`)
+			_, _ = w.Write([]byte(b.String()))
+			return
+		}
+		_, _ = w.Write([]byte(`{"total":1001,"days":[{"date":"2026-12-21","productionKwh":1}]}`))
+	}))
+	defer srv.Close()
+
+	rows, err := NewSiteClient(srv.URL, "t").History(context.Background(), "2024-01-01", "2026-12-21")
+	if err != nil {
+		t.Fatalf("history: %v", err)
+	}
+	if len(rows) != 1001 {
+		t.Fatalf("filas: %d (esperadas 1001)", len(rows))
+	}
+	if calls != 2 {
+		t.Fatalf("peticiones: %d (esperadas 2)", calls)
+	}
+}
+
+// The euros and the CO2 of an installation must be computed with that
+// installation's tariffs: reading them is what makes that possible.
+func TestSiteClientInstallReadsPrices(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"topology":{"inverters":[{"key":"fox","name":"Fox"}]},` +
+			`"priceImportEur":0.21,"priceExportEur":0.07,"co2KgPerKwh":0.25}`))
+	}))
+	defer srv.Close()
+
+	in, err := NewSiteClient(srv.URL, "t").Install(context.Background())
+	if err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	if in.Prices.PriceImport != 0.21 || in.Prices.PriceExport != 0.07 || in.Prices.Co2PerKwh != 0.25 {
+		t.Fatalf("tarifas: %+v", in.Prices)
+	}
+	if len(in.Topology.Inverters) != 1 {
+		t.Fatalf("topología: %+v", in.Topology.Inverters)
 	}
 }

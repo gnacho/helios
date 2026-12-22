@@ -180,7 +180,7 @@ func invHistPatch(p Period, a time.Time, rev int, fixKey string) string {
 // buildInvHistSelector reuses the histórico selector (same tabs/arrows/labels)
 // with the inverter-page URLs and patches so the anchors behave identically.
 func buildInvHistSelector(lang string, period Period, anchor, today time.Time, rev int, fixKey string) periodSelectorView {
-	v := buildPeriodSelector(lang, period, anchor, today, rev)
+	v := buildPeriodSelector(lang, histNav(""), period, anchor, today, rev)
 	v.PrevURL = invHistURL(period, shiftAnchor(period, anchor, -1), fixKey)
 	v.NextURL = invHistURL(period, shiftAnchor(period, anchor, 1), fixKey)
 	v.TodayURL = invHistURL(period, initialAnchor(period, today), fixKey)

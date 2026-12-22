@@ -458,6 +458,14 @@ func (u *UI) handleBateria(w http.ResponseWriter, r *http.Request) {
 		m.Kpis = k
 	}
 	hist := u.dailyHistory()
+	v := buildBateriaView(lang, p, pal, m, hist)
+	_ = BateriaPage(v).Render(r.Context(), w)
+}
+
+// buildBateriaView assembles the battery page from its model and the daily
+// history. Pure on purpose: the hub feeds it a model read from a remote
+// installation, so both render through this one function and cannot drift.
+func buildBateriaView(lang string, p pageProps, pal Palette, m dashboardModel, hist []db.DailyRow) bateriaView {
 	week := lastN(hist, 7)
 
 	signals := map[string]any{
@@ -503,8 +511,7 @@ func (u *UI) handleBateria(w http.ResponseWriter, r *http.Request) {
 		}, 2)
 		v.Donut.CenterSub = T(lang, "historico.consumed")
 	}
-
-	_ = BateriaPage(v).Render(r.Context(), w)
+	return v
 }
 
 func buildBatStats(lang string, m dashboardModel) []batStat {

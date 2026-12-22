@@ -254,6 +254,20 @@ func navPatchExpr(path string) string {
 
 // pageHandlers maps the navigable paths to the handler that renders the page.
 func (u *UI) pageHandler(path string) http.HandlerFunc {
+	// Hub detail pages are navigable too, and the menu patches through
+	// /ui/nav like everywhere else. Their handlers read the installation from
+	// the path, which is exactly what the nav patch rewrites.
+	if key, sub := splitSitePath(path); key != "" && key != "sites" {
+		switch sub {
+		case "/":
+			return u.handleHubSiteDashboard
+		case "/bateria":
+			return u.handleHubSiteBateria
+		case "/historico":
+			return u.handleHubSiteHistorico
+		}
+		return nil
+	}
 	switch path {
 	case "/":
 		return u.handleDashboard
@@ -529,6 +543,11 @@ func (u *UI) mount(r chi.Router) {
 		// management page keeps working.
 		r.Get("/hub/{site}", u.handleHubSiteDashboard)
 		r.Get("/hub/{site}/stream", u.handleHubSiteStream)
+		r.Get("/hub/{site}/bateria", u.handleHubSiteBateria)
+		r.Get("/hub/{site}/historico", u.handleHubSiteHistorico)
+		r.Get("/hub/{site}/ui/historico", u.handleHubSiteHistorico)
+		r.Get("/hub/{site}/ui/heat", u.handleHubSiteHeat)
+		r.Get("/hub/{site}/ui/heat-day", u.handleHubSiteHeat)
 
 		// Ajustes form wrappers (PRG): llaman a los mismos servicios en
 		// proceso que los endpoints JSON (ver ajustes.go).
@@ -1180,8 +1199,8 @@ func navDirFrom(p pageProps, r *http.Request) (dir string, shift int) {
 		return "", 0
 	}
 	idx := func(path string) int {
-		for i, item := range navEntriesFor(p.ChargerOn, p.BydOn, p.HubOn, p.HubOnly) {
-			if navIsActive(path, item.Path) {
+		for i, item := range navEntriesForProps(p) {
+			if navItemActive(path, item) {
 				return i
 			}
 		}

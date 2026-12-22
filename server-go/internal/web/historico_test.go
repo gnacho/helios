@@ -33,7 +33,7 @@ func TestHistoryBarsGeometry(t *testing.T) {
 		})
 	}
 	pal := newPalette()
-	m := buildHistoryBars("es", PeriodSemana, today, days, pal)
+	m := buildHistoryBars("es", histNav(""), PeriodSemana, today, days, pal)
 	if len(m.Rows) != 7 {
 		t.Fatalf("filas = %d (esperado 7)", len(m.Rows))
 	}
@@ -78,7 +78,7 @@ func TestHistoryBarsMonthLabelInterval(t *testing.T) {
 			ConsumptionKwh: f64Ptr(4),
 		})
 	}
-	m := buildHistoryBars("es", PeriodMes, today, days, newPalette())
+	m := buildHistoryBars("es", histNav(""), PeriodMes, today, days, newPalette())
 	shown := 0
 	for _, r := range m.Rows {
 		if r.ShowLabel {
@@ -98,7 +98,7 @@ func TestHistoryBarsYearByMonth(t *testing.T) {
 		{Date: "2026-01-11", ProductionKwh: f64Ptr(30), ConsumptionKwh: f64Ptr(25)},
 		{Date: "2026-06-15", ProductionKwh: f64Ptr(40), ConsumptionKwh: f64Ptr(30)},
 	}
-	m := buildHistoryBars("es", PeriodAno, today, days, newPalette())
+	m := buildHistoryBars("es", histNav(""), PeriodAno, today, days, newPalette())
 	// Un grupo por mes con datos, ordenado (el handler pasa la ventana ya
 	// filtrada; aquí solo hay días de 2026).
 	if len(m.Rows) != 2 {
@@ -125,7 +125,7 @@ func TestYearHeatmapGeometry(t *testing.T) {
 	rows[10].ProductionKwh = f64Ptr(0)
 	rows[20].ProductionKwh = f64Ptr(20)
 
-	h := buildYearHeatmap("es", rows, today, newPalette(), heatProd)
+	h := buildYearHeatmap("es", histNav(""), rows, today, newPalette(), heatProd)
 	if len(h.Cells) != 40 {
 		t.Fatalf("celdas = %d (esperado 40)", len(h.Cells))
 	}
@@ -194,7 +194,7 @@ func TestHeatMetricValues(t *testing.T) {
 	}
 	// Con una sola fila y el valor de cada métrica, el nivel es el máximo.
 	for _, m := range []heatMetric{heatProd, heatCons, heatAuto} {
-		h := buildYearHeatmap("es", rows, today, newPalette(), m)
+		h := buildYearHeatmap("es", histNav(""), rows, today, newPalette(), m)
 		if h.Metric != m {
 			t.Fatalf("metric = %q", h.Metric)
 		}
@@ -208,7 +208,7 @@ func TestHeatMetricValues(t *testing.T) {
 }
 
 func TestYearHeatmapEmpty(t *testing.T) {
-	h := buildYearHeatmap("es", nil, time.Date(2026, 10, 23, 0, 0, 0, 0, time.Local), newPalette(), heatProd)
+	h := buildYearHeatmap("es", histNav(""), nil, time.Date(2026, 10, 23, 0, 0, 0, 0, time.Local), newPalette(), heatProd)
 	if len(h.Cells) != 0 {
 		t.Fatal("sin filas no hay celdas")
 	}
@@ -366,7 +366,7 @@ func historicoTestUI(t *testing.T) (*UI, *chi.Mux) {
 // que el bloque alterno de clase (rev-a/rev-b) y las animaciones se reinicien.
 func TestPeriodPatchBumpsRevision(t *testing.T) {
 	today := startOfDay(time.Now())
-	sel := buildPeriodSelector("es", PeriodMes, today, today, 3)
+	sel := buildPeriodSelector("es", histNav(""), PeriodMes, today, today, 3)
 	if len(sel.Tabs) != 4 {
 		t.Fatalf("tabs = %d", len(sel.Tabs))
 	}

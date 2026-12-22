@@ -94,26 +94,30 @@ type navEntry struct {
 	Path    string
 	Key     string // i18n key
 	IconKey string // activity | zap | battery | chart | car
+	// Exact marks an entry that is only active on its own path. The hub's
+	// per-site dashboard lives at /hub/{site}, which is a prefix of every
+	// other page of that site, so prefix matching would light it up always.
+	Exact bool
 }
 
 func navEntriesFor(chargerOn, bydOn, hubOn, hubOnly bool) []navEntry {
 	if hubOnly {
-		return []navEntry{{"/hub", "nav.hub", "grid"}}
+		return []navEntry{{Path: "/hub", Key: "nav.hub", IconKey: "grid"}}
 	}
 	items := []navEntry{
-		{"/", "nav.dashboard", "activity"},
-		{"/inversores", "nav.inversores", "zap"},
-		{"/bateria", "nav.bateria", "battery"},
-		{"/historico", "nav.historico", "chart"},
+		{Path: "/", Key: "nav.dashboard", IconKey: "activity"},
+		{Path: "/inversores", Key: "nav.inversores", IconKey: "zap"},
+		{Path: "/bateria", Key: "nav.bateria", IconKey: "battery"},
+		{Path: "/historico", Key: "nav.historico", IconKey: "chart"},
 	}
 	if chargerOn {
-		items = append(items, navEntry{"/cargador", "nav.cargador", "car"})
+		items = append(items, navEntry{Path: "/cargador", Key: "nav.cargador", IconKey: "car"})
 	}
 	if bydOn {
-		items = append(items, navEntry{"/coche", "nav.coche", "carSide"})
+		items = append(items, navEntry{Path: "/coche", Key: "nav.coche", IconKey: "carSide"})
 	}
 	if hubOn {
-		items = append(items, navEntry{"/hub", "nav.hub", "grid"})
+		items = append(items, navEntry{Path: "/hub", Key: "nav.hub", IconKey: "grid"})
 	}
 	return items
 }
@@ -143,6 +147,28 @@ func navIsActive(current, to string) bool {
 		return current == "/"
 	}
 	return strings.HasPrefix(current, to)
+}
+
+func navItemActive(current string, e navEntry) bool {
+	if e.Exact {
+		return current == e.Path
+	}
+	return navIsActive(current, e.Path)
+}
+
+// navEntriesForProps is the menu of the page being rendered. Inside a hub
+// detail view the very same entries point at that installation's pages within
+// the hub, plus a way back to the board.
+func navEntriesForProps(p pageProps) []navEntry {
+	if p.SiteBase == "" {
+		return navEntriesFor(p.ChargerOn, p.BydOn, p.HubOn, p.HubOnly)
+	}
+	items := []navEntry{
+		{Path: p.SiteBase, Key: "nav.dashboard", IconKey: "activity", Exact: true},
+		{Path: p.SiteBase + "/bateria", Key: "nav.bateria", IconKey: "battery"},
+		{Path: p.SiteBase + "/historico", Key: "nav.historico", IconKey: "chart"},
+	}
+	return append(items, navEntry{Path: "/hub", Key: "nav.hub", IconKey: "grid", Exact: true})
 }
 
 // ── Shell (AppLayout port) ──────────────────────────────────────────────
@@ -185,7 +211,7 @@ templ sidebar(p pageProps, collapsed bool) {
 		if collapsed {
 			@logo(p, true)
 			<nav class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
-				for _, item := range navEntriesFor(p.ChargerOn, p.BydOn, p.HubOn, p.HubOnly) {
+				for _, item := range navEntriesForProps(p) {
 					@iconNavLink(p, item)
 				}
 			</nav>
@@ -196,7 +222,7 @@ templ sidebar(p pageProps, collapsed bool) {
 		} else {
 			@logo(p, false)
 			<nav class="flex-1 space-y-1 overflow-y-auto p-3" aria-label={ T(p.Lang, "nav.dashboard") }>
-				for _, item := range navEntriesFor(p.ChargerOn, p.BydOn, p.HubOn, p.HubOnly) {
+				for _, item := range navEntriesForProps(p) {
 					@navSideLink(p, item)
 				}
 			</nav>
@@ -216,10 +242,10 @@ templ sidebar(p pageProps, collapsed bool) {
 
 templ navSideLink(p pageProps, item navEntry) {
 	{{ label := navLabel(p, item.Key) }}
-	<a href={ templ.URL(item.Path) } data-on:click__prevent={ navPatchExpr(item.Path) } aria-label={ label } class={ "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150", templ.KV("bg-surface-2 text-brand", navIsActive(p.Path, item.Path)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navIsActive(p.Path, item.Path)), templ.KV("vt-slide", navIsActive(p.Path, item.Path)), templ.KV("nav-in-down", navIsActive(p.Path, item.Path) && p.NavDir == "down"), templ.KV("nav-in-up", navIsActive(p.Path, item.Path) && p.NavDir == "up") }>
+	<a href={ templ.URL(item.Path) } data-on:click__prevent={ navPatchExpr(item.Path) } aria-label={ label } class={ "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150", templ.KV("bg-surface-2 text-brand", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)), templ.KV("nav-in-down", navItemActive(p.Path, item) && p.NavDir == "down"), templ.KV("nav-in-up", navItemActive(p.Path, item) && p.NavDir == "up") }>
 		@iconForNav(item.IconKey, "h-[18px] w-[18px] shrink-0")
 		<span class="flex-1">{ label }</span>
-		if navIsActive(p.Path, item.Path) {
+		if navItemActive(p.Path, item) {
 			<span class="vt-accent bg-brand-gradient absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full" style={ navShiftStyle(p) }></span>
 		}
 	</a>
@@ -227,7 +253,7 @@ templ navSideLink(p pageProps, item navEntry) {
 
 templ iconNavLink(p pageProps, item navEntry) {
 	{{ label := navLabel(p, item.Key) }}
-	<a href={ templ.URL(item.Path) } data-on:click__prevent={ navPatchExpr(item.Path) } aria-label={ label } class={ "group relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors", templ.KV("bg-surface-2 text-brand", navIsActive(p.Path, item.Path)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navIsActive(p.Path, item.Path)), templ.KV("vt-slide", navIsActive(p.Path, item.Path)), templ.KV("nav-in-down", navIsActive(p.Path, item.Path) && p.NavDir == "down"), templ.KV("nav-in-up", navIsActive(p.Path, item.Path) && p.NavDir == "up") }>
+	<a href={ templ.URL(item.Path) } data-on:click__prevent={ navPatchExpr(item.Path) } aria-label={ label } class={ "group relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors", templ.KV("bg-surface-2 text-brand", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)), templ.KV("nav-in-down", navItemActive(p.Path, item) && p.NavDir == "down"), templ.KV("nav-in-up", navItemActive(p.Path, item) && p.NavDir == "up") }>
 		@iconForNav(item.IconKey, "h-[18px] w-[18px]")
 		<span class="pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded-md border border-app bg-surface px-2 py-1 text-xs text-app group-hover:block">{ label }</span>
 	</a>
@@ -264,7 +290,7 @@ templ rail(p pageProps) {
 		<!--#nav-rail-->
 		@logo(p, true)
 		<nav class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
-			for _, item := range navEntriesFor(p.ChargerOn, p.BydOn, p.HubOn, p.HubOnly) {
+			for _, item := range navEntriesForProps(p) {
 				@iconNavLink(p, item)
 			}
 		</nav>
@@ -312,7 +338,7 @@ templ bottomNav(p pageProps) {
 	<nav data-nav="bottom" id="nav-bottom" class="fixed bottom-0 left-0 right-0 z-50 border-t border-app bg-surface/85 pb-safe backdrop-blur-[16px] md:hidden [view-transition-name:helios-nav]" aria-label={ T(p.Lang, "nav.dashboard") }>
 		<!--#nav-bottom-->
 		<div class="flex h-16 overflow-x-auto no-scrollbar">
-			for _, item := range navEntriesFor(p.ChargerOn, p.BydOn, p.HubOn, p.HubOnly) {
+			for _, item := range navEntriesForProps(p) {
 				@bottomNavItem(p, item)
 			}
 		</div>
@@ -321,7 +347,7 @@ templ bottomNav(p pageProps) {
 }
 
 templ bottomNavItem(p pageProps, item navEntry) {
-	{{ active := navIsActive(p.Path, item.Path) }}
+	{{ active := navItemActive(p.Path, item) }}
 	{{ label := navLabel(p, item.Key) }}
 	if active {
 		<a

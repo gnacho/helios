@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"helios-server/internal/db"
 	"helios-server/internal/install"
 	"helios-server/internal/solar"
 )
@@ -133,11 +134,119 @@ func (c *SiteClient) Day(ctx context.Context, date string) (solar.DaySeries, err
 // Topology reads the installation layout: inverters and batteries, which the
 // pages need to label the charts and size the battery.
 func (c *SiteClient) Topology(ctx context.Context) (install.Topology, error) {
-	var body struct {
-		Topology install.Topology `json:"topology"`
-	}
-	if err := c.getJSON(ctx, "/api/install", &body); err != nil {
+	in, err := c.Install(ctx)
+	if err != nil {
 		return install.Topology{}, err
 	}
-	return body.Topology, nil
+	return in.Topology, nil
+}
+
+// RemoteInstall is what the hub needs to know about how an installation is set
+// up: its layout and its energy prices. The prices matter because the euros and
+// the CO2 of a site must be computed with that site's tariffs, never with the
+// hub's own defaults.
+type RemoteInstall struct {
+	Topology install.Topology
+	Prices   solar.PriceConfig
+}
+
+// Install reads the installation description in one go.
+func (c *SiteClient) Install(ctx context.Context) (RemoteInstall, error) {
+	var body struct {
+		Topology    install.Topology `json:"topology"`
+		PriceImport float64          `json:"priceImportEur"`
+		PriceExport float64          `json:"priceExportEur"`
+		Co2PerKwh   float64          `json:"co2KgPerKwh"`
+	}
+	if err := c.getJSON(ctx, "/api/install", &body); err != nil {
+		return RemoteInstall{}, err
+	}
+	return RemoteInstall{
+		Topology: body.Topology,
+		Prices: solar.PriceConfig{
+			PriceImport: body.PriceImport,
+			PriceExport: body.PriceExport,
+			Co2PerKwh:   body.Co2PerKwh,
+		},
+	}, nil
+}
+
+// Kpis reads the consolidated figures of one day, already decorated by the
+// installation with its own prices.
+func (c *SiteClient) Kpis(ctx context.Context, date string) (solar.DayKpis, error) {
+	var k solar.DayKpis
+	if err := c.getJSON(ctx, "/api/solar/kpis?date="+url.QueryEscape(date), &k); err != nil {
+		return solar.DayKpis{}, err
+	}
+	return k, nil
+}
+
+// historyPage is how many days one read asks for. The endpoint refuses more
+// than a thousand, so this is its ceiling and not a guess.
+const historyPage = 1000
+
+// historySpanDays is how far back the hub asks for daily rows. An installation
+// does not publish when its records start, so the window is simply wide enough
+// for the year view and its previous-period comparison.
+const historySpanDays = 1095
+
+// History reads the daily rows of a window, following the pagination until the
+// site says there is nothing left. Dates are inclusive and both are required by
+// the endpoint.
+func (c *SiteClient) History(ctx context.Context, from, to string) ([]db.DailyRow, error) {
+	var rows []db.DailyRow
+	for offset := 0; ; offset += historyPage {
+		var body struct {
+			Total int              `json:"total"`
+			Days  []remoteDailyRow `json:"days"`
+		}
+		q := fmt.Sprintf("/api/solar/history?from=%s&to=%s&limit=%d&offset=%d",
+			url.QueryEscape(from), url.QueryEscape(to), historyPage, offset)
+		if err := c.getJSON(ctx, q, &body); err != nil {
+			return rows, err
+		}
+		for _, d := range body.Days {
+			rows = append(rows, d.row())
+		}
+		if len(body.Days) < historyPage {
+			return rows, nil
+		}
+	}
+}
+
+// HistoryWindow reads the widest window the hub asks for, ending today.
+func (c *SiteClient) HistoryWindow(ctx context.Context) ([]db.DailyRow, error) {
+	to := time.Now()
+	from := to.AddDate(0, 0, -historySpanDays)
+	return c.History(ctx, from.Format("2006-01-02"), to.Format("2006-01-02"))
+}
+
+// remoteDailyRow mirrors the camelCase payload of /api/solar/history, which is
+// not the snake_case shape db.DailyRow serialises to. The endpoint flattens the
+// optional figures to zero, so a day with no record and a day with a true zero
+// cannot be told apart here: whatever arrives is taken at face value.
+type remoteDailyRow struct {
+	Date                 string   `json:"date"`
+	ProductionKwh        *float64 `json:"productionKwh"`
+	SolisKwh             *float64 `json:"solisKwh"`
+	FoxKwh               *float64 `json:"foxKwh"`
+	ConsumptionKwh       *float64 `json:"consumptionKwh"`
+	GridImportKwh        *float64 `json:"gridImportKwh"`
+	GridExportKwh        *float64 `json:"gridExportKwh"`
+	BatteryChargedKwh    *float64 `json:"batteryChargedKwh"`
+	BatteryDischargedKwh *float64 `json:"batteryDischargedKwh"`
+}
+
+func (d remoteDailyRow) row() db.DailyRow {
+	return db.DailyRow{
+		Date:                 d.Date,
+		ProductionKwh:        d.ProductionKwh,
+		ConsumptionKwh:       d.ConsumptionKwh,
+		GridImportKwh:        d.GridImportKwh,
+		GridExportKwh:        d.GridExportKwh,
+		BatteryChargedKwh:    d.BatteryChargedKwh,
+		BatteryDischargedKwh: d.BatteryDischargedKwh,
+		SolisKwh:             d.SolisKwh,
+		FoxKwh:               d.FoxKwh,
+	}
 }
