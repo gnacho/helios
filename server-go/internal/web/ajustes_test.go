@@ -1,9 +1,11 @@
 package web
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -576,5 +578,82 @@ func TestAjustesTopologyGridUnitRoundTrip(t *testing.T) {
 	ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
 	if got := u.Install.Get().Grid.PowerUnit; got != "" {
 		t.Fatalf("unidad basura = %q (esperado vacío)", got)
+	}
+}
+
+// TestEntityRowsListsTheBatteryDetailEntities covers the other half of #341:
+// once cycles, health and temperature can be configured and are read on every
+// live tick, a list that calls itself "entidades que se leen" has to show them,
+// or the settings page lies by omission in the same way the cards used to lie
+// by invention.
+//
+// It also pins a defect found next to it: a second battery emits the role
+// battery_power_1, the exact switch in descKeyFor sent it to the default and
+// the extra pack's power entity was described as house consumption.
+func TestEntityRowsListsTheBatteryDetailEntities(t *testing.T) {
+	topo := install.Normalize(install.TopologyInput{
+		Inverters: []install.InverterInput{{Key: "solis", Name: "Solis", PowerID: "sensor.pv"}},
+		Batteries: []install.BatteryConfig{
+			{
+				Enabled: true, PowerID: "sensor.bat_p", SocID: "sensor.bat_soc",
+				CyclesID: "sensor.bat_cycles", HealthID: "sensor.bat_soh",
+				TemperatureID: "sensor.bat_temp",
+			},
+			{Enabled: true, PowerID: "sensor.bat2_p", SocID: "sensor.bat2_soc"},
+		},
+		Grid:        &install.GridConfig{Mode: "attrs", AttrsID: strPtr("sensor.scraper")},
+		Consumption: &install.ConsumptionConfig{PowerIDs: []string{"sensor.house_p"}},
+		Energy:      &install.EnergyConfig{},
+		Sun:         "sun.sun",
+	}, install.GenericTopology)
+
+	byEntity := map[string]string{}
+	for _, r := range entityRows(topo) {
+		byEntity[r.Entity] = r.Desc
+	}
+
+	for entity, want := range map[string]string{
+		"sensor.bat_cycles": "desc_battery_cycles",
+		"sensor.bat_soh":    "desc_battery_health",
+		"sensor.bat_temp":   "desc_battery_temperature",
+	} {
+		got, ok := byEntity[entity]
+		if !ok {
+			t.Fatalf("%s no aparece en la lista de entidades que se leen", entity)
+		}
+		if got != want {
+			t.Fatalf("%s descrito como %q, esperado %q", entity, got, want)
+		}
+	}
+
+	// La segunda batería lleva sufijo en el rol y no por eso es consumo.
+	if got := byEntity["sensor.bat2_p"]; got != "desc_battery_power" {
+		t.Fatalf("la potencia de la segunda batería se describe como %q, esperado desc_battery_power", got)
+	}
+	if got := byEntity["sensor.bat2_soc"]; got != "desc_solis_bateria_soc" {
+		t.Fatalf("el soc de la segunda batería se describe como %q", got)
+	}
+
+	// Y las tres descripciones existen en los tres idiomas. Medido sobre el
+	// fichero, no con T: al faltar una clave en un idioma T cae al siguiente y
+	// devuelve texto, así que preguntar por la traducción no puede detectar un
+	// hueco (comprobado borrando la clave china: T seguía respondiendo).
+	for _, lang := range []string{"es", "en", "zh-CN"} {
+		raw, err := os.ReadFile(filepath.Join("locales", lang, "translation.json"))
+		if err != nil {
+			t.Fatalf("%s: %v", lang, err)
+		}
+		var tree map[string]any
+		if err := json.Unmarshal(raw, &tree); err != nil {
+			t.Fatalf("%s: %v", lang, err)
+		}
+		ajustes, _ := tree["ajustes"].(map[string]any)
+		conn, _ := ajustes["connection"].(map[string]any)
+		for _, key := range []string{"desc_battery_cycles", "desc_battery_health", "desc_battery_temperature"} {
+			s, ok := conn[key].(string)
+			if !ok || strings.TrimSpace(s) == "" {
+				t.Fatalf("%s: falta ajustes.connection.%s", lang, key)
+			}
+		}
 	}
 }

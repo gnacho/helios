@@ -1,6 +1,7 @@
 package install
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 )
@@ -245,5 +246,64 @@ func TestValidateTopologyBatteryUnit(t *testing.T) {
 	}
 	if err := ValidateTopologyInput(TopologyInput{Batteries: []BatteryConfig{{PowerUnit: "vatios"}}}); err == nil {
 		t.Fatal("una unidad de batería inventada en lista debe rechazarse")
+	}
+}
+
+// Los tres IDs opcionales nuevos (#341) sobreviven al Normalize por la misma vía
+// que el resto de campos de BatteryConfig.
+func TestBatteryConfigNewEntityIDsRoundTrip(t *testing.T) {
+	cfg := TopologyInput{Battery: &BatteryConfig{
+		Enabled:       true,
+		PowerID:       "sensor.bat_potencia",
+		SocID:         "sensor.bat_soc",
+		CyclesID:      "sensor.bat_cycles",
+		HealthID:      "sensor.bat_soh",
+		TemperatureID: "sensor.bat_temp",
+	}}
+	out := Normalize(cfg, GenericTopology)
+	if out.Battery.CyclesID != "sensor.bat_cycles" || out.Battery.HealthID != "sensor.bat_soh" || out.Battery.TemperatureID != "sensor.bat_temp" {
+		t.Fatalf("IDs nuevos no llegaron: %+v", out.Battery)
+	}
+	if out.Battery.PowerID != "sensor.bat_potencia" {
+		t.Fatalf("powerId se perdió: %+v", out.Battery)
+	}
+}
+
+// Una config guardada sin los campos nuevos debe seguir cargando sin error y
+// dejar esos tres IDs vacíos (#341, retrocompatibilidad).
+func TestBatteryConfigLoadsWithoutNewFields(t *testing.T) {
+	raw := `{"enabled":true,"powerId":"sensor.bat_potencia","socId":"sensor.bat_soc","capacityKwh":5}`
+	var b BatteryConfig
+	if err := json.Unmarshal([]byte(raw), &b); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if b.PowerID != "sensor.bat_potencia" || b.SocID != "sensor.bat_soc" {
+		t.Fatalf("campos legacy: %+v", b)
+	}
+	if b.CyclesID != "" || b.HealthID != "" || b.TemperatureID != "" {
+		t.Fatalf("los campos nuevos deben quedar vacíos en configs antiguas: %+v", b)
+	}
+}
+
+// Los IDs de ciclos/salud/temperatura deben suscribirse en HAOS para que el
+// estado esté en la caché y pueda leerse (#341).
+func TestLiveEntitiesSubscribesBatteryDetailIDs(t *testing.T) {
+	s := NewStore()
+	topo := s.Get()
+	topo.Batteries = []BatteryConfig{{
+		Enabled: true, PowerID: "sensor.bat_potencia", StateID: "sensor.bat_state", SocID: "sensor.bat_soc",
+		CyclesID: "sensor.bat_cycles", HealthID: "sensor.bat_soh", TemperatureID: "sensor.bat_temp",
+	}}
+	topo.Battery = topo.Batteries[0]
+	s.Set(topo)
+
+	set := map[string]bool{}
+	for _, id := range s.LiveEntities() {
+		set[id] = true
+	}
+	for _, want := range []string{"sensor.bat_cycles", "sensor.bat_soh", "sensor.bat_temp"} {
+		if !set[want] {
+			t.Fatalf("falta %s en liveEntities", want)
+		}
 	}
 }

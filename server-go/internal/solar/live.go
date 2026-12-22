@@ -41,13 +41,18 @@ type SunData struct {
 }
 
 type LiveData struct {
-	Production     float64        `json:"production"`
-	Consumption    *float64       `json:"consumption"`
-	RespaldoKw     float64        `json:"respaldoKw"`
-	NoRespaldadaKw float64        `json:"noRespaldadaKw"`
-	BatteryPower   float64        `json:"batteryPower"`
-	BatteryStatus  string         `json:"batteryStatus"`
-	Soc            float64        `json:"soc"`
+	Production     float64  `json:"production"`
+	Consumption    *float64 `json:"consumption"`
+	RespaldoKw     float64  `json:"respaldoKw"`
+	NoRespaldadaKw float64  `json:"noRespaldadaKw"`
+	BatteryPower   float64  `json:"batteryPower"`
+	BatteryStatus  string   `json:"batteryStatus"`
+	Soc            float64  `json:"soc"`
+	// Optional battery detail readings (#341). Nil means "not configured or
+	// not readable": the card is hidden instead of showing a fabricated value.
+	Cycles         *float64       `json:"cycles"`
+	Health         *float64       `json:"health"`
+	Temperature    *float64       `json:"temperature"`
 	Grid           *float64       `json:"grid"`
 	Solis          float64        `json:"solis"`
 	Fox            float64        `json:"fox"`
@@ -151,6 +156,24 @@ func entityNum(haReader HAReader, id string, divisor float64) float64 {
 		return 0
 	}
 	return Num(st.State) / divisor
+}
+
+// entityNumIfAvailable reads a numeric entity and returns nil when it is not
+// configured or cannot be read (unavailable/unknown), so callers can hide the
+// card instead of showing a fabricated zero (#341).
+func entityNumIfAvailable(haReader HAReader, id string, divisor float64) *float64 {
+	if id == "" {
+		return nil
+	}
+	st, ok := haReader.GetState(id)
+	if isDown(st, ok) {
+		return nil
+	}
+	if divisor == 0 {
+		divisor = 1
+	}
+	v := Num(st.State) / divisor
+	return &v
 }
 
 func inverterPowerKw(haReader HAReader, inv install.Inverter) float64 {
@@ -278,6 +301,19 @@ func (s *Solar) ComputeLive(haReader HAReader) LiveData {
 		} else {
 			soc = socSum / float64(socCount)
 		}
+	}
+
+	// Optional battery detail readings (#341): the first enabled battery feeds
+	// the hero card. Nil when unconfigured or unreadable, so the card hides.
+	var batCycles, batHealth, batTemp *float64
+	for _, b := range t.BatteryList() {
+		if !b.Enabled {
+			continue
+		}
+		batCycles = entityNumIfAvailable(haReader, b.CyclesID, 1)
+		batHealth = entityNumIfAvailable(haReader, b.HealthID, 1)
+		batTemp = entityNumIfAvailable(haReader, b.TemperatureID, 1)
+		break
 	}
 
 	sunState, _ := haReader.GetState(t.Sun)
@@ -429,6 +465,9 @@ func (s *Solar) ComputeLive(haReader HAReader) LiveData {
 		BatteryPower:   Round3(batteryPower),
 		BatteryStatus:  batteryStatus,
 		Soc:            Round1(soc),
+		Cycles:         batCycles,
+		Health:         batHealth,
+		Temperature:    batTemp,
 		Grid:           gridPtr,
 		Solis:          Round3(inv0.Kw),
 		Fox:            Round3(inv1.Kw),
