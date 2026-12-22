@@ -1202,3 +1202,52 @@ func TestHubSiteCargadorImageKeepsReadOnly(t *testing.T) {
 		}
 	}
 }
+
+// TestChargerHistoryTellsEmptyApartFromZero: the house has months of charger
+// rows and a week where the car was never plugged in. Saying "no history yet,
+// it builds up day by day" there is wrong twice: the history exists, and the
+// sentence promises something that already happened.
+func TestChargerHistoryTellsEmptyApartFromZero(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	day := func(n int) string { return time.Now().AddDate(0, 0, -n).Format("2006-01-02") }
+	mux := solarSiteMux()
+	mux.HandleFunc("/api/charger/state", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"active":true,"chargers":[{"key":"main","name":"Coche","charging":false,"connected":false}]}`))
+	})
+	mux.HandleFunc("/api/charger/day", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"date":"2026-12-22","points":[],"day_kwh":0,"total_kwh":504.7}`))
+	})
+	// Days on record for the whole week, every one of them at zero.
+	rows := ""
+	for i := 1; i <= 6; i++ {
+		if rows != "" {
+			rows += ","
+		}
+		rows += `{"date":"` + day(i) + `","kwh":0,"pvKwh":0}`
+	}
+	mux.HandleFunc("/api/charger/history", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"from":"","to":"","days":[` + rows + `],"times":{}}`))
+	})
+	site := httptest.NewServer(mux)
+	defer site.Close()
+	if _, err := u.HubSites.Create(hub.SaveInput{
+		Name: "Casa", URL: site.URL, Token: "hx_a_b", Enabled: true,
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	rec := ajustesGetPath(t, r, cookie, "/hub/casa/cargador")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cargador: status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "No hubo cargas en este periodo") {
+		t.Errorf("una semana con días a cero debería decir que no hubo cargas")
+	}
+	if strings.Contains(body, "Sin histórico todavía") {
+		t.Errorf("hay días registrados: no puede decir que no hay histórico")
+	}
+}

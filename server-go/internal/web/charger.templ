@@ -143,7 +143,11 @@ templ chgSingle(v chargerView, s *chgSingleView) {
 			<div class="px-1">
 				if !s.HistHasData {
 					<div class="flex h-[220px] items-center justify-center px-6 text-center text-sm text-faint">
-						{ T(v.Lang, "cargador.noHistory") }
+						if s.HistHasRows {
+							{ T(v.Lang, "cargador.noChargingInPeriod") }
+						} else {
+							{ T(v.Lang, "cargador.noHistory") }
+						}
 					</div>
 				} else {
 					<div id={ "chg-hist-" + s.Key + "-" + string(s.Period) } class="w-full">

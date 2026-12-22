@@ -194,6 +194,7 @@
     "historyHint": "每根柱子是当天的充电量，分为太阳能（绿）和电网电池（蓝）。",
     "historyAria": "充电电量历史",
     "noHistory": "还没有历史记录。会逐日积累。",
+    "noChargingInPeriod": "此期间没有充电。",
     "charged": "已充",
     "avgDay": "日均",
     "fromSolar": "太阳能",

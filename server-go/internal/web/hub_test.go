@@ -437,3 +437,23 @@ func TestBoardDrawsTheDayChartOfEachSite(t *testing.T) {
 		}
 	}
 }
+
+// TestAWindowWithoutDaysIsNotZero: a site set up today has no consolidated day
+// yet, and printing 0,0 for its week says the roof produces nothing, right
+// beside a live chart showing it producing. The payload already tells the two
+// apart with days_with_data, so the card has to as well.
+func TestAWindowWithoutDaysIsNotZero(t *testing.T) {
+	empty := hub.Window{From: "2026-12-16", To: "2026-12-22", ProductionKwh: 0, DaysWithData: 0}
+	if got := fmtWindowEnergy("es", empty); got != "-" {
+		t.Errorf("ventana sin días = %q, esperado un guión", got)
+	}
+	// A window that really did produce nothing over days it has on record is a
+	// different fact and keeps its zero.
+	zero := hub.Window{From: "2026-12-16", To: "2026-12-22", ProductionKwh: 0, DaysWithData: 6}
+	if got := fmtWindowEnergy("es", zero); got != "0,0" {
+		t.Errorf("ventana con días a cero = %q, esperado 0,0", got)
+	}
+	if got := fmtWindowEnergy("es", hub.Window{ProductionKwh: 22.91, DaysWithData: 6}); got != "22,9" {
+		t.Errorf("ventana con datos = %q", got)
+	}
+}

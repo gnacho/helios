@@ -148,6 +148,18 @@ type hubSpark struct {
 // Las medidas del viewBox. El SVG se estira al ancho de su columna.
 const hubSparkW, hubSparkH = 220.0, 72.0
 
+// fmtWindowEnergy prints the energy of a window, or a dash when the window has
+// no days on record. A freshly installed site has nothing to average yet, and
+// printing 0,0 there reads as "this roof produces nothing", right next to a
+// live chart showing it producing: the two statements contradicted each other
+// on the same card.
+func fmtWindowEnergy(lang string, w hub.Window) string {
+	if w.DaysWithData == 0 {
+		return "-"
+	}
+	return fmtEnergy(lang, w.ProductionKwh)
+}
+
 func buildHubSpark(w hub.Window) hubSpark {
 	if len(w.Daily) < 2 {
 		return hubSpark{}

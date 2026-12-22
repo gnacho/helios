@@ -194,6 +194,7 @@
     "historyHint": "Cada barra es la energía cargada ese día, partida en solar (verde) y red y batería (azul).",
     "historyAria": "Histórico de energía cargada",
     "noHistory": "Sin histórico todavía. Se va acumulando día a día.",
+    "noChargingInPeriod": "No hubo cargas en este periodo.",
     "charged": "Cargado",
     "avgDay": "Media diaria",
     "fromSolar": "De solar",

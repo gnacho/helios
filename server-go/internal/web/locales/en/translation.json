@@ -194,6 +194,7 @@
     "historyHint": "Each bar is the energy charged that day, split into solar (green) and grid & battery (blue).",
     "historyAria": "Charged energy history",
     "noHistory": "No history yet. It builds up day by day.",
+    "noChargingInPeriod": "No charging in this period.",
     "charged": "Charged",
     "avgDay": "Daily average",
     "fromSolar": "From solar",
