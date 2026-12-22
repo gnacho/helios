@@ -826,6 +826,9 @@ type historicoView struct {
 	ChartTitle string
 	IsDay      bool
 	Empty      bool
+	// EmptyDetail is the sentence under the empty state, resolved from the
+	// reason the period is empty rather than a single fixed string (#339).
+	EmptyDetail string
 
 	Selector periodSelectorView
 	Rev      string // revisión (periodo+ancla): fuerza recrear el DOM parcheado
@@ -952,6 +955,38 @@ func (u *UI) buildHistoricoView(r *http.Request) historicoView {
 	return buildHistorico(lang, p, newPalette(), histQueryFrom(r, startOfDay(time.Now())), u.localHistSource())
 }
 
+// emptyDetail explains why a period has nothing in it. The sentence used to be
+// a single translation string with "marzo de 2023" written inside it, so every
+// installation was told it started recording on one particular roof's date, and
+// a period in the past was told there are no records for future dates (#339).
+//
+// There are three different reasons and they deserve three different answers:
+// the period is older than the first record, the period has not happened yet,
+// or the period sits inside the recorded range and is simply a gap.
+func emptyDetail(lang string, period Period, anchor, today time.Time, hist []db.DailyRow) string {
+	start, end := periodWindow(period, anchor)
+
+	if start.After(today) {
+		return T(lang, "historico.emptyDetailFuture")
+	}
+
+	first := ""
+	for _, r := range hist {
+		if first == "" || r.Date < first {
+			first = r.Date
+		}
+	}
+	if first == "" {
+		return T(lang, "historico.emptyDetailNoData")
+	}
+	if end.Format("2006-01-02") < first {
+		if d, err := time.ParseInLocation("2006-01-02", first, time.Local); err == nil {
+			return T(lang, "historico.emptyDetailBefore", map[string]string{"date": fmtFullDate(lang, d)})
+		}
+	}
+	return T(lang, "historico.emptyDetailGap")
+}
+
 // buildHistorico assembles the histórico page from a query and a source.
 func buildHistorico(lang string, p pageProps, pal Palette, hq histQuery, src histSource) historicoView {
 	// The prefix of every link on the page comes from the frame itself: an
@@ -976,6 +1011,7 @@ func buildHistorico(lang string, p pageProps, pal Palette, hq histQuery, src his
 	days := rowsInWindow(period, anchor, hist)
 	v.Empty = len(days) == 0
 	if v.Empty {
+		v.EmptyDetail = emptyDetail(lang, period, anchor, today, hist)
 		return v
 	}
 
