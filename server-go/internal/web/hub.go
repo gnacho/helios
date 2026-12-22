@@ -2,16 +2,19 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"helios-server/internal/auth"
 	"helios-server/internal/hub"
+	"helios-server/internal/solar"
 )
 
 // /hub is the aggregated view: one card per installation, painted from what
@@ -19,9 +22,12 @@ import (
 // board that refills on the next request.
 
 type hubCardView struct {
-	ID         string
-	Name       string
-	URL        string
+	ID   string
+	Name string
+	URL  string
+	// Detail is the hub's own page for this installation, empty when the hub
+	// cannot read it (a push site has no token to query with).
+	Detail     string
 	IsPush     bool
 	Color      string
 	State      string
@@ -34,7 +40,173 @@ type hubCardView struct {
 	Live       *hub.Live
 	D7         hub.Window
 	D30        hub.Window
+	Spark      hubSpark
+	Day        DayChartModel
+	HasDay     bool
 	LastUpdate string
+}
+
+// hubDayTTL is how long the day series of an installation is reused. The series
+// has one point every five minutes, so a minute of reuse cannot show anything
+// older than the installation itself has.
+const hubDayTTL = time.Minute
+
+type hubDayEntry struct {
+	at   time.Time
+	date string
+	pts  []solar.DayPoint
+}
+
+// hubDayCache is keyed by the installation address: two sites never share an
+// entry and a changed address invalidates by itself.
+var hubDayCache = struct {
+	mu      sync.Mutex
+	entries map[string]hubDayEntry
+}{entries: map[string]hubDayEntry{}}
+
+// hubDayPoints reads today's curve from one installation. A failure is not an
+// error here: the board is an aggregate and a site that cannot answer keeps its
+// figures, it just loses the chart.
+func hubDayPoints(ctx context.Context, t hub.Target) []solar.DayPoint {
+	today := solar.TodayStr()
+	hubDayCache.mu.Lock()
+	e, ok := hubDayCache.entries[t.URL]
+	hubDayCache.mu.Unlock()
+	if ok && e.date == today && time.Since(e.at) < hubDayTTL {
+		return e.pts
+	}
+	s, err := hub.NewSiteClient(t.URL, t.Token).Day(ctx, today)
+	if err != nil {
+		return nil
+	}
+	hubDayCache.mu.Lock()
+	hubDayCache.entries[t.URL] = hubDayEntry{at: time.Now(), date: today, pts: s.Points}
+	hubDayCache.mu.Unlock()
+	return s.Points
+}
+
+// hubDaySeries reads every installation at once. Doing it one after another
+// would add up the timeouts of all of them, and the board would be as slow as
+// the sum of its sites instead of as slow as the slowest one.
+func hubDaySeries(ctx context.Context, cards []hub.Card) map[string][]solar.DayPoint {
+	out := map[string][]solar.DayPoint{}
+	var (
+		mu sync.Mutex
+		wg sync.WaitGroup
+	)
+	for _, c := range cards {
+		if c.Target.IsPush() || c.Summary == nil {
+			continue
+		}
+		wg.Add(1)
+		go func(t hub.Target) {
+			defer wg.Done()
+			pts := hubDayPoints(ctx, t)
+			if len(pts) == 0 {
+				return
+			}
+			mu.Lock()
+			out[t.ID] = pts
+			mu.Unlock()
+		}(c.Target)
+	}
+	wg.Wait()
+	return out
+}
+
+// hubBoardSignals declares the series the board's charts read. The chart binds
+// each series to $chart.total and $chart.consumo, which on an installation come
+// with its dashboard signals; the board has to declare them itself or every
+// series would be bound to a signal that does not exist. They are the defaults
+// of the panel: production and consumption on, inverters off (the board does
+// not draw them, so it does not declare them either).
+func hubBoardSignals() string { return `{"chart":{"total":true,"consumo":true}}` }
+
+// nowMinLocal is the minute of the day the "now" marker is drawn at. The board
+// has no live reading of its own to take it from, and an installation reporting
+// from another timezone would need the contract to carry it.
+func nowMinLocal() int {
+	n := time.Now()
+	return n.Hour()*60 + n.Minute()
+}
+
+// hubSpark is the small chart each installation shows on the board, the same
+// production-against-consumption reading as the app's own panel but drawn from
+// what already travels in the contract: the daily points of the 7-day window.
+// Nothing new is asked of the installation.
+type hubSpark struct {
+	Has      bool
+	Days     int
+	ProdPath string
+	ConsPath string
+	// PeakKwh is the top of the scale, which the two curves share. Scaling
+	// each one to its own maximum would draw a site that barely produces the
+	// same as one that covers everything it spends.
+	PeakKwh float64
+}
+
+// Las medidas del viewBox. El SVG se estira al ancho de su columna.
+const hubSparkW, hubSparkH = 220.0, 72.0
+
+func buildHubSpark(w hub.Window) hubSpark {
+	if len(w.Daily) < 2 {
+		return hubSpark{}
+	}
+	prod := make([]float64, len(w.Daily))
+	cons := make([]float64, len(w.Daily))
+	peak := 0.0
+	for i, p := range w.Daily {
+		prod[i], cons[i] = p.ProductionKwh, p.ConsumptionKwh
+		peak = math.Max(peak, math.Max(p.ProductionKwh, p.ConsumptionKwh))
+	}
+	if peak <= 0 {
+		// Días a cero son un dato: la tarjeta dice que no hay nada que pintar
+		// en vez de dibujar dos rectas pegadas al suelo que parecen una avería.
+		return hubSpark{}
+	}
+	return hubSpark{
+		Has:      true,
+		Days:     len(w.Daily),
+		ProdPath: sparkArea(prod, peak, hubSparkW, hubSparkH),
+		ConsPath: sparkLine(cons, peak, hubSparkW, hubSparkH),
+		PeakKwh:  roundTo(peak, 1),
+	}
+}
+
+// sparkPoints projects a series onto the viewBox against a scale given from
+// outside, which is what lets two series share it.
+func sparkPoints(values []float64, peak, w, h float64) []cpoint {
+	if peak <= 0 {
+		peak = 1
+	}
+	pts := make([]cpoint, len(values))
+	for i, v := range values {
+		x := 2 + float64(i)/(float64(len(values))-1)*(w-4)
+		y := 2 + (1-v/peak)*(h-4)
+		pts[i] = cpoint{x, y}
+	}
+	return pts
+}
+
+// monotoneLine, not monotonePath: the latter cuts the stroke wherever two
+// points are further apart in x than one five-minute sample, which is right
+// for the intraday curves and useless here. With one point per day it emitted
+// nothing but MoveTo commands and the curve simply did not show.
+func sparkLine(values []float64, peak, w, h float64) string {
+	if len(values) < 2 {
+		return ""
+	}
+	return monotoneLine(sparkPoints(values, peak, w, h))
+}
+
+func sparkArea(values []float64, peak, w, h float64) string {
+	if len(values) < 2 {
+		return ""
+	}
+	pts := sparkPoints(values, peak, w, h)
+	base := h - 2
+	return fmt.Sprintf("%s L %.2f %.2f L %.2f %.2f Z",
+		monotoneLine(pts), pts[len(pts)-1].x, base, pts[0].x, base)
 }
 
 type hubView struct {
@@ -80,11 +252,15 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	v.Empty = len(cards) == 0
+	days := hubDaySeries(r.Context(), cards)
 	for _, c := range cards {
 		card := hubCardView{
 			ID: c.Target.ID, Name: c.Target.Name, URL: c.Target.LinkURL(),
 			IsPush: c.Target.IsPush(),
 			Color:  c.Target.Color, State: c.State, Error: c.Err,
+		}
+		if !c.Target.IsPush() {
+			card.Detail = "/hub/" + siteKey(c.Target)
 		}
 		switch c.State {
 		case hub.StateOK:
@@ -105,6 +281,16 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 			card.Live = c.Summary.Live
 			card.D7 = c.Summary.WindowFor("7")
 			card.D30 = c.Summary.WindowFor("30")
+			card.Spark = buildHubSpark(card.D7)
+			// The same chart the installation's own panel draws, built
+			// from its own series: no inverter curves, which on the panel
+			// start switched off anyway, so what is shown here is exactly
+			// its default reading.
+			if pts := days[c.Target.ID]; len(pts) > 0 {
+				card.Day = BuildDayChart(lang, pts, nowMinLocal(), nil, nil)
+				card.Day.UID = "-" + c.Target.ID
+				card.HasDay = true
+			}
 			if c.Summary.Today != nil {
 				card.HasToday = true
 				card.Today = *c.Summary.Today

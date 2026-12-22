@@ -153,13 +153,32 @@ func histBarY(v, max float64) float64 {
 }
 
 func histURL(p Period, anchor time.Time) string {
+	return histNav("").url(p, anchor)
+}
+
+// histNav prefixes the histórico navigation. Empty is an installation looking
+// at itself; a hub detail view sets it to /hub/{site}, so clicking a period, a
+// bar or a heatmap cell keeps reading that same installation instead of falling
+// back to the hub's own (empty) data.
+type histNav string
+
+func (n histNav) url(p Period, anchor time.Time) string {
 	// #grafico: al cambiar de periodo la página no salta arriba, aterriza en
 	// la tarjeta que cambia (el navegador hace scroll al ancla).
-	return "/historico?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02") + "#grafico"
+	return string(n) + "/historico?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02") + "#grafico"
+}
+
+func (n histNav) patch(p Period, a time.Time, cur string) string {
+	return "@get('" + string(n) + "/ui/historico?period=" + string(p) +
+		"&anchor=" + a.Format("2006-01-02") + cur + "')"
+}
+
+func (n histNav) heatDay(date string) string {
+	return "@get('" + string(n) + "/ui/heat-day?date=" + date + "')"
 }
 
 // buildHistoryBars ports the HistoryChart branches for semana/mes/ano.
-func buildHistoryBars(lang string, p Period, today time.Time, days []db.DailyRow, pal Palette) histBarsModel {
+func buildHistoryBars(lang string, nav histNav, p Period, today time.Time, days []db.DailyRow, pal Palette) histBarsModel {
 	m := histBarsModel{
 		Lang:        lang,
 		PlotRightX:  histW - histSideR,
@@ -194,7 +213,7 @@ func buildHistoryBars(lang string, p Period, today time.Time, days []db.DailyRow
 			first := time.Date(dt.Year(), dt.Month(), 1, 0, 0, 0, 0, time.Local)
 			g := byMonth[first]
 			if g == nil {
-				g = &group{date: first, label: monthName(lang, dt.Month(), true), href: histURL(PeriodMes, first)}
+				g = &group{date: first, label: monthName(lang, dt.Month(), true), href: nav.url(PeriodMes, first)}
 				byMonth[first] = g
 			}
 			g.prod += derefF(d.ProductionKwh)
@@ -215,7 +234,7 @@ func buildHistoryBars(lang string, p Period, today time.Time, days []db.DailyRow
 			groups = append(groups, group{
 				date:    dt,
 				label:   weekdayNarrow(lang, dt.Weekday()) + " " + strconv.Itoa(dt.Day()),
-				href:    histURL(PeriodDia, dt),
+				href:    nav.url(PeriodDia, dt),
 				prod:    prod,
 				cons:    derefF(d.ConsumptionKwh),
 				autoSum: dailyAutoconsumo(d) * prod,
@@ -312,7 +331,11 @@ func buildHistoryBars(lang string, p Period, today time.Time, days []db.DailyRow
 // ── Year heatmap (YearHeatmap.tsx) ──────────────────────────────────────
 
 type heatCell struct {
-	Date    string // YYYY-MM-DD, for the day chip
+	Date string // YYYY-MM-DD, for the day chip
+	// Click is the Datastar expression that opens the day popover. It is
+	// precomputed because it carries the navigation prefix: inside the hub
+	// the popover must ask the installation being shown, not the hub.
+	Click   string
 	X, Y    float64
 	Level   int // 0..4
 	IsToday bool
@@ -353,7 +376,7 @@ type heatModel struct {
 // buildYearHeatmap ports YearHeatmap.tsx: GitHub-style 53x7 grid of the last
 // 365 days. Level = min(4, max(1, ceil(kwh/max*4))), like the TS: zero days
 // render at the faintest amber, never empty.
-func buildYearHeatmap(lang string, rows []db.DailyRow, today time.Time, pal Palette, metric heatMetric) heatModel {
+func buildYearHeatmap(lang string, nav histNav, rows []db.DailyRow, today time.Time, pal Palette, metric heatMetric) heatModel {
 	m := heatModel{
 		Width:   heatLeft + heatCols*heatPitch,
 		Height:  heatTop + 7*heatPitch - heatGap + 4 + heatTipH + 2,
@@ -429,7 +452,8 @@ func buildYearHeatmap(lang string, rows []db.DailyRow, today time.Time, pal Pale
 			Y:        heatTop + float64(row)*heatPitch,
 			Level:    level,
 			IsToday:  sameDay(dt, today),
-			Href:     histURL(PeriodDia, dt),
+			Href:     nav.url(PeriodDia, dt),
+			Click:    heatCellClick(nav, d.Date),
 			Aria:     T(lang, metric.ariaKey(), map[string]string{"date": fmtDayMonthLong(lang, dt), "kwh": fmtEnergy(lang, kwh)}),
 			Tip:      tip,
 			TipX:     tipX,
@@ -672,12 +696,12 @@ type periodSelectorView struct {
 	PatchToday string
 }
 
-func buildPeriodSelector(lang string, period Period, anchor, today time.Time, rev int) periodSelectorView {
+func buildPeriodSelector(lang string, nav histNav, period Period, anchor, today time.Time, rev int) periodSelectorView {
 	v := periodSelectorView{
 		Lang:      lang,
-		PrevURL:   histURL(period, shiftAnchor(period, anchor, -1)),
-		NextURL:   histURL(period, shiftAnchor(period, anchor, 1)),
-		TodayURL:  histURL(period, initialAnchor(period, today)),
+		PrevURL:   nav.url(period, shiftAnchor(period, anchor, -1)),
+		NextURL:   nav.url(period, shiftAnchor(period, anchor, 1)),
+		TodayURL:  nav.url(period, initialAnchor(period, today)),
 		Label:     periodNavLabel(period, anchor, lang),
 		CanNext:   canGoNext(period, anchor, today),
 		IsCurrent: isCurrentPeriod(period, anchor, today),
@@ -693,14 +717,14 @@ func buildPeriodSelector(lang string, period Period, anchor, today time.Time, re
 		v.Tabs = append(v.Tabs, periodTabView{
 			Key:    string(p),
 			Label:  T(lang, "historico.periods."+string(p)),
-			URL:    histURL(p, a),
+			URL:    nav.url(p, a),
 			Active: p == period,
-			Patch:  historicoPatchExpr(p, a, cur),
+			Patch:  nav.patch(p, a, cur),
 		})
 	}
-	v.PatchPrev = historicoPatchExpr(period, shiftAnchor(period, anchor, -1), cur)
-	v.PatchNext = historicoPatchExpr(period, shiftAnchor(period, anchor, 1), cur)
-	v.PatchToday = historicoPatchExpr(period, initialAnchor(period, today), cur)
+	v.PatchPrev = nav.patch(period, shiftAnchor(period, anchor, -1), cur)
+	v.PatchNext = nav.patch(period, shiftAnchor(period, anchor, 1), cur)
+	v.PatchToday = nav.patch(period, initialAnchor(period, today), cur)
 	return v
 }
 
@@ -716,7 +740,7 @@ func revClass(rev int) string {
 // historicoPatchExpr is the Datastar call that swaps the body in place (no page
 // reload, so the scroll never jumps); the href stays as the no-JS fallback.
 func historicoPatchExpr(p Period, a time.Time, cur string) string {
-	return "@get('/ui/historico?period=" + string(p) + "&anchor=" + a.Format("2006-01-02") + cur + "')"
+	return histNav("").patch(p, a, cur)
 }
 
 // buildHistKpis ports the 5 KPI cards with their delta chips.
@@ -841,6 +865,83 @@ func (u *UI) handleHistoricoPatch(w http.ResponseWriter, r *http.Request) {
 	_ = gen.PatchElementTempl(historicoBody(v), datastar.WithSelectorID("hist-body"), datastar.WithModeOuter())
 }
 
+// histSource is where the histórico page reads from. An installation fills it
+// from its own database and Home Assistant; the hub fills it from a remote
+// installation over its API. The page itself never knows the difference, which
+// is what stops the two from drifting apart.
+//
+// Prices belong here on purpose: the euros and the CO2 of an installation must
+// be computed with that installation's tariffs, not with the hub's.
+type histSource struct {
+	Hist   []db.DailyRow
+	Prices solar.PriceConfig
+	// Kpis returns the consolidated figures of a day, false when they are
+	// not available (no Home Assistant, or a site that refuses the read).
+	Kpis func(date string) (solar.DayKpis, bool)
+	// Series returns the 5-minute curve of a day, false when unavailable.
+	Series func(date string) (solar.DaySeries, bool)
+}
+
+// histQuery is the part of the request that chooses what to show.
+type histQuery struct {
+	Period     Period
+	Anchor     time.Time
+	RevNum     int
+	HeatMetric string
+}
+
+// histQueryFrom reads the period navigation out of the query string, falling
+// back to the current week when anything is missing or malformed.
+func histQueryFrom(r *http.Request, today time.Time) histQuery {
+	q := histQuery{Period: PeriodSemana, HeatMetric: heatMetricOf(r)}
+	if ps, ok := periodOf(r.URL.Query().Get("period")); ok {
+		q.Period = ps
+	}
+	q.RevNum, _ = strconv.Atoi(r.URL.Query().Get("rev"))
+	q.Anchor = initialAnchor(q.Period, today)
+	if a, err := time.ParseInLocation("2006-01-02", r.URL.Query().Get("anchor"), time.Local); err == nil {
+		q.Anchor = startOfDay(a)
+	}
+	return q
+}
+
+// localHistSource reads the histórico from this installation.
+func (u *UI) localHistSource() histSource {
+	src := u.localDaySource()
+	if u.DB != nil {
+		src.Hist = u.dailyHistory()
+	}
+	return src
+}
+
+// localDaySource is the same source without the daily history, for the callers
+// that only need one day: reading years of rows for a hover chip would be a
+// waste of a query.
+func (u *UI) localDaySource() histSource {
+	src := histSource{Prices: u.Prices}
+	src.Kpis = func(date string) (solar.DayKpis, bool) {
+		if u.Solar == nil || u.HA == nil {
+			return solar.DayKpis{}, false
+		}
+		k, err := u.Solar.GetKpis(u.HA, date, u.Prices)
+		if err != nil {
+			return solar.DayKpis{}, false
+		}
+		return k, true
+	}
+	src.Series = func(date string) (solar.DaySeries, bool) {
+		if u.Solar == nil || u.HA == nil {
+			return solar.DaySeries{}, false
+		}
+		s, err := u.Solar.GetDaySeries(u.HA, date)
+		if err != nil {
+			return solar.DaySeries{}, false
+		}
+		return s, true
+	}
+	return src
+}
+
 // buildHistoricoView gathers everything the histórico page needs.
 func (u *UI) buildHistoricoView(r *http.Request) historicoView {
 	userID, _ := auth.UserIDFrom(r.Context())
@@ -848,34 +949,30 @@ func (u *UI) buildHistoricoView(r *http.Request) historicoView {
 	p := u.baseProps(r, userID, "/historico", "")
 	p.Title = T(lang, "nav.historico")
 
-	pal := newPalette()
+	return buildHistorico(lang, p, newPalette(), histQueryFrom(r, startOfDay(time.Now())), u.localHistSource())
+}
+
+// buildHistorico assembles the histórico page from a query and a source.
+func buildHistorico(lang string, p pageProps, pal Palette, hq histQuery, src histSource) historicoView {
+	// The prefix of every link on the page comes from the frame itself: an
+	// installation has none, a hub detail view carries /hub/{site}.
+	nav := histNav(p.SiteBase)
 	today := startOfDay(time.Now())
-	period := PeriodSemana
-	if ps, ok := periodOf(r.URL.Query().Get("period")); ok {
-		period = ps
-	}
-	revNum, _ := strconv.Atoi(r.URL.Query().Get("rev"))
-	anchor := initialAnchor(period, today)
-	if a, err := time.ParseInLocation("2006-01-02", r.URL.Query().Get("anchor"), time.Local); err == nil {
-		anchor = startOfDay(a)
-	}
+	period, anchor, revNum := hq.Period, hq.Anchor, hq.RevNum
 
 	v := historicoView{
 		pageProps:   p,
 		Palette:     pal,
 		Period:      period,
 		IsDay:       period == PeriodDia,
-		Selector:    buildPeriodSelector(lang, period, anchor, today, revNum),
-		BackToToday: histURL(period, initialAnchor(period, today)),
+		Selector:    buildPeriodSelector(lang, nav, period, anchor, today, revNum),
+		BackToToday: nav.url(period, initialAnchor(period, today)),
 		Rev:         string(period) + "-" + anchor.Format("2006-01-02"),
 		RevNum:      revNum,
 		RevClass:    revClass(revNum),
 	}
 
-	var hist []db.DailyRow
-	if u.DB != nil {
-		hist = u.dailyHistory()
-	}
+	hist := src.Hist
 	days := rowsInWindow(period, anchor, hist)
 	v.Empty = len(days) == 0
 	if v.Empty {
@@ -885,29 +982,25 @@ func (u *UI) buildHistoricoView(r *http.Request) historicoView {
 	// KPIs del día: hoy para el donut de periodos largos y los récords del día.
 	dayKpis := solar.DayKpis{}
 	hasDayKpis := false
-	if u.Solar != nil && u.HA != nil {
-		if k, err := u.Solar.GetKpis(u.HA, solar.TodayStr(), u.Prices); err == nil {
-			dayKpis = k
-			hasDayKpis = true
-		}
+	if k, ok := src.kpis(solar.TodayStr()); ok {
+		dayKpis = k
+		hasDayKpis = true
 	}
 
 	// Totales del periodo visible.
 	var totals PeriodTotals
 	seriesEst := false
 	if period == PeriodDia {
-		if u.Solar != nil && u.HA != nil {
-			if k, err := u.Solar.GetKpis(u.HA, anchor.Format("2006-01-02"), u.Prices); err == nil {
-				totals = dayTotalsFromSolar(k, u.Prices)
-				dayKpis = k
-				hasDayKpis = true
-			}
-			if s, err := u.Solar.GetDaySeries(u.HA, anchor.Format("2006-01-02")); err == nil {
-				seriesEst = s.Estimated
-			}
+		if k, ok := src.kpis(anchor.Format("2006-01-02")); ok {
+			totals = dayTotalsFromSolar(k, src.Prices)
+			dayKpis = k
+			hasDayKpis = true
+		}
+		if s, ok := src.series(anchor.Format("2006-01-02")); ok {
+			seriesEst = s.Estimated
 		}
 	} else {
-		totals = totalsFor(days, u.Prices)
+		totals = totalsFor(days, src.Prices)
 	}
 
 	// Delta vs el periodo anterior.
@@ -915,27 +1008,25 @@ func (u *UI) buildHistoricoView(r *http.Request) historicoView {
 	hasPrev := false
 	prevDays := rowsInWindow(period, shiftAnchor(period, anchor, -1), hist)
 	if len(prevDays) > 0 {
-		prevTotals = totalsFor(prevDays, u.Prices)
+		prevTotals = totalsFor(prevDays, src.Prices)
 		hasPrev = true
 	}
 
 	v.ChartTitle = T(lang, "historico.chartTitle", map[string]string{"period": chartPeriodText(period, anchor, today, lang)})
-	v.Kpis = buildHistKpis(lang, period, totals, prevTotals, hasPrev, u.Prices, pal)
+	v.Kpis = buildHistKpis(lang, period, totals, prevTotals, hasPrev, src.Prices, pal)
 
 	// Gráfica principal.
 	nowMin := time.Now().Hour()*60 + time.Now().Minute()
 	if period == PeriodDia {
 		var points []solar.DayPoint
-		if u.Solar != nil && u.HA != nil {
-			if s, err := u.Solar.GetDaySeries(u.HA, anchor.Format("2006-01-02")); err == nil {
-				points = s.Points
-				seriesEst = s.Estimated
-			}
+		if s, ok := src.series(anchor.Format("2006-01-02")); ok {
+			points = s.Points
+			seriesEst = s.Estimated
 		}
 		v.Day = buildHistoryDayChart(lang, points, nowMin, sameDay(anchor, today), pal)
 	} else {
 		v.IsBars = true
-		v.Bars = buildHistoryBars(lang, period, today, days, pal)
+		v.Bars = buildHistoryBars(lang, nav, period, today, days, pal)
 		v.DrillHint = T(lang, "historico.drillDay")
 		if period == PeriodAno {
 			v.DrillHint = T(lang, "historico.drillMonth")
@@ -956,12 +1047,28 @@ func (u *UI) buildHistoricoView(r *http.Request) historicoView {
 
 	// Heatmap anual (solo periodo Año).
 	if period == PeriodAno {
-		v.Heat = buildYearHeatmap(lang, hist, today, pal, parseHeatMetric(heatMetricOf(r)))
+		v.Heat = buildYearHeatmap(lang, nav, hist, today, pal, parseHeatMetric(hq.HeatMetric))
 		v.HasHeat = true
 	}
 
-	v.Records = buildRecords(lang, period, days, dayKpis, u.Prices, pal)
+	v.Records = buildRecords(lang, period, days, dayKpis, src.Prices, pal)
 	return v
+}
+
+// kpis and series tolerate a source that did not provide a reader, so a caller
+// only fills in what it can actually serve.
+func (s histSource) kpis(date string) (solar.DayKpis, bool) {
+	if s.Kpis == nil {
+		return solar.DayKpis{}, false
+	}
+	return s.Kpis(date)
+}
+
+func (s histSource) series(date string) (solar.DaySeries, bool) {
+	if s.Series == nil {
+		return solar.DaySeries{}, false
+	}
+	return s.Series(date)
 }
 
 // chartPeriodText is the {{period}} of historico.chartTitle.
@@ -1113,7 +1220,7 @@ func (m heatMetric) ariaKey() string {
 // heatCellClick places the day popover over the card and loads its content.
 // The chip never leaves the card: left is clamped to the card width and top to
 // the card bottom, so the panel is always fully visible.
-func heatCellClick(date string) string {
+func heatCellClick(nav histNav, date string) string {
 	return "var r = evt.currentTarget.getBoundingClientRect();" +
 		" var s = evt.currentTarget.closest('section').getBoundingClientRect();" +
 		" var w = 236; var h = 184;" +
@@ -1124,7 +1231,7 @@ func heatCellClick(date string) string {
 		" $heatX = Math.round(Math.max(6, Math.min(r.left - s.left + r.width/2 - w/2, s.width - w - 6)));" +
 		" $heatY = Math.round(Math.max(6, Math.min(r.bottom - s.top + 8, s.height - h - 6)));" +
 		" $heatOpen = true;" +
-		" @get('/ui/heat-day?date=" + date + "')"
+		" " + nav.heatDay(date)
 }
 
 // heatPopView is the day chip content (split + link to the day).
@@ -1141,23 +1248,20 @@ type heatPopView struct {
 
 // buildHeatPop resolves the day split the same way the day view does, so the
 // chip and the day page always agree.
-func (u *UI) buildHeatPop(lang string, pal Palette, dt time.Time) heatPopView {
+func buildHeatPop(lang string, nav histNav, pal Palette, dt time.Time, src histSource) heatPopView {
 	v := heatPopView{
 		Lang:    lang,
 		Date:    fmtDayMonthLong(lang, dt),
 		NoData:  T(lang, "historico.cellNoData"),
 		GoLabel: T(lang, "historico.goToDay"),
-		GoHref:  histURL(PeriodDia, dt),
+		GoHref:  nav.url(PeriodDia, dt),
 		Close:   T(lang, "common.close"),
 	}
-	if u.Solar == nil || u.HA == nil {
+	k, ok := src.kpis(dt.Format("2006-01-02"))
+	if !ok {
 		return v
 	}
-	k, err := u.Solar.GetKpis(u.HA, dt.Format("2006-01-02"), u.Prices)
-	if err != nil {
-		return v
-	}
-	totals := dayTotalsFromSolar(k, u.Prices)
+	totals := dayTotalsFromSolar(k, src.Prices)
 	if totals.ConsumptionKwh <= 0 {
 		return v
 	}
@@ -1198,7 +1302,7 @@ func (u *UI) handleHeatDay(w http.ResponseWriter, r *http.Request) {
 	}
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
-	pop := u.buildHeatPop(lang, newPalette(), startOfDay(dt))
+	pop := buildHeatPop(lang, histNav(""), newPalette(), startOfDay(dt), u.localDaySource())
 	gen := datastar.NewSSE(w, r)
 	_ = gen.PatchElementTempl(heatPopContent(pop), datastar.WithSelectorID("heat-pop"), datastar.WithModeInner())
 }

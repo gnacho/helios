@@ -3,6 +3,7 @@ package web
 import (
 	"math"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"time"
@@ -161,16 +162,16 @@ type invHistoryView struct {
 
 // invHistURL is the period navigation of the inverter page; the inverter key
 // (?inv=) travels with every link so changing the period keeps the choice.
-func invHistURL(p Period, anchor time.Time, fixKey string) string {
-	u := "/inversores/historico?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02")
+func invHistURL(nav histNav, p Period, anchor time.Time, fixKey string) string {
+	u := string(nav) + "/inversores/historico?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02")
 	if fixKey != "" {
 		u += "&inv=" + fixKey
 	}
 	return u + "#grafico"
 }
 
-func invHistPatch(p Period, a time.Time, rev int, fixKey string) string {
-	u := "/ui/inv-historico?period=" + string(p) + "&anchor=" + a.Format("2006-01-02") + "&rev=" + strconv.Itoa(rev)
+func invHistPatch(nav histNav, p Period, a time.Time, rev int, fixKey string) string {
+	u := string(nav) + "/ui/inv-historico?period=" + string(p) + "&anchor=" + a.Format("2006-01-02") + "&rev=" + strconv.Itoa(rev)
 	if fixKey != "" {
 		u += "&inv=" + fixKey
 	}
@@ -179,20 +180,20 @@ func invHistPatch(p Period, a time.Time, rev int, fixKey string) string {
 
 // buildInvHistSelector reuses the histórico selector (same tabs/arrows/labels)
 // with the inverter-page URLs and patches so the anchors behave identically.
-func buildInvHistSelector(lang string, period Period, anchor, today time.Time, rev int, fixKey string) periodSelectorView {
-	v := buildPeriodSelector(lang, period, anchor, today, rev)
-	v.PrevURL = invHistURL(period, shiftAnchor(period, anchor, -1), fixKey)
-	v.NextURL = invHistURL(period, shiftAnchor(period, anchor, 1), fixKey)
-	v.TodayURL = invHistURL(period, initialAnchor(period, today), fixKey)
+func buildInvHistSelector(lang string, nav histNav, period Period, anchor, today time.Time, rev int, fixKey string) periodSelectorView {
+	v := buildPeriodSelector(lang, nav, period, anchor, today, rev)
+	v.PrevURL = invHistURL(nav, period, shiftAnchor(period, anchor, -1), fixKey)
+	v.NextURL = invHistURL(nav, period, shiftAnchor(period, anchor, 1), fixKey)
+	v.TodayURL = invHistURL(nav, period, initialAnchor(period, today), fixKey)
 	for i := range v.Tabs {
 		p, _ := periodOf(v.Tabs[i].Key)
 		a := initialAnchor(p, today)
-		v.Tabs[i].URL = invHistURL(p, a, fixKey)
-		v.Tabs[i].Patch = invHistPatch(p, a, rev+1, fixKey)
+		v.Tabs[i].URL = invHistURL(nav, p, a, fixKey)
+		v.Tabs[i].Patch = invHistPatch(nav, p, a, rev+1, fixKey)
 	}
-	v.PatchPrev = invHistPatch(period, shiftAnchor(period, anchor, -1), rev+1, fixKey)
-	v.PatchNext = invHistPatch(period, shiftAnchor(period, anchor, 1), rev+1, fixKey)
-	v.PatchToday = invHistPatch(period, initialAnchor(period, today), rev+1, fixKey)
+	v.PatchPrev = invHistPatch(nav, period, shiftAnchor(period, anchor, -1), rev+1, fixKey)
+	v.PatchNext = invHistPatch(nav, period, shiftAnchor(period, anchor, 1), rev+1, fixKey)
+	v.PatchToday = invHistPatch(nav, period, initialAnchor(period, today), rev+1, fixKey)
 	return v
 }
 
@@ -238,15 +239,15 @@ type invHistGroup struct {
 
 // buildInvHistBars builds the stacked bars for semana/mes/ano. Only days with
 // data for any inverter are painted.
-func buildInvHistBars(lang string, p Period, today time.Time, days []db.DailyRow, invs []invHistSeries) invHistBarsModel {
-	return buildInvHistBarsOpt(lang, p, today, days, invs, nil)
+func buildInvHistBars(lang string, nav histNav, p Period, today time.Time, days []db.DailyRow, invs []invHistSeries) invHistBarsModel {
+	return buildInvHistBarsOpt(lang, nav, p, today, days, invs, nil)
 }
 
 // buildInvHistBarsOpt is buildInvHistBars with a switch for the raw daily view:
 // with raw the value comes from each row of the daily window (the "Producción
 // por inversor" card with the Day tab, which must agree with the summary
 // cards), without it from the day series, bucket by bucket.
-func buildInvHistBarsOpt(lang string, p Period, today time.Time, days []db.DailyRow, invs []invHistSeries, series map[string][]solar.DayPoint) invHistBarsModel {
+func buildInvHistBarsOpt(lang string, nav histNav, p Period, today time.Time, days []db.DailyRow, invs []invHistSeries, series map[string][]solar.DayPoint) invHistBarsModel {
 	m := invHistBarsModel{
 		Lang:       lang,
 		PlotRightX: invHistW - invHistSideR,
@@ -279,7 +280,7 @@ func buildInvHistBarsOpt(lang string, p Period, today time.Time, days []db.Daily
 				date:  first,
 				label: monthName(lang, first.Month(), true),
 				title: monthName(lang, first.Month(), false) + " " + strconv.Itoa(first.Year()),
-				href:  invHistURL(PeriodMes, first, ""),
+				href:  invHistURL(nav, PeriodMes, first, ""),
 				kwh:   byMonth[first],
 			})
 		}
@@ -293,7 +294,7 @@ func buildInvHistBarsOpt(lang string, p Period, today time.Time, days []db.Daily
 				date:  dt,
 				label: weekdayNarrow(lang, dt.Weekday()) + " " + strconv.Itoa(dt.Day()),
 				title: fmtDayMonthLong(lang, dt),
-				href:  histURL(PeriodDia, dt),
+				href:  nav.url(PeriodDia, dt),
 				kwh:   map[string]float64{},
 			}
 			any := false
@@ -620,22 +621,62 @@ func (u *UI) handleInvHistoryPatch(w http.ResponseWriter, r *http.Request) {
 	_ = gen.PatchElementTempl(invHistoryBody(v), datastar.WithSelectorID("invh-body"), datastar.WithModeOuter())
 }
 
+// invHistSource is where the per-inverter history comes from: an installation
+// fills it from its database and Home Assistant, the hub from the API of the
+// installation it is showing.
+type invHistSource struct {
+	Hist      []db.DailyRow
+	Inverters []install.Inverter
+	// DaySeries is the power curve of one day, for the day view.
+	DaySeries func(date string) (solar.DaySeries, bool)
+	// SeriesCache is the per-day split fallback for rows without an
+	// inverters_kwh column. A hub leaves it nil: asking a remote installation
+	// for a whole month of curves to fill in a gap is not worth the wait.
+	SeriesCache func(days []db.DailyRow, today time.Time) map[string][]solar.DayPoint
+}
+
 // buildInvHistoryView gathers everything the page needs.
 func (u *UI) buildInvHistoryView(r *http.Request) invHistoryView {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
 	p := u.baseProps(r, userID, "/inversores", "")
 	p.Title = T(lang, "invhistorico.title")
+	return buildInvHistory(lang, p, newPalette(), r.URL.Query(), u.localInvHistSource())
+}
 
-	pal := newPalette()
+// localInvHistSource reads the per-inverter history of this installation.
+func (u *UI) localInvHistSource() invHistSource {
+	src := invHistSource{SeriesCache: u.invHistSeriesCache}
+	if u.DB != nil {
+		src.Hist = u.dailyHistory()
+	}
+	if u.Install != nil {
+		src.Inverters = u.Install.Get().Inverters
+	}
+	if u.Solar != nil && u.HA != nil {
+		src.DaySeries = func(date string) (solar.DaySeries, bool) {
+			s, err := u.Solar.GetDaySeries(u.HA, date)
+			if err != nil {
+				return solar.DaySeries{}, false
+			}
+			return s, true
+		}
+	}
+	return src
+}
+
+func buildInvHistory(lang string, p pageProps, pal Palette, q url.Values, src invHistSource) invHistoryView {
+	// Links hang off the frame: empty on an installation, /hub/{site} when
+	// the hub is showing one.
+	nav := histNav(p.SiteBase)
 	today := startOfDay(time.Now())
 	period := PeriodSemana
-	if ps, ok := periodOf(r.URL.Query().Get("period")); ok {
+	if ps, ok := periodOf(q.Get("period")); ok {
 		period = ps
 	}
-	revNum, _ := strconv.Atoi(r.URL.Query().Get("rev"))
+	revNum, _ := strconv.Atoi(q.Get("rev"))
 	anchor := initialAnchor(period, today)
-	if a, err := time.ParseInLocation("2006-01-02", r.URL.Query().Get("anchor"), time.Local); err == nil {
+	if a, err := time.ParseInLocation("2006-01-02", q.Get("anchor"), time.Local); err == nil {
 		anchor = startOfDay(a)
 	}
 
@@ -648,17 +689,10 @@ func (u *UI) buildInvHistoryView(r *http.Request) invHistoryView {
 		IsDay:     period == PeriodDia,
 		Note:      T(lang, "inversores.localData"),
 	}
-	fixKey := r.URL.Query().Get("inv")
+	fixKey := q.Get("inv")
 
-	var hist []db.DailyRow
-	if u.DB != nil {
-		hist = u.dailyHistory()
-	}
-	var inst []install.Inverter
-	if u.Install != nil {
-		inst = u.Install.Get().Inverters
-	}
-	invs := invHistSeriesOf(inst, hist, pal)
+	hist := src.Hist
+	invs := invHistSeriesOf(src.Inverters, hist, pal)
 	if fixKey != "" {
 		var kept []invHistSeries
 		for _, s := range invs {
@@ -674,7 +708,7 @@ func (u *UI) buildInvHistoryView(r *http.Request) invHistoryView {
 	}
 	v.Invs = invs
 	v.FixKey = fixKey
-	v.Selector = buildInvHistSelector(lang, period, anchor, today, revNum, fixKey)
+	v.Selector = buildInvHistSelector(lang, nav, period, anchor, today, revNum, fixKey)
 	v.TodayAnchor = initialAnchor(period, today)
 
 	days := rowsInWindow(period, anchor, hist)
@@ -687,17 +721,20 @@ func (u *UI) buildInvHistoryView(r *http.Request) invHistoryView {
 		// el reparto tal cual se guardó) y la serie del día (curva de potencia
 		// con la resolución del recorder). Las tarjetas y las barras usan la
 		// fila; la curva se pinta aparte y sin cifras para no mezclar las dos.
-		if u.Solar != nil && u.HA != nil {
-			if s, err := u.Solar.GetDaySeries(u.HA, anchor.Format("2006-01-02")); err == nil {
+		if src.DaySeries != nil {
+			if s, ok := src.DaySeries(anchor.Format("2006-01-02")); ok {
 				v.Day = buildInvHistDay(lang, s.Points, invs, time.Now().Hour()*60+time.Now().Minute(), sameDay(anchor, today), s.Estimated)
 				v.DayLines = append(v.DayLines, v.Day.Lines...)
 			}
 		}
 		legend, total, peakDate, peakKwh = invHistTotals(lang, days, invs)
-		v.Bars = buildInvHistBars(lang, PeriodDia, today, days, invs)
+		v.Bars = buildInvHistBars(lang, nav, PeriodDia, today, days, invs)
 	} else {
-		series := u.invHistSeriesCache(days, today)
-		v.Bars = buildInvHistBarsOpt(lang, period, today, days, invs, series)
+		var series map[string][]solar.DayPoint
+		if src.SeriesCache != nil {
+			series = src.SeriesCache(days, today)
+		}
+		v.Bars = buildInvHistBarsOpt(lang, nav, period, today, days, invs, series)
 		legend, total, peakDate, peakKwh = invHistTotals(lang, days, invs)
 		v.DrillHint = T(lang, "historico.drillDay")
 		if period == PeriodAno {

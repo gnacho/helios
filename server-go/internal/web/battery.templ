@@ -7,7 +7,7 @@ import "strconv"
 // bind to the $live.* signals patched by /ui/stream.
 templ BateriaPage(v bateriaView) {
 	@shellLayout(v.pageProps) {
-		<div data-signals={ v.Signals } data-init={ "@get('/ui/stream')" } class="w-full">
+		<div data-signals={ v.Signals } data-init={ "@get('" + v.StreamURL + "')" } class="w-full">
 			<div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
 				<!-- Estado de la batería y origen de la energía en la misma tarjeta:
 				     mitad izquierda el SOC con sus datos, mitad derecha el reparto. -->
@@ -170,7 +170,7 @@ templ batPowerCard(v bateriaView) {
 }
 
 templ batPowerSVG(m batPowerChartModel) {
-	<div id="bat-power" data-on-interval__duration.60s="@get('/ui/bat-charts')" class="overflow-x-auto px-1 pb-2 lg:overflow-visible">
+	<div id="bat-power" data-on-interval__duration.60s={ "@get('" + m.Base + "/ui/bat-charts')" } class="overflow-x-auto px-1 pb-2 lg:overflow-visible">
 		<svg viewBox="0 0 570 260" class="anim-bars h-auto w-full min-w-[320px]" role="img" aria-hidden="true">
 			for _, t := range m.TicksY[1:] {
 				<line x1={ r2(batSideL) } x2={ r2(m.PlotRightX) } y1={ r2(t.Y - 4) } y2={ r2(t.Y - 4) } stroke="var(--line)" stroke-opacity="0.6" stroke-dasharray="3 6"></line>

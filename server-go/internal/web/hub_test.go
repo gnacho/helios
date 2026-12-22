@@ -2,9 +2,12 @@ package web
 
 import (
 	"context"
+	"fmt"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -12,6 +15,7 @@ import (
 
 	"helios-server/internal/hub"
 	"helios-server/internal/secrets"
+	"helios-server/internal/solar"
 )
 
 func hubTestUI(t *testing.T) *UI {
@@ -87,10 +91,15 @@ func TestHubPageCardsAndNav(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"Casa", "En línea", "7,5", "9,2", "81,3", "Abrir instalación", `href="http://casa"`} {
+	// The card now opens the installation inside the hub instead of sending
+	// the browser to its own site: that is the whole point of the detail view.
+	for _, want := range []string{"Casa", "En línea", "7,5", "9,2", "81,3", "Abrir instalación", `href="/hub/casa"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("falta %q en el tablero", want)
 		}
+	}
+	if strings.Contains(body, `href="http://casa"`) {
+		t.Fatal("la tarjeta ya no debe saltar fuera del hub")
 	}
 	// Con una instalación, el hub aparece en la navegación.
 	rec = ajustesGetPath(t, r, cookie, "/")
@@ -310,6 +319,121 @@ func TestHubBoardLabelsFollowTheLanguage(t *testing.T) {
 		}
 		if es := T("es", key); es != want && strings.Contains(body, es) {
 			t.Fatalf("la etiqueta %s sale en castellano (%q) con el hub en inglés", key, es)
+		}
+	}
+}
+
+// TestHubSparkSharesTheScale: the two curves of a card are only comparable if
+// they are drawn against the same top. Normalising each one to its own maximum
+// would paint an installation that produces a tenth of what it spends exactly
+// like one that covers everything.
+func TestHubSparkSharesTheScale(t *testing.T) {
+	w := hub.Window{Daily: []hub.Point{
+		{Date: "2026-12-20", ProductionKwh: 2, ConsumptionKwh: 10},
+		{Date: "2026-12-21", ProductionKwh: 1, ConsumptionKwh: 10},
+	}}
+	s := buildHubSpark(w)
+	if !s.Has || s.Days != 2 {
+		t.Fatalf("spark = %+v", s)
+	}
+	if s.PeakKwh != 10 {
+		t.Fatalf("el techo debería ser el máximo de las dos series, no %v", s.PeakKwh)
+	}
+	// Un path de solo MoveTo se sirve sin un solo error y no dibuja nada: es
+	// lo que pasó al usar monotonePath, que parte el trazo cuando dos puntos
+	// distan más que una muestra de cinco minutos, y los días distan mucho.
+	for name, d := range map[string]string{"producción": s.ProdPath, "consumo": s.ConsPath} {
+		if !strings.ContainsAny(d, "CL") {
+			t.Errorf("la curva de %s no tiene ni un trazo, solo saltos: %q", name, d)
+		}
+	}
+	// Con el techo compartido, consumo (10) va arriba del todo y producción
+	// (2 y 1) se queda abajo: su primera Y tiene que ser mayor, que en SVG es
+	// más abajo.
+	prodY, consY := firstY(t, s.ProdPath), firstY(t, s.ConsPath)
+	if !(prodY > consY+20) {
+		t.Errorf("producción a y=%.1f y consumo a y=%.1f: no comparten escala", prodY, consY)
+	}
+}
+
+// TestHubSparkSkipsFlatZero: a run of zeroed days is information, and drawing
+// it as two lines glued to the floor reads as a broken chart. The card says
+// there is nothing to draw instead.
+func TestHubSparkSkipsFlatZero(t *testing.T) {
+	w := hub.Window{Daily: []hub.Point{{Date: "2026-12-20"}, {Date: "2026-12-21"}}}
+	if s := buildHubSpark(w); s.Has {
+		t.Errorf("días a cero no deberían pintar gráfica: %+v", s)
+	}
+	one := hub.Window{Daily: []hub.Point{{Date: "2026-12-21", ProductionKwh: 3}}}
+	if s := buildHubSpark(one); s.Has {
+		t.Errorf("un solo día no es una curva: %+v", s)
+	}
+}
+
+// firstY reads the Y of the first point of an SVG path ("M x y ...").
+func firstY(t *testing.T, d string) float64 {
+	t.Helper()
+	var x, y float64
+	if _, err := fmt.Sscanf(strings.TrimPrefix(d, "M "), "%f %f", &x, &y); err != nil {
+		t.Fatalf("path ilegible %q: %v", d, err)
+	}
+	return y
+}
+
+// TestBoardDrawsTheDayChartOfEachSite: the board shows each installation the
+// same chart its own panel draws, with the same geometry. Two of them on one
+// page is where it breaks: the gradients are referenced by id, so without a
+// per-card suffix every card would paint itself with the first card's
+// gradients and a repeated id would be served as valid HTML.
+func TestBoardDrawsTheDayChartOfEachSite(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	fake := func(name string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if strings.HasPrefix(req.URL.Path, "/api/solar/day") {
+				fmt.Fprintf(w, `{"date":%q,"points":[{"t":0,"production":0,"consumption":0.4},{"t":360,"production":1.5,"consumption":0.8},{"t":720,"production":4.2,"consumption":1.1}],"estimated":false}`, solar.TodayStr())
+				return
+			}
+			fmt.Fprintf(w, `{"contract":1,"site":{"name":%q,"version":"1.9.0"},"today":{"date":%q,"production_kwh":9,"consumption_kwh":7},"live":null,"windows":{}}`, name, solar.TodayStr())
+		}))
+	}
+	a, b := fake("Casa"), fake("Montesol")
+	defer a.Close()
+	defer b.Close()
+	for _, s := range []struct{ name, url string }{{"Casa", a.URL}, {"Montesol", b.URL}} {
+		if _, err := u.HubSites.Create(hub.SaveInput{Name: s.name, URL: s.url, Token: "t", Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
+
+	// La misma geometría que la gráfica del panel de la instalación.
+	if n := strings.Count(body, `viewBox="0 0 855 380"`); n != 2 {
+		t.Errorf("gráficas del día con la geometría del panel = %d, esperadas 2", n)
+	}
+	// Ni un id repetido: con dos tarjetas, dos degradados distintos.
+	ids := regexp.MustCompile(`id="(grad-prod[^"]*)"`).FindAllStringSubmatch(body, -1)
+	if len(ids) != 2 {
+		t.Fatalf("degradados de producción = %d, esperados 2", len(ids))
+	}
+	if ids[0][1] == ids[1][1] {
+		t.Errorf("las dos tarjetas comparten el id %q: la segunda se pintaría con el degradado de la primera", ids[0][1])
+	}
+	// Las series se enlazan a $chart.*, que en una instalación vienen con las
+	// señales del panel: el tablero tiene que declararlas o no hay gráfica.
+	// El atributo viaja escapado (&#34;), como el del panel: se compara sobre
+	// el HTML tal y como lo lee el navegador.
+	if !strings.Contains(html.UnescapeString(body), `"chart":{"total":true,"consumo":true}`) {
+		t.Error("el tablero no declara las señales de las series")
+	}
+	// Y cada curva apunta a SU degradado.
+	for _, m := range ids {
+		if !strings.Contains(body, `fill="url(#`+m[1]+`)"`) {
+			t.Errorf("ninguna curva usa el degradado %q", m[1])
 		}
 	}
 }

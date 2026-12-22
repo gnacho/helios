@@ -2,12 +2,14 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/a-h/templ"
 	"github.com/starfederation/datastar-go/datastar"
 
 	"helios-server/internal/auth"
+	"helios-server/internal/db"
 	"helios-server/internal/extensions"
 	"helios-server/internal/solar"
 )
@@ -84,19 +86,26 @@ func (u *UI) handleInvChartsPatch(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
 	pal := newPalette()
-	m := u.buildDashboard(pal)
-	metas := invMetasOf(m.Invs, u.dailyHistory(), time.Now())
-	key := r.URL.Query().Get("key")
+	patchInvCharts(w, r, lang, "", pal, u.buildDashboard(pal), u.dailyHistory(), r.URL.Query())
+}
+
+// patchInvCharts repaints one inverter curve, or the comparison. The base is
+// the navigation prefix the repainted fragment keeps refreshing itself with:
+// empty on an installation, /hub/{site} when the hub is showing one. Without
+// it the first refresh would land back on the hub, which has no curve.
+func patchInvCharts(w http.ResponseWriter, r *http.Request, lang, base string, pal Palette, m dashboardModel, hist []db.DailyRow, q url.Values) {
+	metas := invMetasOf(m.Invs, hist, time.Now())
+	key := q.Get("key")
 
 	if key == "compare" {
 		keys, names := invKeysAndNames(m, metas)
-		norm := r.URL.Query().Get("norm") == "1"
+		norm := q.Get("norm") == "1"
 		cv := buildCompareView(lang, pal, m, metas, keys, names, norm)
 		if cv == nil {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		view := inversoresView{pageProps: pageProps{Lang: lang}, Palette: pal}
+		view := inversoresView{pageProps: pageProps{Lang: lang, SiteBase: base}, Palette: pal}
 		patchCharts(w, r, []chartPatch{{sel: "inv-compare", comp: invCompareSVG(view, cv.Chart, norm), outer: true}})
 		return
 	}
@@ -113,5 +122,5 @@ func (u *UI) handleInvChartsPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	chart := BuildInverterDayChart(lang, m.Series.Points, key, metas[idx].Name, InverterColor(key, pal, idx), untilMin(m))
-	patchCharts(w, r, []chartPatch{{sel: "inv-day-" + key, comp: invDaySVG(chart), outer: true}})
+	patchCharts(w, r, []chartPatch{{sel: "inv-day-" + key, comp: invDaySVG(chartWithBase(chart, base)), outer: true}})
 }

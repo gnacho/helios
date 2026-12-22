@@ -16,7 +16,7 @@ templ invHistoryBody(v invHistoryView) {
 	<div id="invh-body">
 		<div id={ "invh-rev-" + v.Rev } class={ "flex w-full flex-col gap-4 lg:gap-5", v.RevClass }>
 			<header class="flex flex-wrap items-center gap-3">
-				<a href="/inversores" class="inline-flex h-9 items-center gap-1.5 rounded-full border border-app bg-surface px-3.5 text-[13px] font-semibold text-muted transition-colors hover:text-app">
+				<a href={ templ.SafeURL(v.SiteBase + "/inversores") } class="inline-flex h-9 items-center gap-1.5 rounded-full border border-app bg-surface px-3.5 text-[13px] font-semibold text-muted transition-colors hover:text-app">
 					@iconChevronLeft("h-3.5 w-3.5")
 					{ T(v.Lang, "inversores.title") }
 				</a>
@@ -55,7 +55,7 @@ templ invHistoryEmpty(v invHistoryView) {
 		<img src="/empty-solar.svg" alt="" class="w-full max-w-[300px]"/>
 		<p class="text-sm font-medium text-muted">{ T(v.Lang, "historico.empty") }</p>
 		<p class="max-w-xs text-xs text-faint">{ T(v.Lang, "invhistorico.emptyDetail") }</p>
-		<a href={ templ.URL(invHistURL(v.Period, v.TodayAnchor, v.FixKey)) } class="bg-brand-gradient rounded-full px-5 py-2 text-[13px] font-semibold text-white shadow-md transition-transform hover:scale-[1.03] active:scale-95">
+		<a href={ templ.URL(invHistURL(histNav(v.SiteBase), v.Period, v.TodayAnchor, v.FixKey)) } class="bg-brand-gradient rounded-full px-5 py-2 text-[13px] font-semibold text-white shadow-md transition-transform hover:scale-[1.03] active:scale-95">
 			{ T(v.Lang, "historico.backToToday") }
 		</a>
 	</div>

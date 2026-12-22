@@ -90,6 +90,25 @@ func (b *Board) LastPush(siteID string) (time.Time, bool) {
 	return at, true
 }
 
+// LastGood returns the last good answer of one installation and when it was
+// taken, without calling anything. A detail page that has just failed to reach
+// an installation uses it to say what it last knew, instead of showing an
+// empty error and nothing else.
+func (b *Board) LastGood(siteID string) (*Summary, time.Time, bool) {
+	if b.Push != nil {
+		if sum, at, ok := b.Push.Get(siteID); ok && sum != nil {
+			return sum, at, true
+		}
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	e, ok := b.entries[siteID]
+	if !ok || e.summary == nil {
+		return nil, time.Time{}, false
+	}
+	return e.summary, e.fetchedAt, true
+}
+
 // ForgetPush drops what one installation pushed, for when it is deleted or
 // moved back to pull mode.
 func (b *Board) ForgetPush(siteID string) {

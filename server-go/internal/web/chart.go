@@ -54,6 +54,13 @@ var axisTicksX = [9]int{0, 180, 360, 540, 720, 900, 1080, 1260, 1440}
 
 // DayChartModel holds the precomputed geometry for the templ renderer.
 type DayChartModel struct {
+	// Base is the navigation prefix the wrapper keeps refreshing itself with:
+	// empty on an installation, /hub/{site} when the hub shows one.
+	Base string
+	// UID suffixes the gradient ids. A page shows one chart and leaves it
+	// empty; the hub board draws the same chart once per installation, and
+	// repeated ids would make every card point at the first card's gradients.
+	UID  string
 	Lang string
 	YMax int
 	Now  int     // minutes, rounds to STEP_MIN

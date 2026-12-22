@@ -404,7 +404,7 @@ func TestSingleViewLast14UsesAFraction(t *testing.T) {
 	metas := invMetasOf(m.Invs, hist, time.Now())
 	keys, _ := invKeysAndNames(m, metas)
 
-	v := buildSingleView("es", pal, m, metas, keys, "solis", hist)
+	v := buildSingleView("es", "", pal, m, metas, keys, "solis", hist)
 	if v == nil || len(v.Last14.Bars) == 0 {
 		t.Fatal("sin barras que comprobar")
 	}

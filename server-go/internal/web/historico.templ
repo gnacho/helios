@@ -397,7 +397,7 @@ templ heatMetricTabs(v historicoView) {
 				type="button"
 				role="tab"
 				aria-selected={ boolStr(active) }
-				data-on:click={ "$heatOpen = false; @get('/ui/heat?metric=" + string(m) + "')" }
+				data-on:click={ "$heatOpen = false; @get('" + v.SiteBase + "/ui/heat?metric=" + string(m) + "')" }
 				class={ "flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium transition-colors", templ.KV("bg-surface text-app shadow-sm", active), templ.KV("text-muted hover:text-app", !active) }
 			>
 				<span class="h-2 w-2 rounded-full" style={ "background-color: " + m.color(v.Palette) }></span>
@@ -482,7 +482,7 @@ templ heatSVG(h heatModel) {
 		for _, c := range h.Cells {
 			<!-- Celda + bocadillo: el texto aparece en la banda bajo la rejilla, donde
 			     no hay celdas que lo tapen (en SVG pinta antes quien antes va). -->
-			<a href={ templ.URL(c.Href) } class="heat-cell" aria-label={ c.Aria } data-on:click__prevent={ heatCellClick(c.Date) }>
+			<a href={ templ.URL(c.Href) } class="heat-cell" aria-label={ c.Aria } data-on:click__prevent={ c.Click }>
 				if c.Level == 0 {
 					<rect x={ r2(c.X) } y={ r2(c.Y) } width={ r2(heatCellPx) } height={ r2(heatCellPx) } rx="3" fill="var(--surface-2)" stroke={ heatStroke(c.IsToday) } stroke-width={ heatStrokeW(c.IsToday) }></rect>
 				} else {

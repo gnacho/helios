@@ -49,7 +49,7 @@ func chipLabel(name string) string {
 
 
 templ dayChartSVG(c DayChartModel) {
-	<div id="day-chart" data-on-interval__duration.60s="@get('/ui/day-chart')" class="overflow-x-auto px-1 pb-1 lg:overflow-visible">
+	<div id="day-chart" data-on-interval__duration.60s={ "@get('" + c.Base + "/ui/day-chart')" } class="overflow-x-auto px-1 pb-1 lg:overflow-visible">
 		@dayChartSVGInner(c)
 	</div>
 }
@@ -59,15 +59,15 @@ templ dayChartSVG(c DayChartModel) {
 templ dayChartSVGInner(c DayChartModel) {
 	<svg viewBox={ "0 0 " + r2s(c.W) + " " + r2s(c.H) } class="anim-draw h-auto w-full min-w-[480px]" role="img" aria-hidden="true">
 			<defs>
-				<linearGradient id="grad-prod" x1="0" y1="0" x2="0" y2="1">
+				<linearGradient id={ "grad-prod" + c.UID } x1="0" y1="0" x2="0" y2="1">
 					<stop offset="0%" stop-color="var(--c-solar)" stop-opacity="0.25"></stop>
 					<stop offset="100%" stop-color="var(--c-solar)" stop-opacity="0"></stop>
 				</linearGradient>
-				<linearGradient id="grad-cons" x1="0" y1="0" x2="0" y2="1">
+				<linearGradient id={ "grad-cons" + c.UID } x1="0" y1="0" x2="0" y2="1">
 					<stop offset="0%" stop-color="var(--c-consumo)" stop-opacity="0.18"></stop>
 					<stop offset="100%" stop-color="var(--c-consumo)" stop-opacity="0"></stop>
 				</linearGradient>
-				<linearGradient id="grad-now" x1="0" y1="0" x2="0" y2="1">
+				<linearGradient id={ "grad-now" + c.UID } x1="0" y1="0" x2="0" y2="1">
 					<stop offset="0%" stop-color="#F59E0B"></stop>
 					<stop offset="100%" stop-color="#F97316"></stop>
 				</linearGradient>
@@ -86,14 +86,14 @@ templ dayChartSVGInner(c DayChartModel) {
 				}
 			}
 			<g data-show="$chart.total">
-				<path d={ c.ProdPastPath } fill="url(#grad-prod)"></path>
+				<path d={ c.ProdPastPath } fill={ "url(#grad-prod" + c.UID + ")" }></path>
 				<path d={ c.ProdPastLine } fill="none" stroke="var(--c-solar)" stroke-width="2.5"></path>
 			</g>
 			<g data-show="$chart.total">
 				<path d={ c.ProdFuturePath } fill="none" stroke="var(--c-solar)" stroke-width="2" stroke-dasharray="6 6" stroke-opacity="0.5"></path>
 			</g>
 			<g data-show="$chart.consumo">
-				<path d={ c.ConsPath } fill="url(#grad-cons)"></path>
+				<path d={ c.ConsPath } fill={ "url(#grad-cons" + c.UID + ")" }></path>
 				<path d={ c.ConsLine } fill="none" stroke="var(--c-consumo)" stroke-width="2"></path>
 			</g>
 			for _, inv := range c.InvPaths {
@@ -101,7 +101,7 @@ templ dayChartSVGInner(c DayChartModel) {
 					<path d={ inv.Path } fill="none" stroke={ inv.Var } stroke-width="1.5"></path>
 				</g>
 			}
-			<line x1={ r2(c.NowX) } x2={ r2(c.NowX) } y1={ r2(plotTop) } y2={ r2(c.PlotBottomY) } stroke="url(#grad-now)" stroke-width="2"></line>
+			<line x1={ r2(c.NowX) } x2={ r2(c.NowX) } y1={ r2(plotTop) } y2={ r2(c.PlotBottomY) } stroke={ "url(#grad-now" + c.UID + ")" } stroke-width="2"></line>
 			<text x={ r2(c.NowX + 4) } y={ r2(plotTop + 10) } font-size="10" font-weight="700" fill="#F59E0B" font-family="Inter">{ T(c.Lang, "chart.now") }</text>
 			@chartHoverLayer(c.Hover)
 	</svg>

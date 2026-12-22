@@ -175,6 +175,9 @@ type invTabView struct {
 	Key, Label, Color string
 	Active            bool
 	IsCompare         bool
+	// Href and Click carry the navigation prefix of the frame (see Base).
+	Href  string
+	Click string
 }
 
 // invHeroModel is the InverterHeroCard port.
@@ -228,6 +231,10 @@ type invDayChartModel struct {
 	PlotRightX  float64
 	PlotBottomY float64
 	Hover       []hoverCol
+	// Base prefixes the refresh of this chart. Empty is an installation
+	// looking at itself; inside the hub it is /hub/{site}, so the curve keeps
+	// asking the installation it belongs to.
+	Base string
 }
 
 // BuildInverterDayChart ports the InverterDayChart series geometry (domain

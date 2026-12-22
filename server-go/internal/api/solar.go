@@ -180,6 +180,10 @@ func (s *Server) handleSolarHistory(w http.ResponseWriter, r *http.Request) {
 			"batteryChargedKwh":    row.BatteryChargedKwh,
 			"batteryDischargedKwh": row.BatteryDischargedKwh,
 			"autoconsumoPct":       autoconsumo,
+			// Per-inverter kWh: solisKwh/foxKwh only cover the two legacy
+			// columns, so an installation with any other inverter had no way
+			// to report its daily production over the API.
+			"invertersKwh": invertersKwhOf(row),
 		})
 	}
 
@@ -188,6 +192,25 @@ func (s *Server) handleSolarHistory(w http.ResponseWriter, r *http.Request) {
 		"total": total, "limit": limit, "offset": offset,
 		"days": days,
 	})
+}
+
+// invertersKwhOf decodes the inverters_kwh column into a map, falling back to
+// the legacy solis/fox columns so old rows still report something.
+func invertersKwhOf(row db.DailyRow) map[string]float64 {
+	if row.InvertersKwh != nil && *row.InvertersKwh != "" {
+		var m map[string]float64
+		if err := json.Unmarshal([]byte(*row.InvertersKwh), &m); err == nil && len(m) > 0 {
+			return m
+		}
+	}
+	m := map[string]float64{}
+	if v := derefF(row.SolisKwh); v > 0 {
+		m["solis"] = v
+	}
+	if v := derefF(row.FoxKwh); v > 0 {
+		m["fox"] = v
+	}
+	return m
 }
 
 func derefF(p *float64) float64 {

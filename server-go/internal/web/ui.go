@@ -99,6 +99,23 @@ type pageProps struct {
 	AssetVer   string // content hash for /assets URLs
 	NavShift   int    // px between the previous and current menu item (accent slide)
 
+	// StreamURL is where the live pages subscribe for signal patches. An
+	// installation streams its own figures from /ui/stream; a hub showing a
+	// remote installation points this at that site's relay instead, so the
+	// same page stays live without ever reading the hub's empty data.
+	StreamURL string
+
+	// SiteName labels the installation being shown when it is not this one
+	// (hub detail pages); empty on an installation's own pages.
+	SiteName string
+	// SiteBase prefixes the in-page links of a hub detail view, so the page
+	// navigates inside the hub instead of jumping to the local routes.
+	SiteBase string
+	// SiteSwitch lists every installation of this hub while one of them is
+	// being shown, each one pointing at the page the reader is already on, so
+	// comparing two installations is one click and not a trip to the board.
+	SiteSwitch []siteSwitchItem
+
 	// Per-device appearance prefs (cookies, like the React localStorage).
 	AccentName   string // naranja|verde|azul|violeta
 	AccentRGB    string // "" = brand orange
@@ -239,8 +256,40 @@ func navPatchExpr(path string) string {
 		"'); } window.scrollTo(0, 0); @get('/ui/nav?path=" + url.QueryEscape(path) + "')"
 }
 
+// dayChartWithBase is how the repainted day curve keeps asking the installation
+// it belongs to instead of the hub, which has no curve.
+func dayChartWithBase(c DayChartModel, base string) DayChartModel {
+	c.Base = base
+	return c
+}
+
 // pageHandlers maps the navigable paths to the handler that renders the page.
 func (u *UI) pageHandler(path string) http.HandlerFunc {
+	// The guard that keeps a hub from serving installation pages sits on the
+	// routes, and /ui/nav calls the handler directly, so without this a patch
+	// to "/" painted the hub's own empty dashboard (and its /ui/stream, which
+	// a hub answers with 503) inside the frame of the page you came from.
+	if u.HubMode && !hubAllowedPath(path) {
+		return nil
+	}
+	// Hub detail pages are navigable too, and the menu patches through
+	// /ui/nav like everywhere else. Their handlers read the installation from
+	// the path, which is exactly what the nav patch rewrites.
+	if key, sub := splitSitePath(path); key != "" && key != "sites" {
+		switch sub {
+		case "/":
+			return u.handleHubSiteDashboard
+		case "/bateria":
+			return u.handleHubSiteBateria
+		case "/historico":
+			return u.handleHubSiteHistorico
+		case "/inversores":
+			return u.handleHubSiteInversores
+		case "/inversores/historico":
+			return u.handleHubSiteInvHistorico
+		}
+		return nil
+	}
 	switch path {
 	case "/":
 		return u.handleDashboard
@@ -258,6 +307,11 @@ func (u *UI) pageHandler(path string) http.HandlerFunc {
 		return u.handleCoche
 	case "/ajustes":
 		return u.handleAjustes
+	case "/hub":
+		// The board was missing here, so clicking "Hub" in the menu pushed the
+		// URL and then got a 400 from this very function: the address said
+		// /hub and the page still showed the one you were leaving.
+		return u.handleHub
 	}
 	return nil
 }
@@ -305,7 +359,10 @@ func (u *UI) handleNavPatch(w http.ResponseWriter, r *http.Request) {
 // patch stream. Navigation and the shell toggles (#272) share it.
 func (u *UI) patchRegions(w http.ResponseWriter, r *http.Request, html string) {
 	gen := datastar.NewSSE(w, r)
-	for _, region := range []string{"page", "page-head", "nav-primary", "nav-rail", "nav-bottom"} {
+	// header-mobile carries the installation switcher on a narrow screen, and
+	// page-head carries it on a wide one: both have to travel with the page,
+	// or the switcher keeps naming the installation you just left.
+	for _, region := range []string{"page", "page-head", "header-mobile", "nav-primary", "nav-rail", "nav-bottom"} {
 		body := fragment(html, region)
 		if body == "" {
 			continue
@@ -403,8 +460,8 @@ func chgTabSwapClick(key string) string {
 	return clickTab("/cargador?tab="+url.QueryEscape(key), "@get('/ui/chg?tab="+jsQuote(key)+"')")
 }
 
-func invTabSwapClick(key string) string {
-	return clickTab("/inversores?inv="+url.QueryEscape(key), "@get('/ui/inv?inv="+jsQuote(key)+"')")
+func invTabSwapClick(base, key string) string {
+	return clickTab(base+"/inversores?inv="+url.QueryEscape(key), "@get('"+base+"/ui/inv?inv="+jsQuote(key)+"')")
 }
 
 func noStorePrivate(next http.Handler) http.Handler {
@@ -511,6 +568,24 @@ func (u *UI) mount(r chi.Router) {
 		r.Post("/hub/sites/{id}/test", u.handleHubSiteTest)
 		r.Post("/hub/sites/{id}/push-token", u.handleHubSitePushToken)
 
+		// One registered installation, shown in full inside the hub. The
+		// static /hub/sites routes above win over this parameter, so the
+		// management page keeps working.
+		r.Get("/hub/{site}", u.handleHubSiteDashboard)
+		r.Get("/hub/{site}/stream", u.handleHubSiteStream)
+		r.Get("/hub/{site}/ui/day-chart", u.handleHubSiteDashboard)
+		r.Get("/hub/{site}/bateria", u.handleHubSiteBateria)
+		r.Get("/hub/{site}/ui/bat-charts", u.handleHubSiteBateria)
+		r.Get("/hub/{site}/historico", u.handleHubSiteHistorico)
+		r.Get("/hub/{site}/ui/historico", u.handleHubSiteHistorico)
+		r.Get("/hub/{site}/ui/heat", u.handleHubSiteHeat)
+		r.Get("/hub/{site}/ui/heat-day", u.handleHubSiteHeat)
+		r.Get("/hub/{site}/inversores", u.handleHubSiteInversores)
+		r.Get("/hub/{site}/ui/inv", u.handleHubSiteInversores)
+		r.Get("/hub/{site}/ui/inv-charts", u.handleHubSiteInversores)
+		r.Get("/hub/{site}/inversores/historico", u.handleHubSiteInvHistorico)
+		r.Get("/hub/{site}/ui/inv-historico", u.handleHubSiteInvHistorico)
+
 		// Ajustes form wrappers (PRG): llaman a los mismos servicios en
 		// proceso que los endpoints JSON (ver ajustes.go).
 		r.Post("/ajustes/topology", u.handleAjustesTopology)
@@ -551,6 +626,16 @@ func (u *UI) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		m.Kpis = k
 	}
 
+	sunrise, sunset := u.configuredSunTimes(m.Live)
+	d := buildDashboardView(lang, p, pal, m, sunrise, sunset)
+
+	_ = DashboardPage(d).Render(r.Context(), w)
+}
+
+// buildDashboardView assembles the dashboard page from its model. It is pure on
+// purpose: the hub renders a remote installation by feeding it a model read
+// over the API, so both paths produce the very same page and cannot drift.
+func buildDashboardView(lang string, p pageProps, pal Palette, m dashboardModel, sunrise, sunset int) dashboardView {
 	signals, err := json.Marshal(dashboardSignals(lang, m))
 	if err != nil {
 		signals = []byte("{}")
@@ -558,14 +643,11 @@ func (u *UI) handleDashboard(w http.ResponseWriter, r *http.Request) {
 
 	invKeys, invNames := chartInvKeys(m)
 	flow := buildFlow(lang, m.Live)
-	sunrise, sunset := u.configuredSunTimes(m.Live)
-	_ = sunrise
-	_ = sunset
 	d := dashboardView{
 		pageProps:       p,
 		Signals:         string(signals),
 		Palette:         pal,
-		Chart:           BuildDayChart(lang, m.Series.Points, untilMin(m), invKeys, invNames),
+		Chart:           dayChartWithBase(BuildDayChart(lang, m.Series.Points, untilMin(m), invKeys, invNames), p.SiteBase),
 		AtText:          "--:--",
 		GridKwText:      "—",
 		GridStatus:      "—",
@@ -619,8 +701,7 @@ func (u *UI) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		d.BatteryKwText = fmtKwVal(lang, abs(m.Live.BatteryPower))
 		d.BatteryStatus = T(lang, "common."+batteryState(m.Live.BatteryPower))
 	}
-
-	_ = DashboardPage(d).Render(r.Context(), w)
+	return d
 }
 
 func socSub(lang string, m dashboardModel) string {
@@ -959,10 +1040,11 @@ func (u *UI) exactDayKpis(m dashboardModel) (DayKpis, bool) {
 // the cookie, sidebar state from its cookie, user chip data and the date.
 func (u *UI) baseProps(r *http.Request, userID, path, lang string) pageProps {
 	p := pageProps{
-		Lang:    normalizeLang(lang),
-		Theme:   themeFrom(r),
-		Version: version.Version,
-		Path:    path,
+		Lang:      normalizeLang(lang),
+		Theme:     themeFrom(r),
+		Version:   version.Version,
+		Path:      path,
+		StreamURL: "/ui/stream",
 	}
 	p.AccentName, p.AccentRGB, p.Density, p.ReduceMotion = appearanceFrom(r)
 	if c, err := r.Cookie("helios_sidebar"); err == nil && c.Value == "1" {
@@ -1154,8 +1236,8 @@ func navDirFrom(p pageProps, r *http.Request) (dir string, shift int) {
 		return "", 0
 	}
 	idx := func(path string) int {
-		for i, item := range navEntriesFor(p.ChargerOn, p.BydOn, p.HubOn, p.HubOnly) {
-			if navIsActive(path, item.Path) {
+		for i, item := range navEntriesForProps(p) {
+			if navItemActive(path, item) {
 				return i
 			}
 		}

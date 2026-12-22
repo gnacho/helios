@@ -1282,7 +1282,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 	// día) y TODAS las URLs apuntan a /cargador conservando el cargador activo
 	// (antes solo la de semana lo hacía y el resto saltaba al Histórico).
 	sv.Period = period
-	sv.Sel = buildPeriodSelector(lang, period, anchor, today, 0)
+	sv.Sel = buildPeriodSelector(lang, histNav(""), period, anchor, today, 0)
 	tabKey := charger.Key
 	chgTabAnchor := func(p Period) time.Time {
 		if p == PeriodSemana {

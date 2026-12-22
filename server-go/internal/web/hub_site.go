@@ -1,0 +1,780 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/starfederation/datastar-go/datastar"
+
+	"helios-server/internal/auth"
+	"helios-server/internal/db"
+	"helios-server/internal/hub"
+	"helios-server/internal/install"
+	"helios-server/internal/solar"
+)
+
+// The hub detail pages show one registered installation in full, inside the
+// hub, reading it through its public API with the stored token. The pages
+// themselves are the installation pages: the only difference is where the model
+// comes from, so a figure can never mean one thing here and another there.
+
+// hubSiteRefresh is how often a detail page asks the site for fresh live
+// figures. The installation's own dashboard is pushed on every HA tick; over
+// the network a slower poll keeps the page alive without hammering the site.
+const hubSiteRefresh = 10 * time.Second
+
+// hubSiteErrorView explains why an installation cannot be shown. It never
+// renders half a dashboard: an empty page would read as "no production".
+type hubSiteErrorView struct {
+	pageProps
+	SiteName string
+	Headline string
+	Detail   string
+	// LastSeen is when the hub last got a good answer from this installation,
+	// and LastRows what that answer said. A site that just went quiet is not
+	// the same as one that was never reachable, and the page must say which.
+	LastSeen string
+	LastRows []hubSiteLastRow
+	// RetryHref is this same page: the cause is usually transient.
+	RetryHref string
+}
+
+// hubSiteLastRow is one figure of the last known reading.
+type hubSiteLastRow struct{ Label, Value string }
+
+// siteSlug is the readable URL segment of an installation name. Names come
+// from the user, so anything outside letters and digits becomes a dash.
+func siteSlug(name string) string {
+	var b strings.Builder
+	lastDash := true
+	for _, r := range strings.ToLower(strings.TrimSpace(name)) {
+		f := foldAccent(r)
+		// Only plain ASCII survives: a URL segment should be typable, and
+		// anything else (ordinals, emoji, other scripts) becomes a separator.
+		// A name that leaves nothing behind is addressed by its id instead.
+		if (f >= 'a' && f <= 'z') || (f >= '0' && f <= '9') {
+			b.WriteRune(f)
+			lastDash = false
+			continue
+		}
+		if !lastDash {
+			b.WriteByte('-')
+			lastDash = true
+		}
+	}
+	return strings.Trim(b.String(), "-")
+}
+
+// foldAccent maps the accented vowels a Spanish install name may carry, so
+// "Montesol Ático" and "montesol-atico" are the same slug.
+func foldAccent(r rune) rune {
+	switch r {
+	case 'á', 'à', 'ä', 'â':
+		return 'a'
+	case 'é', 'è', 'ë', 'ê':
+		return 'e'
+	case 'í', 'ì', 'ï', 'î':
+		return 'i'
+	case 'ó', 'ò', 'ö', 'ô':
+		return 'o'
+	case 'ú', 'ù', 'ü', 'û':
+		return 'u'
+	case 'ñ':
+		return 'n'
+	case 'ª':
+		return 'a'
+	case 'º':
+		return 'o'
+	}
+	return r
+}
+
+// siteKey is the URL segment that addresses an installation: its slug when the
+// name yields one, otherwise its id. A name written in another script must
+// still be reachable.
+func siteKey(t hub.Target) string {
+	if s := siteSlug(t.Name); s != "" {
+		return s
+	}
+	return t.ID
+}
+
+// splitSitePath cuts "/hub/montesol/bateria" into the installation key and the
+// page below it. The key is taken from the path and not from the chi parameter
+// on purpose: the Datastar menu re-renders a page through /ui/nav, which clones
+// the request with the target path but without that site's route parameters.
+func splitSitePath(path string) (key, sub string) {
+	rest := strings.TrimPrefix(path, "/hub/")
+	if rest == path || rest == "" {
+		return "", ""
+	}
+	if i := strings.IndexByte(rest, '/'); i >= 0 {
+		return rest[:i], rest[i:]
+	}
+	return rest, "/"
+}
+
+// resolveHubSite finds an enabled installation by slug or by id. The slug is
+// what the links use; the id keeps working when two names collide.
+func (u *UI) resolveHubSite(key string) (hub.Target, error) {
+	if u.HubSites == nil {
+		return hub.Target{}, errors.New("hub sin registro de instalaciones")
+	}
+	targets, err := u.HubSites.Targets()
+	if err != nil {
+		return hub.Target{}, err
+	}
+	key = strings.ToLower(strings.TrimSpace(key))
+	for _, t := range targets {
+		if strings.EqualFold(t.ID, key) || siteKey(t) == key {
+			return t, nil
+		}
+	}
+	return hub.Target{}, errHubSiteUnknown
+}
+
+var errHubSiteUnknown = errors.New("instalación no registrada en este hub")
+
+// buildRemoteDashboard assembles the dashboard model of a remote installation.
+// The three reads run together: a detail page should cost one round trip, not
+// three in a row.
+func buildRemoteDashboard(ctx context.Context, t hub.Target, pal Palette) (dashboardModel, error) {
+	m := dashboardModel{Palette: pal}
+	if t.IsPush() {
+		return m, errHubSitePushOnly
+	}
+	c := hub.NewSiteClient(t.URL, t.Token)
+
+	var (
+		wg      sync.WaitGroup
+		live    *hub.RemoteLive
+		liveErr error
+		series  solar.DaySeries
+		dayErr  error
+		topo    install.Topology
+		topoErr error
+		kpis    solar.DayKpis
+		kpisErr error
+	)
+	wg.Add(4)
+	go func() { defer wg.Done(); live, liveErr = c.Live(ctx) }()
+	go func() { defer wg.Done(); series, dayErr = c.Day(ctx, solar.TodayStr()) }()
+	go func() { defer wg.Done(); topo, topoErr = c.Topology(ctx) }()
+	go func() { defer wg.Done(); kpis, kpisErr = c.Kpis(ctx, solar.TodayStr()) }()
+	wg.Wait()
+
+	// Live is the one read that cannot be missing: without it there are no
+	// instantaneous figures and the page would be a row of dashes.
+	if liveErr != nil {
+		return m, liveErr
+	}
+	m.Live = &live.Live
+	// The installation also reports whether its own Home Assistant is
+	// connected, and nothing on the page reads it: the signal that used to
+	// carry it was dropped in #304 for exactly that reason.
+	if dayErr == nil {
+		m.Series = series
+	}
+	if topoErr == nil {
+		m.Invs = topo.Inverters
+		for _, b := range topo.BatteryList() {
+			if b.Enabled {
+				m.BatKwh += b.CapacityKwh
+			}
+		}
+	}
+	// The figures of the day come from the installation's own consolidated
+	// KPIs, the same ones its pages show (exactDayKpis locally). Integrating
+	// the series is only the fallback: it is an approximation, and showing a
+	// different number here than on the installation would be the exact drift
+	// this whole view exists to avoid.
+	m.Kpis = IntegrateSeries(m.Series.Points, untilMin(m), liveSoc(m.Live))
+	if kpisErr == nil {
+		m.Kpis = DayKpis{
+			ProductionKwh:        kpis.ProductionKwh,
+			ConsumptionKwh:       kpis.ConsumptionKwh,
+			GridImportKwh:        kpis.GridImportKwh,
+			GridExportKwh:        kpis.GridExportKwh,
+			BatteryChargedKwh:    kpis.BatteryChargedKwh,
+			BatteryDischargedKwh: kpis.BatteryDischargedKwh,
+			Soc:                  liveSoc(m.Live),
+			AutoconsumoPct:       kpis.AutoconsumoPct,
+			AutosuficienciaPct:   kpis.AutosuficienciaPct,
+			PeakProductionKw:     kpis.PeakProductionKw,
+			PeakAt:               kpis.PeakAt,
+		}
+	}
+	return m, nil
+}
+
+var errHubSitePushOnly = errors.New("la instalación informa por push: el hub no puede consultarla")
+
+// hubSiteCacheTTL is how long the slow reads of an installation are reused. The
+// daily history is up to three years of rows and the period navigation
+// re-renders the page on every click, so without this each click would download
+// the whole history again. Two minutes is well inside the daily resolution of
+// what it holds.
+const hubSiteCacheTTL = 2 * time.Minute
+
+type hubSiteSlow struct {
+	at      time.Time
+	hist    []db.DailyRow
+	install hub.RemoteInstall
+}
+
+// hubSiteCache is keyed by the installation address, so two sites never share
+// an entry and a changed address invalidates by itself.
+var hubSiteCache = struct {
+	mu      sync.Mutex
+	entries map[string]hubSiteSlow
+}{entries: map[string]hubSiteSlow{}}
+
+// slowReads returns the daily history and the installation description, from
+// cache when fresh. Both are required: the history is the content of these
+// pages, and without the site's own prices the euros and the CO2 would be
+// computed with the hub's tariffs, which is a different claim.
+func slowReads(ctx context.Context, t hub.Target) ([]db.DailyRow, hub.RemoteInstall, error) {
+	hubSiteCache.mu.Lock()
+	e, ok := hubSiteCache.entries[t.URL]
+	hubSiteCache.mu.Unlock()
+	if ok && time.Since(e.at) < hubSiteCacheTTL {
+		return e.hist, e.install, nil
+	}
+
+	c := hub.NewSiteClient(t.URL, t.Token)
+	var (
+		wg      sync.WaitGroup
+		hist    []db.DailyRow
+		histErr error
+		in      hub.RemoteInstall
+		inErr   error
+	)
+	wg.Add(2)
+	go func() { defer wg.Done(); hist, histErr = c.HistoryWindow(ctx) }()
+	go func() { defer wg.Done(); in, inErr = c.Install(ctx) }()
+	wg.Wait()
+	if histErr != nil {
+		return nil, hub.RemoteInstall{}, histErr
+	}
+	if inErr != nil {
+		return nil, hub.RemoteInstall{}, inErr
+	}
+
+	hubSiteCache.mu.Lock()
+	hubSiteCache.entries[t.URL] = hubSiteSlow{at: time.Now(), hist: hist, install: in}
+	hubSiteCache.mu.Unlock()
+	return hist, in, nil
+}
+
+// handleHubSiteDashboard serves GET /hub/{site}: the installation's own
+// dashboard, filled with what that installation reports right now.
+func (u *UI) handleHubSiteDashboard(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	key, sub := splitSitePath(r.URL.Path)
+
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
+		return
+	}
+
+	p := u.siteProps(r, userID, t, "")
+
+	pal := newPalette()
+	m, err := buildRemoteDashboard(r.Context(), t, pal)
+	if err != nil {
+		if sub == "/ui/day-chart" {
+			http.Error(w, "instalación no disponible", http.StatusBadGateway)
+			return
+		}
+		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+	// The curve repaints itself every minute, and inside the hub it asks this
+	// same path with the site prefix: answer with the fragment, not the page.
+	if sub == "/ui/day-chart" {
+		ik, in := chartInvKeys(m)
+		chart := dayChartWithBase(BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in), p.SiteBase)
+		patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartSVGInner(chart)}})
+		return
+	}
+	// The hub has no location of its own to compute sun times with, so the
+	// arc follows the sun the site itself reports.
+	sunrise, sunset := sunMinutes(m.Live)
+	d := buildDashboardView(lang, p, pal, m, sunrise, sunset)
+	_ = DashboardPage(d).Render(r.Context(), w)
+}
+
+// siteProps is the page frame of a hub detail view: the menu points inside the
+// hub and the live signals come from that site's own relay, never from
+// /ui/stream, which on a hub has no Home Assistant behind it.
+func (u *UI) siteProps(r *http.Request, userID string, t hub.Target, sub string) pageProps {
+	base := "/hub/" + siteKey(t)
+	p := u.baseProps(r, userID, base+strings.TrimSuffix(sub, "/"), "")
+	p.Title = t.Name
+	p.HubOn = true
+	p.SiteName = t.Name
+	p.SiteBase = base
+	p.StreamURL = base + "/stream"
+	p.SiteSwitch = u.siteSwitch(t, sub)
+	return p
+}
+
+// siteSwitchItem is one installation in the switcher of a detail view.
+type siteSwitchItem struct {
+	Name   string
+	Href   string
+	Active bool
+	// Push marks an installation that reports by pushing: its detail cannot
+	// be read, so the entry warns instead of pretending.
+	Push bool
+}
+
+// siteSwitch lists the installations of this hub, each pointing at the same
+// page of the other installation: jumping from the histórico of one site to the
+// histórico of the next should not go through the board.
+func (u *UI) siteSwitch(current hub.Target, sub string) []siteSwitchItem {
+	if u.HubSites == nil {
+		return nil
+	}
+	targets, err := u.HubSites.Targets()
+	if err != nil || len(targets) < 2 {
+		return nil
+	}
+	// The relay and the Datastar patches are not pages: the switcher keeps
+	// the reader on a real page of the other installation.
+	page := strings.TrimSuffix(sub, "/")
+	if strings.HasPrefix(page, "/ui/") || page == "/stream" {
+		page = ""
+	}
+	out := make([]siteSwitchItem, 0, len(targets))
+	for _, t := range targets {
+		out = append(out, siteSwitchItem{
+			Name:   t.Name,
+			Href:   "/hub/" + siteKey(t) + page,
+			Active: t.ID == current.ID,
+			Push:   t.IsPush(),
+		})
+	}
+	return out
+}
+
+// handleHubSiteBateria serves GET /hub/{site}/bateria.
+func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	key, sub := splitSitePath(r.URL.Path)
+
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
+		return
+	}
+	pal := newPalette()
+	m, err := buildRemoteDashboard(r.Context(), t, pal)
+	if err != nil {
+		if sub == "/ui/bat-charts" {
+			http.Error(w, "instalación no disponible", http.StatusBadGateway)
+			return
+		}
+		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+	if sub == "/ui/bat-charts" {
+		base := "/hub/" + siteKey(t)
+		view := bateriaView{pageProps: pageProps{Lang: lang}, Palette: pal}
+		patchCharts(w, r, []chartPatch{
+			{sel: "soc-gauge", comp: socGaugeSVG(view, buildSocGauge(lang, liveSoc(m.Live), batteryCapacityKwh(m), pal)), outer: true},
+			{sel: "bat-power", comp: batPowerSVG(batPowerWithBase(buildBatPowerChart(lang, m.Series.Points, pal), base)), outer: true},
+			{sel: "soc-day", comp: socDaySVG(buildSocDayChart(lang, m.Series.Points, untilMin(m), pal)), outer: true},
+		})
+		return
+	}
+	hist, _, err := slowReads(r.Context(), t)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+	p := u.siteProps(r, userID, t, "/bateria")
+	p.Title = T(lang, "nav.bateria") + " · " + t.Name
+	v := buildBateriaView(lang, p, pal, m, hist)
+	_ = BateriaPage(v).Render(r.Context(), w)
+}
+
+// handleHubSiteInversores serves GET /hub/{site}/inversores and the two
+// fragments the page refreshes itself with: the tab swap (/ui/inv) and the day
+// curves (/ui/inv-charts).
+func (u *UI) handleHubSiteInversores(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	key, sub := splitSitePath(r.URL.Path)
+
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
+		return
+	}
+
+	// The tab swap re-renders the whole page and keeps its inv-body region,
+	// exactly like the installation does with /ui/inv.
+	if sub == "/ui/inv" {
+		u.patchPanel(w, r, "/hub/"+siteKey(t)+"/inversores", "inv-body", u.handleHubSiteInversores)
+		return
+	}
+
+	pal := newPalette()
+	m, err := buildRemoteDashboard(r.Context(), t, pal)
+	if err != nil {
+		if sub == "/ui/inv-charts" {
+			http.Error(w, "instalación no disponible", http.StatusBadGateway)
+			return
+		}
+		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+	hist, _, err := slowReads(r.Context(), t)
+	if err != nil {
+		if sub == "/ui/inv-charts" {
+			http.Error(w, "instalación no disponible", http.StatusBadGateway)
+			return
+		}
+		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+
+	base := "/hub/" + siteKey(t)
+	if sub == "/ui/inv-charts" {
+		patchInvCharts(w, r, lang, base, pal, m, hist, r.URL.Query())
+		return
+	}
+
+	p := u.siteProps(r, userID, t, "/inversores")
+	p.Title = T(lang, "nav.inversores") + " · " + t.Name
+	v := buildInversoresView(lang, p, pal, m, hist, r.URL.Query())
+	_ = InversoresPage(v).Render(r.Context(), w)
+}
+
+// handleHubSiteInvHistorico serves the per-inverter history of an
+// installation, page and period patch (/ui/inv-historico).
+func (u *UI) handleHubSiteInvHistorico(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	key, sub := splitSitePath(r.URL.Path)
+
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
+		return
+	}
+	hist, in, err := slowReads(r.Context(), t)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+
+	c := hub.NewSiteClient(t.URL, t.Token)
+	src := invHistSource{
+		Hist:      hist,
+		Inverters: in.Topology.Inverters,
+		DaySeries: func(date string) (solar.DaySeries, bool) {
+			s, err := c.Day(r.Context(), date)
+			if err != nil {
+				return solar.DaySeries{}, false
+			}
+			return s, true
+		},
+		// SeriesCache stays nil on purpose: see invHistSource.
+	}
+
+	p := u.siteProps(r, userID, t, "/inversores")
+	p.Title = T(lang, "invhistorico.title") + " · " + t.Name
+	v := buildInvHistory(lang, p, newPalette(), r.URL.Query(), src)
+
+	if sub == "/ui/inv-historico" {
+		gen := datastar.NewSSE(w, r)
+		_ = gen.PatchElementTempl(invHistoryBody(v), datastar.WithSelectorID("invh-body"), datastar.WithModeOuter())
+		return
+	}
+	_ = InvHistoryPage(v).Render(r.Context(), w)
+}
+
+// handleHubSiteHistorico serves GET /hub/{site}/historico. The period
+// navigation of the page is answered by the same handler, since it is a plain
+// query string.
+func (u *UI) handleHubSiteHistorico(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	key, sub := splitSitePath(r.URL.Path)
+
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
+		return
+	}
+	src, err := u.remoteHistSource(r.Context(), t)
+	if err != nil {
+		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+	p := u.siteProps(r, userID, t, "/historico")
+	p.Title = T(lang, "nav.historico") + " · " + t.Name
+
+	v := buildHistorico(lang, p, newPalette(), histQueryFrom(r, startOfDay(time.Now())), src)
+	// /hub/{site}/ui/historico is the in-place period swap, the same split the
+	// installation makes between its page and /ui/historico.
+	if sub == "/ui/historico" {
+		gen := datastar.NewSSE(w, r)
+		_ = gen.PatchElementTempl(historicoBody(v), datastar.WithSelectorID("hist-body"), datastar.WithModeOuter())
+		return
+	}
+	_ = HistoricoPage(v).Render(r.Context(), w)
+}
+
+// remoteHistSource reads the histórico of an installation over its API. The
+// day readers are not cached: they are one request each and only fire when the
+// day period is open.
+func (u *UI) remoteHistSource(ctx context.Context, t hub.Target) (histSource, error) {
+	if t.IsPush() {
+		return histSource{}, errHubSitePushOnly
+	}
+	hist, in, err := slowReads(ctx, t)
+	if err != nil {
+		return histSource{}, err
+	}
+	c := hub.NewSiteClient(t.URL, t.Token)
+	return histSource{
+		Hist:   hist,
+		Prices: in.Prices,
+		Kpis: func(date string) (solar.DayKpis, bool) {
+			k, err := c.Kpis(ctx, date)
+			if err != nil {
+				return solar.DayKpis{}, false
+			}
+			return k, true
+		},
+		Series: func(date string) (solar.DaySeries, bool) {
+			s, err := c.Day(ctx, date)
+			if err != nil {
+				return solar.DaySeries{}, false
+			}
+			return s, true
+		},
+	}, nil
+}
+
+// handleHubSiteHeat answers the two heatmap endpoints of a detail view: the
+// series switch and the day chip. Both exist per site because otherwise the
+// page would ask the hub, which holds no readings of its own.
+func (u *UI) handleHubSiteHeat(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	key, sub := splitSitePath(r.URL.Path)
+
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		http.Error(w, "instalación desconocida", http.StatusNotFound)
+		return
+	}
+
+	if sub == "/ui/heat-day" {
+		dt, err := time.ParseInLocation("2006-01-02", r.URL.Query().Get("date"), time.Local)
+		if err != nil {
+			http.Error(w, "bad date", http.StatusBadRequest)
+			return
+		}
+		src, err := u.remoteDaySource(r.Context(), t)
+		if err != nil {
+			http.Error(w, "instalación no disponible", http.StatusBadGateway)
+			return
+		}
+		pop := buildHeatPop(lang, histNav("/hub/"+siteKey(t)), newPalette(), startOfDay(dt), src)
+		gen := datastar.NewSSE(w, r)
+		_ = gen.PatchElementTempl(heatPopContent(pop), datastar.WithSelectorID("heat-pop"), datastar.WithModeInner())
+		return
+	}
+
+	// Series switch: remember the choice like the local page does and repaint
+	// the card with the year of this installation.
+	metric := parseHeatMetric(r.URL.Query().Get("metric"))
+	http.SetCookie(w, &http.Cookie{
+		Name: heatMetricCookie, Value: string(metric), Path: "/",
+		MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode,
+	})
+	src, err := u.remoteHistSource(r.Context(), t)
+	if err != nil {
+		http.Error(w, "instalación no disponible", http.StatusBadGateway)
+		return
+	}
+	q := r.URL.Query()
+	q.Set("hm", string(metric))
+	q.Set("period", string(PeriodAno))
+	r2 := r.Clone(r.Context())
+	r2.URL.RawQuery = q.Encode()
+
+	p := u.siteProps(r, userID, t, "/historico")
+	v := buildHistorico(lang, p, newPalette(), histQueryFrom(r2, startOfDay(time.Now())), src)
+	gen := datastar.NewSSE(w, r)
+	_ = gen.PatchElementTempl(historicoHeatCard(v), datastar.WithSelectorID("heat-slot"), datastar.WithModeInner())
+}
+
+// remoteDaySource reads single days of an installation, without pulling its
+// whole history down for a hover chip.
+func (u *UI) remoteDaySource(ctx context.Context, t hub.Target) (histSource, error) {
+	if t.IsPush() {
+		return histSource{}, errHubSitePushOnly
+	}
+	c := hub.NewSiteClient(t.URL, t.Token)
+	in, err := c.Install(ctx)
+	if err != nil {
+		return histSource{}, err
+	}
+	return histSource{
+		Prices: in.Prices,
+		Kpis: func(date string) (solar.DayKpis, bool) {
+			k, err := c.Kpis(ctx, date)
+			if err != nil {
+				return solar.DayKpis{}, false
+			}
+			return k, true
+		},
+	}, nil
+}
+
+// handleHubSiteStream serves GET /hub/{site}/stream: the same signal patches
+// the installation pushes locally, polled from the site over the network.
+func (u *UI) handleHubSiteStream(w http.ResponseWriter, r *http.Request) {
+	key, _ := splitSitePath(r.URL.Path)
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	lang := u.signalLang(r)
+	pal := newPalette()
+
+	gen := datastar.NewSSE(w, r)
+	send := func() bool {
+		ctx, cancel := context.WithTimeout(r.Context(), hubSiteRefresh)
+		defer cancel()
+		m, err := buildRemoteDashboard(ctx, t, pal)
+		if err != nil {
+			// A hiccup is not worth tearing the page down: keep the last
+			// painted figures and try again on the next tick.
+			return true
+		}
+		return gen.MarshalAndPatchSignals(dashboardSignals(lang, m)) == nil
+	}
+	if !send() {
+		return
+	}
+	ticker := time.NewTicker(hubSiteRefresh)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ticker.C:
+			if !send() {
+				return
+			}
+		}
+	}
+}
+
+// renderHubSiteError shows why the installation cannot be displayed, naming the
+// cause instead of leaving an empty dashboard behind.
+func (u *UI) renderHubSiteError(w http.ResponseWriter, r *http.Request, lang string, t hub.Target, cause error) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	p := u.baseProps(r, userID, "/hub", lang)
+	p.Title = T(lang, "hub.siteUnavailable")
+	p.HubOn = true
+
+	// The switcher stays on this page too: when one installation is down, the
+	// natural next move is looking at another, not going back to the board.
+	// SiteBase is left empty on purpose, because this page belongs to no
+	// installation: the menu is the hub's own.
+	if t.ID != "" {
+		p.SiteName = t.Name
+		p.SiteSwitch = u.siteSwitch(t, "")
+	}
+
+	v := hubSiteErrorView{pageProps: p, SiteName: t.Name, RetryHref: r.URL.RequestURI()}
+	v.LastSeen, v.LastRows = u.lastKnownOf(lang, t)
+	status := http.StatusBadGateway
+
+	var httpErr *hub.SiteHTTPError
+	switch {
+	case errors.Is(cause, errHubSiteUnknown):
+		v.Headline = T(lang, "hub.siteUnknown")
+		v.Detail = T(lang, "hub.siteUnknownDetail")
+		status = http.StatusNotFound
+	case errors.Is(cause, errHubSitePushOnly):
+		v.Headline = T(lang, "hub.sitePush")
+		v.Detail = T(lang, "hub.sitePushDetail")
+		status = http.StatusConflict
+	case errors.As(cause, &httpErr) && httpErr.Unauthorized():
+		v.Headline = T(lang, "hub.siteToken")
+		v.Detail = T(lang, "hub.siteTokenDetail")
+	case errors.As(cause, &httpErr) && httpErr.Status == http.StatusServiceUnavailable:
+		v.Headline = T(lang, "hub.siteNoLive")
+		v.Detail = T(lang, "hub.siteNoLiveDetail")
+	default:
+		v.Headline = T(lang, "hub.siteUnreachable")
+		v.Detail = T(lang, "hub.siteUnreachableDetail")
+	}
+
+	w.WriteHeader(status)
+	_ = HubSiteErrorPage(v).Render(r.Context(), w)
+}
+
+// lastKnownOf reports what the board last read from an installation, so a
+// detail page that cannot reach it can still say what it knew and when. It
+// asks nothing over the network: if the hub never got an answer, the page
+// simply does not claim one.
+func (u *UI) lastKnownOf(lang string, t hub.Target) (string, []hubSiteLastRow) {
+	if u.Board == nil || t.ID == "" {
+		return "", nil
+	}
+	sum, at, ok := u.Board.LastGood(t.ID)
+	if !ok || sum == nil || at.IsZero() {
+		return "", nil
+	}
+	seen := T(lang, "hub.siteLastSeenAt", map[string]string{
+		"time": at.Format("15:04"),
+		"age":  fmtAgo(lang, time.Since(at)),
+	})
+	var rows []hubSiteLastRow
+	if sum.Today != nil {
+		rows = append(rows,
+			hubSiteLastRow{Label: T(lang, "common.production"), Value: fmtEnergy(lang, sum.Today.ProductionKwh) + " kWh"},
+			hubSiteLastRow{Label: T(lang, "common.consumption"), Value: fmtEnergy(lang, sum.Today.ConsumptionKwh) + " kWh"},
+		)
+	}
+	if sum.Live != nil {
+		rows = append(rows, hubSiteLastRow{
+			Label: T(lang, "hub.siteLastPower"),
+			Value: fmtKwVal(lang, sum.Live.ProductionKw) + " kW",
+		})
+	}
+	return seen, rows
+}
+
+// fmtAgo renders how long ago something happened, in the coarsest unit that
+// still says something useful.
+func fmtAgo(lang string, d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return T(lang, "hub.siteAgoNow")
+	case d < time.Hour:
+		return T(lang, "hub.siteAgoMin", map[string]string{"n": fmtInt(lang, d.Minutes())})
+	case d < 24*time.Hour:
+		return T(lang, "hub.siteAgoHour", map[string]string{"n": fmtInt(lang, d.Hours())})
+	default:
+		return T(lang, "hub.siteAgoDay", map[string]string{"n": fmtInt(lang, d.Hours()/24)})
+	}
+}

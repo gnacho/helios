@@ -211,6 +211,8 @@ type batBucket struct {
 }
 
 type batPowerChartModel struct {
+	// Base is the navigation prefix of the fragment, as in DayChartModel.
+	Base           string
 	YMax           float64
 	Lang           string
 	Buckets        []batBucket
@@ -230,6 +232,13 @@ func batY(v, yMax float64) float64 {
 
 // buildBatPowerChart ports the divergent 15-min bar chart: charge (battery
 // color) up, discharge (solar color) down, axis centered on 0.
+// batPowerWithBase is how the repainted battery curve keeps asking the
+// installation it belongs to instead of the hub, which has no curve.
+func batPowerWithBase(m batPowerChartModel, base string) batPowerChartModel {
+	m.Base = base
+	return m
+}
+
 func buildBatPowerChart(lang string, points []solar.DayPoint, pal Palette) batPowerChartModel {
 	// Domain grows with the data: a 2.7 kW spike must not overrun the axis
 	// labels (react uses a fixed [-2.6, 2.6] and clips).
@@ -458,6 +467,14 @@ func (u *UI) handleBateria(w http.ResponseWriter, r *http.Request) {
 		m.Kpis = k
 	}
 	hist := u.dailyHistory()
+	v := buildBateriaView(lang, p, pal, m, hist)
+	_ = BateriaPage(v).Render(r.Context(), w)
+}
+
+// buildBateriaView assembles the battery page from its model and the daily
+// history. Pure on purpose: the hub feeds it a model read from a remote
+// installation, so both render through this one function and cannot drift.
+func buildBateriaView(lang string, p pageProps, pal Palette, m dashboardModel, hist []db.DailyRow) bateriaView {
 	week := lastN(hist, 7)
 
 	signals := map[string]any{
@@ -486,7 +503,7 @@ func (u *UI) handleBateria(w http.ResponseWriter, r *http.Request) {
 		Signals:   string(sigJSON),
 		Palette:   pal,
 		Gauge:     buildSocGauge(lang, liveSoc(m.Live), batteryCapacityKwh(m), pal),
-		Power:     buildBatPowerChart(lang, m.Series.Points, pal),
+		Power:     batPowerWithBase(buildBatPowerChart(lang, m.Series.Points, pal), p.SiteBase),
 		Soc:       buildSocDayChart(lang, m.Series.Points, untilMin(m), pal),
 		Week:      buildWeekBalance(lang, week, pal),
 		WeekAvg:   avgDailyAutoconsumo(week),
@@ -503,8 +520,7 @@ func (u *UI) handleBateria(w http.ResponseWriter, r *http.Request) {
 		}, 2)
 		v.Donut.CenterSub = T(lang, "historico.consumed")
 	}
-
-	_ = BateriaPage(v).Render(r.Context(), w)
+	return v
 }
 
 func buildBatStats(lang string, m dashboardModel) []batStat {
