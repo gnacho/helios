@@ -76,9 +76,6 @@ func TestBuildRemoteDashboard(t *testing.T) {
 	if m.Live == nil || m.Live.Production != 3.1 || m.Live.Soc != 64 {
 		t.Fatalf("live remoto mal montado: %+v", m.Live)
 	}
-	if !m.Online {
-		t.Fatal("Online debería seguir a connected")
-	}
 	if len(m.Series.Points) != 2 {
 		t.Fatalf("serie del día: %d puntos", len(m.Series.Points))
 	}
@@ -174,9 +171,6 @@ func TestBuildRemoteDashboardSurvivesPartialReads(t *testing.T) {
 	}
 	if len(m.Series.Points) != 0 || len(m.Invs) != 0 {
 		t.Fatal("lo que falló debe quedar vacío, no inventado")
-	}
-	if m.Online {
-		t.Fatal("Online debe reflejar connected=false")
 	}
 }
 

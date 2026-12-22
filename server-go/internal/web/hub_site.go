@@ -173,7 +173,9 @@ func buildRemoteDashboard(ctx context.Context, t hub.Target, pal Palette) (dashb
 		return m, liveErr
 	}
 	m.Live = &live.Live
-	m.Online = live.Connected
+	// The installation also reports whether its own Home Assistant is
+	// connected, and nothing on the page reads it: the signal that used to
+	// carry it was dropped in #304 for exactly that reason.
 	if dayErr == nil {
 		m.Series = series
 	}
