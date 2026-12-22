@@ -18,7 +18,6 @@ type dashboardModel struct {
 	Series  solar.DaySeries
 	Invs    []install.Inverter
 	BatKwh  float64 // installed battery capacity from the topology (0 = unknown)
-	Online  bool
 	Palette Palette
 }
 
@@ -50,7 +49,6 @@ func (u *UI) buildDashboard(p Palette) dashboardModel {
 	}
 	live := u.Solar.ComputeLive(u.HA)
 	m.Live = &live
-	m.Online = u.HA.IsConnected()
 	if res, err := u.Solar.GetDaySeries(u.HA, solar.TodayStr()); err == nil {
 		m.Series = res
 	}
@@ -119,7 +117,6 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 		"batteryText":     T(lang, "common.idle"),
 		"gridText":        "—",
 		"atText":          "--:--",
-		"online":          m.Online,
 		// Numeric twins for the count-up tween (animNumLive).
 		"productionKw":  0.0,
 		"batteryKw":     0.0,
@@ -161,7 +158,6 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 			"batteryText":     batteryFlowText(lang, m.Live),
 			"gridText":        gridFlowText(lang, m.Live),
 			"atText":          fmtTime(l.At),
-			"online":          m.Online,
 			"productionKw":    l.Production,
 			"batteryKw":       abs(l.BatteryPower),
 			"gridKw":          absPtr(l.Grid),
@@ -331,7 +327,6 @@ func (u *UI) handleStream(w http.ResponseWriter, r *http.Request) {
 			}
 			m := u.buildDashboard(newPalette())
 			m.Live = live
-			m.Online = u.HA.IsConnected()
 			m.Kpis = IntegrateSeries(m.Series.Points, untilMin(m), liveSoc(live))
 			if uerr := gen.MarshalAndPatchSignals(u.streamSignals(lang, m)); uerr != nil {
 				return
