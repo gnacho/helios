@@ -23,7 +23,11 @@ type timesEntry struct {
 // minutes in a charging state and the start/end span per day in [from, to]
 // (local dates). Cached the same way as the day curve.
 func (e *Ext) ChargerDayTimes(h HA, from, to string, c *Charger) map[string]ChargerDayTimes {
-	if c == nil || c.StateID == "" || len(c.ChargingStates) == 0 {
+	// A nil client is the normal state of an installation with no Home Assistant
+	// token, and asking it for history panicked the whole charger page: the
+	// caller is expected to check, but one of eleven call sites did not, and the
+	// page answered an empty response instead of a page (#328).
+	if h == nil || c == nil || c.StateID == "" || len(c.ChargingStates) == 0 {
 		return map[string]ChargerDayTimes{}
 	}
 

@@ -1275,7 +1275,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 	// Horas de carga y franja inicio-fin por día (issue 173): del historial de
 	// estados del cargador, para el periodo visible.
 	var times map[string]extensions.ChargerDayTimes
-	if u.Ext != nil {
+	if u.Ext != nil && u.ExtHA != nil {
 		fromD, toD := periodWindow(period, anchor)
 		times = u.Ext.ChargerDayTimes(u.ExtHA, fromD.Format("2006-01-02"), toD.Format("2006-01-02"), charger)
 	}
