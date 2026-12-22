@@ -41,7 +41,10 @@ templ HubPage(v hubView) {
 						{ T(v.Lang, "hub.missing", map[string]string{"n": strconv.Itoa(v.Missing)}) }
 					</p>
 				}
-				<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+				// Una instalación por fila y a todo lo ancho: en una rejilla de
+				// tres columnas la tarjeta se queda sin sitio para la gráfica y
+				// obliga a comparar sitios en diagonal.
+				<div class="grid grid-cols-1 gap-4">
 					for _, c := range v.Cards {
 						@hubCard(c, v.Lang)
 					}
@@ -123,39 +126,58 @@ templ hubCardBody(c hubCardView, lang string) {
 				<p class="truncate text-xs text-faint" title={ c.Error }>{ c.Error }</p>
 			}
 		} else {
-			if c.HasToday {
-				<div class="grid grid-cols-2 gap-3">
-					@hubMetric(lang, "hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-500")
-					@hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand")
+			// A todo lo ancho la tarjeta se parte en dos: las cifras a la
+			// izquierda y la curva a la derecha, que es como se lee de un
+			// vistazo si un sitio produjo lo que gastó.
+			<div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+				<div class="min-w-0 flex-1 space-y-3">
+					if c.HasToday {
+						<div class="grid grid-cols-2 gap-3">
+							@hubMetric(lang, "hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-500")
+							@hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand")
+						</div>
+					} else {
+						<p class="text-sm text-muted">{ T(lang, "hub.todayNoData") }</p>
+					}
+					<div class="flex flex-wrap gap-2 text-xs text-muted">
+						if c.HasToday {
+							<span class="rounded-md bg-surface-2 px-2 py-1">
+								{ T(lang, "hub.autoconsumo") } { fmtPct(lang, c.Today.AutoconsumoPct) }
+							</span>
+							<span class="rounded-md bg-surface-2 px-2 py-1">
+								{ T(lang, "hub.grid") } { fmtEnergy(lang, c.Today.GridImportKwh) }
+							</span>
+						}
+						if c.Live != nil {
+							<span class="rounded-md bg-surface-2 px-2 py-1">
+								{ T(lang, "hub.battery") } { fmtInt(lang, c.Live.Soc) }%
+							</span>
+						}
+					</div>
+					<dl class="grid grid-cols-2 gap-3 border-t border-app pt-3 text-sm">
+						<div>
+							<dt class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days7") }</dt>
+							<dd class="font-semibold tabular-nums text-app">{ fmtEnergy(lang, c.D7.ProductionKwh) }</dd>
+						</div>
+						<div>
+							<dt class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days30") }</dt>
+							<dd class="font-semibold tabular-nums text-app">{ fmtEnergy(lang, c.D30.ProductionKwh) }</dd>
+						</div>
+					</dl>
 				</div>
-			} else {
-				<p class="text-sm text-muted">{ T(lang, "hub.todayNoData") }</p>
-			}
-			<div class="flex flex-wrap gap-2 text-xs text-muted">
-				if c.HasToday {
-					<span class="rounded-md bg-surface-2 px-2 py-1">
-						{ T(lang, "hub.autoconsumo") } { fmtPct(lang, c.Today.AutoconsumoPct) }
-					</span>
-					<span class="rounded-md bg-surface-2 px-2 py-1">
-						{ T(lang, "hub.grid") } { fmtEnergy(lang, c.Today.GridImportKwh) }
-					</span>
-				}
-				if c.Live != nil {
-					<span class="rounded-md bg-surface-2 px-2 py-1">
-						{ T(lang, "hub.battery") } { fmtInt(lang, c.Live.Soc) }%
-					</span>
-				}
+				<div class="w-full shrink-0 lg:w-[340px]">
+					if c.Spark.Has {
+						@hubSparkChart(c, lang)
+					} else {
+						// Sin dos días no hay curva. El hueco se queda con su
+						// marco y lo dice: una tarjeta a medio ancho y otra
+						// entera parecen dos fallos distintos.
+						<div class="flex h-full min-h-[108px] items-center justify-center rounded-xl border border-dashed border-app bg-surface-2/20 p-3 text-center">
+							<p class="text-[11px] text-faint">{ T(lang, "hub.sparkNoData") }</p>
+						</div>
+					}
+				</div>
 			</div>
-			<dl class="grid grid-cols-2 gap-3 border-t border-app pt-3 text-sm">
-				<div>
-					<dt class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days7") }</dt>
-					<dd class="font-semibold tabular-nums text-app">{ fmtEnergy(lang, c.D7.ProductionKwh) }</dd>
-				</div>
-				<div>
-					<dt class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days30") }</dt>
-					<dd class="font-semibold tabular-nums text-app">{ fmtEnergy(lang, c.D30.ProductionKwh) }</dd>
-				</div>
-			</dl>
 		}
 
 		<footer class="mt-auto flex items-center justify-between gap-2 pt-1">
@@ -175,6 +197,46 @@ templ hubCardBody(c hubCardView, lang string) {
 				<span></span>
 			}
 		</footer>
+}
+
+// hubSparkChart draws the installation's last days, production as an area and
+// consumption as a line over it, both on the same scale. It is the board's
+// version of the panel's own chart, built from the daily points the contract
+// already carries, so no installation has to publish anything new.
+templ hubSparkChart(c hubCardView, lang string) {
+	<div class="rounded-xl border border-app bg-surface-2/40 p-3">
+		<div class="flex items-center justify-between gap-2">
+			<p class="text-[11px] font-medium uppercase tracking-[0.08em] text-faint">{ T(lang, "hub.spark") }</p>
+			<p class="text-[11px] text-faint">{ T(lang, "hub.days7") }</p>
+		</div>
+		<svg
+			viewBox="0 0 220 72"
+			class="mt-2 h-[72px] w-full"
+			preserveAspectRatio="none"
+			role="img"
+			aria-label={ T(lang, "hub.spark") + " - " + c.Name }
+		>
+			<defs>
+				<linearGradient id={ "hubspark-" + c.ID } x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0%" stop-color="rgb(16 185 129)" stop-opacity="0.32"></stop>
+					<stop offset="100%" stop-color="rgb(16 185 129)" stop-opacity="0"></stop>
+				</linearGradient>
+			</defs>
+			<path d={ c.Spark.ProdPath } fill={ "url(#hubspark-" + c.ID + ")" } stroke="rgb(16 185 129)" stroke-width="1.8" vector-effect="non-scaling-stroke"></path>
+			<path d={ c.Spark.ConsPath } fill="none" stroke="rgb(var(--accent-rgb, 245 158 11))" stroke-width="1.6" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"></path>
+		</svg>
+		<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+			<span class="inline-flex items-center gap-1">
+				<span class="h-1.5 w-3 rounded-full" style="background-color: rgb(16 185 129)"></span>
+				{ T(lang, "hub.production") }
+			</span>
+			<span class="inline-flex items-center gap-1">
+				<span class="h-1.5 w-3 rounded-full bg-brand"></span>
+				{ T(lang, "hub.consumption") }
+			</span>
+			<span class="ml-auto tabular-nums text-faint">{ T(lang, "hub.sparkPeak") } { fmtEnergy(lang, c.Spark.PeakKwh) }</span>
+		</div>
+	</div>
 }
 
 templ HubSitesPage(v hubView) {

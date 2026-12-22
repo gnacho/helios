@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
@@ -37,7 +38,87 @@ type hubCardView struct {
 	Live       *hub.Live
 	D7         hub.Window
 	D30        hub.Window
+	Spark      hubSpark
 	LastUpdate string
+}
+
+// hubSpark is the small chart each installation shows on the board, the same
+// production-against-consumption reading as the app's own panel but drawn from
+// what already travels in the contract: the daily points of the 7-day window.
+// Nothing new is asked of the installation.
+type hubSpark struct {
+	Has      bool
+	Days     int
+	ProdPath string
+	ConsPath string
+	// PeakKwh is the top of the scale, which the two curves share. Scaling
+	// each one to its own maximum would draw a site that barely produces the
+	// same as one that covers everything it spends.
+	PeakKwh float64
+}
+
+// Las medidas del viewBox. El SVG se estira al ancho de su columna.
+const hubSparkW, hubSparkH = 220.0, 72.0
+
+func buildHubSpark(w hub.Window) hubSpark {
+	if len(w.Daily) < 2 {
+		return hubSpark{}
+	}
+	prod := make([]float64, len(w.Daily))
+	cons := make([]float64, len(w.Daily))
+	peak := 0.0
+	for i, p := range w.Daily {
+		prod[i], cons[i] = p.ProductionKwh, p.ConsumptionKwh
+		peak = math.Max(peak, math.Max(p.ProductionKwh, p.ConsumptionKwh))
+	}
+	if peak <= 0 {
+		// Días a cero son un dato: la tarjeta dice que no hay nada que pintar
+		// en vez de dibujar dos rectas pegadas al suelo que parecen una avería.
+		return hubSpark{}
+	}
+	return hubSpark{
+		Has:      true,
+		Days:     len(w.Daily),
+		ProdPath: sparkArea(prod, peak, hubSparkW, hubSparkH),
+		ConsPath: sparkLine(cons, peak, hubSparkW, hubSparkH),
+		PeakKwh:  roundTo(peak, 1),
+	}
+}
+
+// sparkPoints projects a series onto the viewBox against a scale given from
+// outside, which is what lets two series share it.
+func sparkPoints(values []float64, peak, w, h float64) []cpoint {
+	if peak <= 0 {
+		peak = 1
+	}
+	pts := make([]cpoint, len(values))
+	for i, v := range values {
+		x := 2 + float64(i)/(float64(len(values))-1)*(w-4)
+		y := 2 + (1-v/peak)*(h-4)
+		pts[i] = cpoint{x, y}
+	}
+	return pts
+}
+
+// monotoneLine, not monotonePath: the latter cuts the stroke wherever two
+// points are further apart in x than one five-minute sample, which is right
+// for the intraday curves and useless here. With one point per day it emitted
+// nothing but MoveTo commands and the curve simply did not show.
+func sparkLine(values []float64, peak, w, h float64) string {
+	if len(values) < 2 {
+		return ""
+	}
+	return monotoneLine(sparkPoints(values, peak, w, h))
+}
+
+func sparkArea(values []float64, peak, w, h float64) string {
+	if len(values) < 2 {
+		return ""
+	}
+	pts := sparkPoints(values, peak, w, h)
+	base := h - 2
+	return fmt.Sprintf("%s L %.2f %.2f L %.2f %.2f Z",
+		monotoneLine(pts), pts[len(pts)-1].x, base, pts[0].x, base)
 }
 
 type hubView struct {
@@ -111,6 +192,7 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 			card.Live = c.Summary.Live
 			card.D7 = c.Summary.WindowFor("7")
 			card.D30 = c.Summary.WindowFor("30")
+			card.Spark = buildHubSpark(card.D7)
 			if c.Summary.Today != nil {
 				card.HasToday = true
 				card.Today = *c.Summary.Today

@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -317,4 +318,61 @@ func TestHubBoardLabelsFollowTheLanguage(t *testing.T) {
 			t.Fatalf("la etiqueta %s sale en castellano (%q) con el hub en inglés", key, es)
 		}
 	}
+}
+
+// TestHubSparkSharesTheScale: the two curves of a card are only comparable if
+// they are drawn against the same top. Normalising each one to its own maximum
+// would paint an installation that produces a tenth of what it spends exactly
+// like one that covers everything.
+func TestHubSparkSharesTheScale(t *testing.T) {
+	w := hub.Window{Daily: []hub.Point{
+		{Date: "2026-12-20", ProductionKwh: 2, ConsumptionKwh: 10},
+		{Date: "2026-12-21", ProductionKwh: 1, ConsumptionKwh: 10},
+	}}
+	s := buildHubSpark(w)
+	if !s.Has || s.Days != 2 {
+		t.Fatalf("spark = %+v", s)
+	}
+	if s.PeakKwh != 10 {
+		t.Fatalf("el techo debería ser el máximo de las dos series, no %v", s.PeakKwh)
+	}
+	// Un path de solo MoveTo se sirve sin un solo error y no dibuja nada: es
+	// lo que pasó al usar monotonePath, que parte el trazo cuando dos puntos
+	// distan más que una muestra de cinco minutos, y los días distan mucho.
+	for name, d := range map[string]string{"producción": s.ProdPath, "consumo": s.ConsPath} {
+		if !strings.ContainsAny(d, "CL") {
+			t.Errorf("la curva de %s no tiene ni un trazo, solo saltos: %q", name, d)
+		}
+	}
+	// Con el techo compartido, consumo (10) va arriba del todo y producción
+	// (2 y 1) se queda abajo: su primera Y tiene que ser mayor, que en SVG es
+	// más abajo.
+	prodY, consY := firstY(t, s.ProdPath), firstY(t, s.ConsPath)
+	if !(prodY > consY+20) {
+		t.Errorf("producción a y=%.1f y consumo a y=%.1f: no comparten escala", prodY, consY)
+	}
+}
+
+// TestHubSparkSkipsFlatZero: a run of zeroed days is information, and drawing
+// it as two lines glued to the floor reads as a broken chart. The card says
+// there is nothing to draw instead.
+func TestHubSparkSkipsFlatZero(t *testing.T) {
+	w := hub.Window{Daily: []hub.Point{{Date: "2026-12-20"}, {Date: "2026-12-21"}}}
+	if s := buildHubSpark(w); s.Has {
+		t.Errorf("días a cero no deberían pintar gráfica: %+v", s)
+	}
+	one := hub.Window{Daily: []hub.Point{{Date: "2026-12-21", ProductionKwh: 3}}}
+	if s := buildHubSpark(one); s.Has {
+		t.Errorf("un solo día no es una curva: %+v", s)
+	}
+}
+
+// firstY reads the Y of the first point of an SVG path ("M x y ...").
+func firstY(t *testing.T, d string) float64 {
+	t.Helper()
+	var x, y float64
+	if _, err := fmt.Sscanf(strings.TrimPrefix(d, "M "), "%f %f", &x, &y); err != nil {
+		t.Fatalf("path ilegible %q: %v", d, err)
+	}
+	return y
 }
