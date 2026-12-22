@@ -290,6 +290,31 @@ func (c *SiteClient) ChargerState(ctx context.Context) (RemoteChargerState, erro
 	return out, nil
 }
 
+// ChargerImage fetches the picture of one charger and returns the raw response
+// so the caller can stream its body straight through: the hub never buffers a
+// picture in memory. It forwards the browser's If-None-Match, so the
+// installation answers 304 instead of sending the picture again.
+func (c *SiteClient) ChargerImage(ctx context.Context, key, ifNoneMatch string) (*http.Response, error) {
+	if c == nil || c.BaseURL == "" {
+		return nil, fmt.Errorf("instalación sin dirección")
+	}
+	client := c.HTTP
+	if client == nil {
+		client = &http.Client{Timeout: siteReadTimeout}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/api/charger/image/"+key, nil)
+	if err != nil {
+		return nil, err
+	}
+	if c.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	if ifNoneMatch != "" {
+		req.Header.Set("If-None-Match", ifNoneMatch)
+	}
+	return client.Do(req)
+}
+
 // RemoteChargerDay is the answer of GET /api/charger/day: the 5-minute curve
 // plus the two energy figures the page prints beside it. The energy comes from
 // the installation's own accounting, never from integrating the curve here.

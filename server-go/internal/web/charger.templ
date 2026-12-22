@@ -361,6 +361,14 @@ templ chgHero(v chargerView, s *chgSingleView) {
 				}
 			</div>
 		</div>
+		} else if s.HasImage {
+		<!-- Solo lectura (hub): la foto se pinta igual que en local, pero sin
+		     ninguno de los controles que la acompañan. -->
+		<div class="flex flex-col gap-5 lg:flex-row lg:items-stretch">
+			<div class="relative flex h-[190px] shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-white p-3 lg:h-[274px] lg:w-[46%] dark:bg-transparent">
+				<img src={ templ.URL(s.ImageURL) } alt={ s.Name } draggable="false" class="chg-photo absolute inset-3 h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] object-contain select-none"/>
+			</div>
+		</div>
 		}
 	</section>
 }

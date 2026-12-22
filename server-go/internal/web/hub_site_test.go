@@ -88,6 +88,35 @@ func remoteChargerSite(t *testing.T) *httptest.Server {
 	return httptest.NewServer(mux)
 }
 
+// remoteChargerImageSite is remoteChargerSite plus a charger picture: the
+// state reports hasImage and /api/charger/image/{key} serves the bytes with a
+// Content-Type and an ETag, revalidating like the real installation does.
+func remoteChargerImageSite(t *testing.T) *httptest.Server {
+	t.Helper()
+	mux := solarSiteMux()
+	mux.HandleFunc("/api/charger/state", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"active":true,"chargers":[{"key":"main","name":"Coche","charging":true,"connected":true,"powerKw":2.6,"powerKnown":true,"hasImage":true}]}`))
+	})
+	mux.HandleFunc("/api/charger/day", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"date":"2026-12-22","points":[{"t":480,"kw":0},{"t":720,"kw":2.6},{"t":840,"kw":2.6},{"t":960,"kw":0}],"day_kwh":5.2,"total_kwh":123.4}`))
+	})
+	mux.HandleFunc("/api/charger/history", func(w http.ResponseWriter, r *http.Request) {
+		day := func(n int) string { return time.Now().AddDate(0, 0, -n).Format("2006-01-02") }
+		_, _ = w.Write([]byte(`{"from":"","to":"","days":[{"date":"` + day(1) + `","kwh":5.2,"pvKwh":4.1},{"date":"` + day(2) + `","kwh":3.1,"pvKwh":2.0}],"times":{}}`))
+	})
+	mux.HandleFunc("/api/charger/image/main", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("ETag", `"png-1"`)
+		w.Header().Set("Cache-Control", "no-cache")
+		if r.Header.Get("If-None-Match") == `"png-1"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		_, _ = w.Write([]byte("imagen-de-coche"))
+	})
+	return httptest.NewServer(mux)
+}
+
 func TestBuildRemoteDashboard(t *testing.T) {
 	srv := remoteSite(t)
 	defer srv.Close()
@@ -1055,5 +1084,121 @@ func TestHubSiteCargadorOffersEveryCharger(t *testing.T) {
 	}
 	if body = rec.Body.String(); !strings.Contains(body, ">248,1 kWh<") {
 		t.Errorf("la pestaña del segundo cargador no muestra sus cifras")
+	}
+}
+
+// Con foto, la página del cargador la pinta apuntando a la ruta del hub y esa
+// ruta devuelve los bytes con el Content-Type y el ETag del origen, reenviando
+// el 304 cuando el navegador revalida con el ETag que ya tiene.
+func TestHubSiteCargadorImageWithPhoto(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	site := remoteChargerImageSite(t)
+	defer site.Close()
+	if _, err := u.HubSites.Create(hub.SaveInput{
+		Name: "Montesol", URL: site.URL, Token: "hx_a_b", Enabled: true,
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	// La página pinta la foto en su ruta del hub.
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cargador: status %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "/hub/montesol/cargador/imagen/main") {
+		t.Fatal("la página no pinta la foto del cargador en su ruta del hub")
+	}
+
+	// La ruta devuelve los bytes con el Content-Type y el ETag del origen.
+	rec = ajustesGetPath(t, r, cookie, "/hub/montesol/cargador/imagen/main")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("imagen: status %d", rec.Code)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "image/png" {
+		t.Fatalf("Content-Type = %q, esperado image/png", got)
+	}
+	if got := rec.Header().Get("ETag"); got != `"png-1"` {
+		t.Fatalf("ETag = %q, esperado \"png-1\"", got)
+	}
+	if got := rec.Body.String(); got != "imagen-de-coche" {
+		t.Fatalf("cuerpo = %q, esperado imagen-de-coche", got)
+	}
+
+	// El 304 se reenvía cuando el navegador revalida con el ETag del origen.
+	req := httptest.NewRequest("GET", "/hub/montesol/cargador/imagen/main", nil)
+	req.AddCookie(cookie)
+	req.Header.Set("If-None-Match", `"png-1"`)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotModified {
+		t.Fatalf("imagen con If-None-Match: status %d, esperado 304", rec.Code)
+	}
+}
+
+// Sin foto, la página no pinta ningún <img> del cargador y la ruta responde
+// 404 sin cuerpo (el origen tampoco la tiene).
+func TestHubSiteCargadorImageWithoutPhoto(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	// remoteChargerSite no marca hasImage y no registra /api/charger/image:
+	// la petición al origen responde 404 por el propio mux.
+	site := remoteChargerSite(t)
+	defer site.Close()
+	if _, err := u.HubSites.Create(hub.SaveInput{
+		Name: "Montesol", URL: site.URL, Token: "hx_a_b", Enabled: true,
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	body := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador").Body.String()
+	if strings.Contains(body, "cargador/imagen") {
+		t.Fatal("sin foto no debe haber ninguna ruta de imagen del cargador")
+	}
+	if strings.Contains(body, "chg-photo") {
+		t.Fatal("sin foto no debe pintarse el <img> del cargador")
+	}
+
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador/imagen/main")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("imagen sin foto: status %d, esperado 404", rec.Code)
+	}
+	if rec.Body.Len() != 0 {
+		t.Fatalf("el 404 de la imagen debe ir sin cuerpo, llegaron %d bytes", rec.Body.Len())
+	}
+}
+
+// Con foto, la página del hub sigue siendo una ventana: ni el endpoint de
+// acción ni el formulario de subida de foto existen, aunque haya foto que ver.
+func TestHubSiteCargadorImageKeepsReadOnly(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	site := remoteChargerImageSite(t)
+	defer site.Close()
+	if _, err := u.HubSites.Create(hub.SaveInput{
+		Name: "Montesol", URL: site.URL, Token: "hx_a_b", Enabled: true,
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	body := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador").Body.String()
+	for _, want := range []string{
+		"charger/action",
+		"charger-image",
+		`enctype="multipart/form-data"`,
+		`type="file"`,
+	} {
+		if strings.Contains(body, want) {
+			t.Fatalf("la página de solo lectura contiene un control de escritura: %q", want)
+		}
 	}
 }
