@@ -665,3 +665,113 @@ func TestHubSiteErrorShowsLastKnown(t *testing.T) {
 		t.Fatal("sin lectura previa no se puede afirmar una")
 	}
 }
+
+// Two things that made the frame of a detail view read wrong, both reported
+// from the real hub: the heading said "Hub" on every page of every
+// installation, and the switcher survived navigation because it sat outside
+// the regions the nav patch repaints.
+func TestHubSiteFrameTravelsWithThePage(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	site := remoteSite(t)
+	defer site.Close()
+	other := remoteSite(t)
+	defer other.Close()
+	for name, url := range map[string]string{"Montesol": site.URL, "Casa": other.URL} {
+		if _, err := u.HubSites.Create(hub.SaveInput{Name: name, URL: url, Token: "t", Enabled: true}); err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+	}
+
+	// The heading of each page of an installation is that page, not "Hub".
+	for path, want := range map[string]string{
+		"/hub/montesol":            "Resumen",
+		"/hub/montesol/historico":  "Histórico",
+		"/hub/montesol/inversores": "Inversor",
+		"/hub":                     "Hub",
+	} {
+		body := ajustesGetPath(t, r, cookie, path).Body.String()
+		head := betweenMarkers(body, "page-head")
+		if head == "" {
+			t.Fatalf("%s: no se encuentra la región page-head", path)
+		}
+		if !strings.Contains(head, want) {
+			t.Fatalf("%s: el encabezado no dice %q", path, want)
+		}
+		if path != "/hub" && strings.Contains(head, ">Hub<") {
+			t.Fatalf("%s: el encabezado sigue diciendo Hub", path)
+		}
+	}
+
+	// The switcher lives inside page-head, so a navigation patch carries it.
+	head := betweenMarkers(ajustesGetPath(t, r, cookie, "/hub/montesol").Body.String(), "page-head")
+	if !strings.Contains(head, "Cambiar de instalación") {
+		t.Fatal("el selector debe viajar dentro de page-head")
+	}
+
+	// And the patch itself proves it: going to the hub's own settings from an
+	// installation must repaint a head without any switcher.
+	rec := ajustesGetPath(t, r, cookie, "/ui/nav?path=/ajustes")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("parche de navegación: status %d", rec.Code)
+	}
+	patch := rec.Body.String()
+	if !strings.Contains(patch, "selector #page-head") {
+		t.Fatal("el parche de navegación debe traer page-head")
+	}
+	if strings.Contains(patch, "Cambiar de instalación") {
+		t.Fatal("en los ajustes del hub no puede quedar el selector de la instalación anterior")
+	}
+	// Going the other way it must appear.
+	patch = ajustesGetPath(t, r, cookie, "/ui/nav?path=/hub/montesol").Body.String()
+	if !strings.Contains(patch, "Cambiar de instalación") {
+		t.Fatal("al entrar en una instalación el selector debe llegar en el parche")
+	}
+}
+
+// betweenMarkers returns what a page put inside one of the regions the nav
+// patch replaces.
+func betweenMarkers(body, region string) string {
+	start := strings.Index(body, "<!--#"+region+"-->")
+	end := strings.Index(body, "<!--/#"+region+"-->")
+	if start < 0 || end < 0 || end < start {
+		return ""
+	}
+	return body[start:end]
+}
+
+// A hub has no dashboard of its own, and the route guard that says so lives on
+// the routes, not on the handlers. The menu patches through /ui/nav, which
+// calls the handler directly, so the logo used to paint the hub's own empty
+// dashboard (asking /ui/stream, which a hub answers with 503) inside whatever
+// frame you were on. Reported from the real hub as "it does odd things".
+func TestHubNavPatchRefusesLocalPages(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	for _, path := range []string{"/", "/inversores", "/bateria", "/historico", "/cargador"} {
+		rec := ajustesGetPath(t, r, cookie, "/ui/nav?path="+path)
+		if rec.Code == http.StatusOK {
+			t.Fatalf("%s: el hub no debe renderizar una página de instalación (status %d)", path, rec.Code)
+		}
+		if strings.Contains(rec.Body.String(), "/ui/stream") {
+			t.Fatalf("%s: el parche trae el stream local, que en el hub da 503", path)
+		}
+	}
+	// What it must keep serving.
+	for _, path := range []string{"/hub", "/ajustes"} {
+		if rec := ajustesGetPath(t, r, cookie, "/ui/nav?path="+path); rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d", path, rec.Code)
+		}
+	}
+	// And the logo goes to the global board, not to a dashboard that is not there.
+	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
+	if !strings.Contains(body, `href="/hub" data-on:click__prevent`) {
+		t.Fatal("el logo del hub debe llevar al resumen global")
+	}
+}

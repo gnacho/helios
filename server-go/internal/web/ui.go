@@ -258,6 +258,13 @@ func navPatchExpr(path string) string {
 
 // pageHandlers maps the navigable paths to the handler that renders the page.
 func (u *UI) pageHandler(path string) http.HandlerFunc {
+	// The guard that keeps a hub from serving installation pages sits on the
+	// routes, and /ui/nav calls the handler directly, so without this a patch
+	// to "/" painted the hub's own empty dashboard (and its /ui/stream, which
+	// a hub answers with 503) inside the frame of the page you came from.
+	if u.HubMode && !hubAllowedPath(path) {
+		return nil
+	}
 	// Hub detail pages are navigable too, and the menu patches through
 	// /ui/nav like everywhere else. Their handlers read the installation from
 	// the path, which is exactly what the nav patch rewrites.
@@ -293,6 +300,11 @@ func (u *UI) pageHandler(path string) http.HandlerFunc {
 		return u.handleCoche
 	case "/ajustes":
 		return u.handleAjustes
+	case "/hub":
+		// The board was missing here, so clicking "Hub" in the menu pushed the
+		// URL and then got a 400 from this very function: the address said
+		// /hub and the page still showed the one you were leaving.
+		return u.handleHub
 	}
 	return nil
 }
@@ -340,7 +352,10 @@ func (u *UI) handleNavPatch(w http.ResponseWriter, r *http.Request) {
 // patch stream. Navigation and the shell toggles (#272) share it.
 func (u *UI) patchRegions(w http.ResponseWriter, r *http.Request, html string) {
 	gen := datastar.NewSSE(w, r)
-	for _, region := range []string{"page", "page-head", "nav-primary", "nav-rail", "nav-bottom"} {
+	// header-mobile carries the installation switcher on a narrow screen, and
+	// page-head carries it on a wide one: both have to travel with the page,
+	// or the switcher keeps naming the installation you just left.
+	for _, region := range []string{"page", "page-head", "header-mobile", "nav-primary", "nav-rail", "nav-bottom"} {
 		body := fragment(html, region)
 		if body == "" {
 			continue

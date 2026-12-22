@@ -883,7 +883,7 @@
     "siteUnreachableDetail": "无法联系到它。可能已关机、断网，或其隧道已中断。",
     "siteOpenRemote": "打开它自己的网站",
     "siteSwitch": "切换安装点",
-    "siteBoard": "查看全部",
+    "siteBoard": "全局概览",
     "sitePushShort": "推送",
     "siteLastSeen": "最后一次已知读数",
     "siteLastSeenAt": "{{time}}（{{age}}）",

@@ -142,6 +142,22 @@ func iconForNav(key string, class string) templ.Component {
 	return iconActivity(class)
 }
 
+// brandHref is where the logo takes you. A hub has no dashboard of its own:
+// its home is the global board.
+func brandHref(p pageProps) string {
+	if p.HubOnly {
+		return "/hub"
+	}
+	return "/"
+}
+
+func navLabelKeyForBrand(p pageProps) string {
+	if p.HubOnly {
+		return "nav.hub"
+	}
+	return "nav.dashboard"
+}
+
 func navIsActive(current, to string) bool {
 	if to == "/" {
 		return current == "/"
@@ -305,14 +321,16 @@ templ rail(p pageProps) {
 // topbarDesktop: title + date on the left, user on the right (md+).
 templ topbarDesktop(p pageProps) {
 	<header class={ "sticky top-0 z-30 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] md:flex md:ml-16", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) } data-class={ railClassExpr() }>
-		<div class="min-w-0" id="page-head">
+		<div class="flex min-w-0 items-center gap-3" id="page-head">
 			<!--#page-head-->
-			<h1 class="font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-app">{ navLabel(p, titleKeyFor(p.Path)) }</h1>
-			<p class="text-[11px] capitalize leading-tight text-faint">{ p.DateText }</p>
+			<div class="min-w-0">
+				<h1 class="font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-app">{ navLabel(p, titleKeyFor(p.Path)) }</h1>
+				<p class="text-[11px] capitalize leading-tight text-faint">{ p.DateText }</p>
+			</div>
+			@siteSwitcher(p)
 			<!--/#page-head-->
 		</div>
 		<div class="flex items-center gap-2">
-			@siteSwitcher(p)
 			@alertsBell(p, "desk")
 			@themeToggle(p)
 			@userChip(p)
@@ -324,9 +342,10 @@ templ topbarDesktop(p pageProps) {
 // gives way to the installation being read: on a narrow screen, which site you
 // are looking at matters more than whose software it is.
 templ headerMobile(p pageProps) {
-	<header class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-app bg-app/85 px-4 backdrop-blur-[16px] md:hidden [view-transition-name:helios-header]">
+	<header id="header-mobile" class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-app bg-app/85 px-4 backdrop-blur-[16px] md:hidden [view-transition-name:helios-header]">
+		<!--#header-mobile-->
 		<div class="flex min-w-0 items-center gap-2">
-			<a href="/" data-on:click__prevent={ navPatchExpr("/") } aria-label={ T(p.Lang, "nav.dashboard") } class="flex items-center gap-2">
+			<a href={ templ.SafeURL(brandHref(p)) } data-on:click__prevent={ navPatchExpr(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class="flex items-center gap-2">
 				@brandLogo("helios-logo-header", "h-8 w-8")
 				if len(p.SiteSwitch) < 2 {
 					<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
@@ -339,6 +358,7 @@ templ headerMobile(p pageProps) {
 			@themeToggle(p)
 			@userChip(p)
 		</div>
+		<!--/#header-mobile-->
 	</header>
 }
 
@@ -450,7 +470,7 @@ templ userChip(p pageProps) {
 }
 
 templ logo(p pageProps, collapsed bool) {
-	<a href="/" data-on:click__prevent={ navPatchExpr("/") } aria-label={ T(p.Lang, "nav.dashboard") } class={ "flex h-16 shrink-0 items-center gap-2.5 rounded-xl px-4 transition-opacity hover:opacity-80", templ.KV("justify-center px-0", collapsed) }>
+	<a href={ templ.SafeURL(brandHref(p)) } data-on:click__prevent={ navPatchExpr(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class={ "flex h-16 shrink-0 items-center gap-2.5 rounded-xl px-4 transition-opacity hover:opacity-80", templ.KV("justify-center px-0", collapsed) }>
 		@brandLogo("helios-logo-side", "h-9 w-9 shrink-0")
 		if !collapsed {
 			<div class="min-w-0">
@@ -472,6 +492,15 @@ func navLabel(p pageProps, key string) string {
 }
 
 func titleKeyFor(path string) string {
+	// Inside a hub detail view the heading is the page of the installation,
+	// not the word "Hub": /hub/casa/historico is a histórico, and leaving it
+	// as "Hub" made every page of every installation look like the board.
+	if key, sub := splitSitePath(path); key != "" && key != "sites" {
+		if sub == "" || sub == "/" {
+			return "nav.dashboard"
+		}
+		return titleKeyFor(sub)
+	}
 	switch {
 	case path == "/":
 		return "nav.dashboard"

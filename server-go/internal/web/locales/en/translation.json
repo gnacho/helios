@@ -886,7 +886,7 @@
     "siteUnreachableDetail": "It could not be reached. It may be powered off, off the network, or behind a tunnel that is down.",
     "siteOpenRemote": "Open its own site",
     "siteSwitch": "Switch installation",
-    "siteBoard": "See all",
+    "siteBoard": "Global summary",
     "sitePushShort": "push",
     "siteLastSeen": "Last known reading",
     "siteLastSeenAt": "At {{time}} ({{age}})",
