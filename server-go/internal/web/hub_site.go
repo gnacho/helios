@@ -694,6 +694,7 @@ func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time
 	st := chgStats(lang, period, anchor, today, chgHist.Days, solarRows)
 	sv.Hist, _ = chgHistoryChart(lang, period, anchor, today, chgHist.Days, solarRows, chgHist.Times, pal)
 	sv.HistHasData = st.Kwh > 0
+	sv.HistHasRows = st.DaysWithRow > 0
 	fillChgTotals(sv, lang, st)
 
 	v.Panels = []*chgSingleView{sv}

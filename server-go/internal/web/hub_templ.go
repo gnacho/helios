@@ -250,11 +250,11 @@ func HubPage(v hubView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = hubMetric(v.Lang, "hub.days7", fmtEnergy(v.Lang, v.TotalsD7.ProductionKwh), "text-muted").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = hubMetric(v.Lang, "hub.days7", fmtWindowEnergy(v.Lang, v.TotalsD7), "text-muted").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = hubMetric(v.Lang, "hub.days30", fmtEnergy(v.Lang, v.TotalsD30.ProductionKwh), "text-muted").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = hubMetric(v.Lang, "hub.days30", fmtWindowEnergy(v.Lang, v.TotalsD30), "text-muted").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -817,9 +817,9 @@ func hubCardBody(c hubCardView, lang string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var42 string
-			templ_7745c5c3_Var42, templ_7745c5c3_Err = templ.JoinStringErrs(fmtEnergy(lang, c.D7.ProductionKwh))
+			templ_7745c5c3_Var42, templ_7745c5c3_Err = templ.JoinStringErrs(fmtWindowEnergy(lang, c.D7))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/hub.templ`, Line: 163, Col: 92}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/hub.templ`, Line: 163, Col: 84}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var42))
 			if templ_7745c5c3_Err != nil {
@@ -843,9 +843,9 @@ func hubCardBody(c hubCardView, lang string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var44 string
-			templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinStringErrs(fmtEnergy(lang, c.D30.ProductionKwh))
+			templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinStringErrs(fmtWindowEnergy(lang, c.D30))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/hub.templ`, Line: 167, Col: 93}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/hub.templ`, Line: 167, Col: 85}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var44))
 			if templ_7745c5c3_Err != nil {

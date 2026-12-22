@@ -233,6 +233,10 @@ type chgSingleView struct {
 
 	Hist        chgHistModel
 	HistHasData bool
+	// HistHasRows says the window has days on record even if none of them
+	// charged, so the empty state can tell "nothing charged here" apart from
+	// "nothing recorded yet".
+	HistHasRows bool
 	HistSub     string
 	NavLabel    string
 	Sel         periodSelectorView
@@ -615,6 +619,11 @@ func fmtChgDur(min int) string {
 type chgPeriodStats struct {
 	Kwh, Pv, Prod float64
 	ActiveDays    int
+	// DaysWithRow counts the days the installation has a charger row for,
+	// charged or not. A window full of zeros is a window where the car was
+	// not plugged in, which is a different fact from an installation that has
+	// never recorded a session, and the page says a different thing for each.
+	DaysWithRow int
 }
 
 func chgStats(lang string, p Period, anchor, today time.Time, hist []extensions.ChargerHistoryRow, solarRows []db.DailyRow) chgPeriodStats {
@@ -639,6 +648,9 @@ func chgStats(lang string, p Period, anchor, today time.Time, hist []extensions.
 				st.Pv += *c.PvKwh
 			}
 			st.Prod += prodByDay[key]
+			if _, ok := byDay[key]; ok {
+				st.DaysWithRow++
+			}
 			if kwh > 0 {
 				st.ActiveDays++
 			}
@@ -1281,6 +1293,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 	// Only the energy actually charged counts: st.Prod is the whole-house solar
 	// production, which is always > 0 and would hide the empty state forever.
 	sv.HistHasData = st.Kwh > 0
+	sv.HistHasRows = st.DaysWithRow > 0
 
 	fillChgTotals(sv, lang, st)
 	return sv

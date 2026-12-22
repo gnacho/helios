@@ -54,8 +54,8 @@ templ HubPage(v hubView) {
 					<div class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
 						@hubMetric(v.Lang, "hub.production", todayTotal(v.Lang, v.HasToday, v.Totals.ProductionKwh), "text-emerald-500")
 						@hubMetric(v.Lang, "hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand")
-						@hubMetric(v.Lang, "hub.days7", fmtEnergy(v.Lang, v.TotalsD7.ProductionKwh), "text-muted")
-						@hubMetric(v.Lang, "hub.days30", fmtEnergy(v.Lang, v.TotalsD30.ProductionKwh), "text-muted")
+						@hubMetric(v.Lang, "hub.days7", fmtWindowEnergy(v.Lang, v.TotalsD7), "text-muted")
+						@hubMetric(v.Lang, "hub.days30", fmtWindowEnergy(v.Lang, v.TotalsD30), "text-muted")
 					</div>
 				</section>
 			}
@@ -160,11 +160,11 @@ templ hubCardBody(c hubCardView, lang string) {
 					<dl class="grid grid-cols-2 gap-3 border-t border-app pt-3 text-sm">
 						<div>
 							<dt class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days7") }</dt>
-							<dd class="font-semibold tabular-nums text-app">{ fmtEnergy(lang, c.D7.ProductionKwh) }</dd>
+							<dd class="font-semibold tabular-nums text-app">{ fmtWindowEnergy(lang, c.D7) }</dd>
 						</div>
 						<div>
 							<dt class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days30") }</dt>
-							<dd class="font-semibold tabular-nums text-app">{ fmtEnergy(lang, c.D30.ProductionKwh) }</dd>
+							<dd class="font-semibold tabular-nums text-app">{ fmtWindowEnergy(lang, c.D30) }</dd>
 						</div>
 					</dl>
 				</div>
