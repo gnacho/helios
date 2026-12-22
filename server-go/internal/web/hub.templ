@@ -44,7 +44,7 @@ templ HubPage(v hubView) {
 				// Una instalación por fila y a todo lo ancho: en una rejilla de
 				// tres columnas la tarjeta se queda sin sitio para la gráfica y
 				// obliga a comparar sitios en diagonal.
-				<div class="grid grid-cols-1 gap-4">
+				<div class="grid grid-cols-1 gap-4" data-signals={ hubBoardSignals() }>
 					for _, c := range v.Cards {
 						@hubCard(c, v.Lang)
 					}
@@ -129,8 +129,11 @@ templ hubCardBody(c hubCardView, lang string) {
 			// A todo lo ancho la tarjeta se parte en dos: las cifras a la
 			// izquierda y la curva a la derecha, que es como se lee de un
 			// vistazo si un sitio produjo lo que gastó.
-			<div class="flex flex-col gap-4 lg:flex-row lg:items-start">
-				<div class="min-w-0 flex-1 space-y-3">
+			// Las cifras se centran contra la gráfica: alineadas arriba dejaban
+			// medio metro de tarjeta vacío debajo, porque la altura la manda
+			// la curva.
+			<div class="flex flex-col gap-4 lg:flex-row lg:items-center">
+				<div class="space-y-3 lg:w-[300px] lg:shrink-0">
 					if c.HasToday {
 						<div class="grid grid-cols-2 gap-3">
 							@hubMetric(lang, "hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-500")
@@ -165,8 +168,10 @@ templ hubCardBody(c hubCardView, lang string) {
 						</div>
 					</dl>
 				</div>
-				<div class="w-full shrink-0 lg:w-[340px]">
-					if c.Spark.Has {
+				<div class="w-full min-w-0 lg:flex-1">
+					if c.HasDay {
+						@hubDayChart(c, lang)
+					} else if c.Spark.Has {
 						@hubSparkChart(c, lang)
 					} else {
 						// Sin dos días no hay curva. El hueco se queda con su
@@ -197,6 +202,30 @@ templ hubCardBody(c hubCardView, lang string) {
 				<span></span>
 			}
 		</footer>
+}
+
+// hubDayChart is the installation's own day chart, the very same component its
+// panel draws, with the same geometry: production as an area against today's
+// consumption, by the minute. The chips are left out on purpose - their signals
+// are global, so one chip would toggle the series of every card on the board -
+// and the legend they carry is drawn flat instead.
+templ hubDayChart(c hubCardView, lang string) {
+	<div class="rounded-xl border border-app bg-surface-2/30 p-3">
+		<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+			<p class="mr-auto text-[11px] font-medium uppercase tracking-[0.08em] text-faint">{ T(lang, "chart.title") }</p>
+			<span class="inline-flex items-center gap-1 text-[11px] text-muted">
+				<span class="h-1.5 w-3 rounded-full" style="background-color: var(--c-solar)"></span>
+				{ T(lang, "chart.total") }
+			</span>
+			<span class="inline-flex items-center gap-1 text-[11px] text-muted">
+				<span class="h-1.5 w-3 rounded-full" style="background-color: var(--c-consumo)"></span>
+				{ T(lang, "chart.consumption") }
+			</span>
+		</div>
+		<div class="mt-1 overflow-x-auto lg:overflow-visible">
+			@dayChartSVGInner(c.Day)
+		</div>
+	</div>
 }
 
 // hubSparkChart draws the installation's last days, production as an area and

@@ -149,8 +149,17 @@ func setCookieOn(r *http.Request, name, value string) {
 // region is its inner HTML, so without this the rail content would land inside
 // a 232px box while <main> had already slid to 64px: the menu covered the page
 // until the next reload (measured in the browser).
-func sidebarClassExpr() string {
-	return "{'w-16': $shCollapsed, 'items-center': $shCollapsed, 'py-3': $shCollapsed, 'w-[232px]': !$shCollapsed}"
+// collapsed is what the server actually rendered, which is what tells the
+// difference between "already a rail" and "an expanded menu whose signal says
+// it should be folding". In that second state the aside carries sb-fade: the
+// labels go first and the width waits for them, because the signal shrinks the
+// aside at once while the rail markup only arrives with the patch.
+func sidebarClassExpr(collapsed bool) string {
+	base := "{'w-16': $shCollapsed, 'items-center': $shCollapsed, 'py-3': $shCollapsed, 'w-[232px]': !$shCollapsed, 'sb-fade': "
+	if collapsed {
+		return base + "!$shCollapsed}"
+	}
+	return base + "$shCollapsed}"
 }
 
 // sidebarNavAttrExpr keeps data-nav right. The view transition of the active

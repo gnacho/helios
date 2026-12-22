@@ -183,3 +183,34 @@ func TestNoAppUtilityCollidesWithAThemeToken(t *testing.T) {
 		t.Fatalf("solo %d reglas de utilidades propias revisadas: la hoja no se esta leyendo", checked)
 	}
 }
+
+// TestTheLabelsFadeBeforeTheMenuFolds: the width is driven by a client signal
+// and the rail markup only arrives with the server patch, tens of milliseconds
+// later. Without a fade keyed on the signal the long labels sit inside a 64px
+// rail for that whole window, which is what "folding does something odd" looked
+// like. The fade has to be keyed on what was rendered, not just on the signal:
+// an aside already rendered as a rail must not fade when the signal agrees.
+func TestTheLabelsFadeBeforeTheMenuFolds(t *testing.T) {
+	if got := sidebarClassExpr(false); !strings.Contains(got, "'sb-fade': $shCollapsed}") {
+		t.Errorf("el menú desplegado debería desvanecerse cuando la señal dice plegado: %s", got)
+	}
+	if got := sidebarClassExpr(true); !strings.Contains(got, "'sb-fade': !$shCollapsed}") {
+		t.Errorf("el raíl debería desvanecerse solo al desplegarse: %s", got)
+	}
+
+	css, err := os.ReadFile(filepath.Join("assets", "css", "app.build.css"))
+	if err != nil {
+		t.Fatalf("no se pudo leer el CSS construido: %v", err)
+	}
+	for _, rule := range []string{"#nav-primary.sb-fade > *", "#nav-primary.sb-fade {"} {
+		if !strings.Contains(string(css), rule) {
+			t.Errorf("falta %q en el CSS servido: la clase se pone pero no hace nada", rule)
+		}
+	}
+	// El retardo es lo que pone el texto DELANTE del ancho. Sin él las dos
+	// cosas arrancan a la vez y el texto vuelve a verse encogiendo.
+	i := strings.Index(string(css), "#nav-primary.sb-fade {")
+	if i < 0 || !strings.Contains(string(css)[i:i+120], "transition-delay") {
+		t.Error("el ancho no espera al texto: falta transition-delay en #nav-primary.sb-fade")
+	}
+}

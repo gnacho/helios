@@ -57,6 +57,10 @@ type DayChartModel struct {
 	// Base is the navigation prefix the wrapper keeps refreshing itself with:
 	// empty on an installation, /hub/{site} when the hub shows one.
 	Base string
+	// UID suffixes the gradient ids. A page shows one chart and leaves it
+	// empty; the hub board draws the same chart once per installation, and
+	// repeated ids would make every card point at the first card's gradients.
+	UID  string
 	Lang string
 	YMax int
 	Now  int     // minutes, rounds to STEP_MIN

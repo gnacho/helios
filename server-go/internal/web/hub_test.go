@@ -3,9 +3,11 @@ package web
 import (
 	"context"
 	"fmt"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -13,6 +15,7 @@ import (
 
 	"helios-server/internal/hub"
 	"helios-server/internal/secrets"
+	"helios-server/internal/solar"
 )
 
 func hubTestUI(t *testing.T) *UI {
@@ -375,4 +378,62 @@ func firstY(t *testing.T, d string) float64 {
 		t.Fatalf("path ilegible %q: %v", d, err)
 	}
 	return y
+}
+
+// TestBoardDrawsTheDayChartOfEachSite: the board shows each installation the
+// same chart its own panel draws, with the same geometry. Two of them on one
+// page is where it breaks: the gradients are referenced by id, so without a
+// per-card suffix every card would paint itself with the first card's
+// gradients and a repeated id would be served as valid HTML.
+func TestBoardDrawsTheDayChartOfEachSite(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	fake := func(name string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if strings.HasPrefix(req.URL.Path, "/api/solar/day") {
+				fmt.Fprintf(w, `{"date":%q,"points":[{"t":0,"production":0,"consumption":0.4},{"t":360,"production":1.5,"consumption":0.8},{"t":720,"production":4.2,"consumption":1.1}],"estimated":false}`, solar.TodayStr())
+				return
+			}
+			fmt.Fprintf(w, `{"contract":1,"site":{"name":%q,"version":"1.9.0"},"today":{"date":%q,"production_kwh":9,"consumption_kwh":7},"live":null,"windows":{}}`, name, solar.TodayStr())
+		}))
+	}
+	a, b := fake("Casa"), fake("Montesol")
+	defer a.Close()
+	defer b.Close()
+	for _, s := range []struct{ name, url string }{{"Casa", a.URL}, {"Montesol", b.URL}} {
+		if _, err := u.HubSites.Create(hub.SaveInput{Name: s.name, URL: s.url, Token: "t", Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
+
+	// La misma geometría que la gráfica del panel de la instalación.
+	if n := strings.Count(body, `viewBox="0 0 855 380"`); n != 2 {
+		t.Errorf("gráficas del día con la geometría del panel = %d, esperadas 2", n)
+	}
+	// Ni un id repetido: con dos tarjetas, dos degradados distintos.
+	ids := regexp.MustCompile(`id="(grad-prod[^"]*)"`).FindAllStringSubmatch(body, -1)
+	if len(ids) != 2 {
+		t.Fatalf("degradados de producción = %d, esperados 2", len(ids))
+	}
+	if ids[0][1] == ids[1][1] {
+		t.Errorf("las dos tarjetas comparten el id %q: la segunda se pintaría con el degradado de la primera", ids[0][1])
+	}
+	// Las series se enlazan a $chart.*, que en una instalación vienen con las
+	// señales del panel: el tablero tiene que declararlas o no hay gráfica.
+	// El atributo viaja escapado (&#34;), como el del panel: se compara sobre
+	// el HTML tal y como lo lee el navegador.
+	if !strings.Contains(html.UnescapeString(body), `"chart":{"total":true,"consumo":true}`) {
+		t.Error("el tablero no declara las señales de las series")
+	}
+	// Y cada curva apunta a SU degradado.
+	for _, m := range ids {
+		if !strings.Contains(body, `fill="url(#`+m[1]+`)"`) {
+			t.Errorf("ninguna curva usa el degradado %q", m[1])
+		}
+	}
 }

@@ -1291,6 +1291,12 @@
       background-color: color-mix(in oklab, var(--color-surface-2) 20%, transparent);
     }
   }
+  .bg-surface-2\/30 {
+    background-color: var(--color-surface-2);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-surface-2) 30%, transparent);
+    }
+  }
   .bg-surface-2\/40 {
     background-color: var(--color-surface-2);
     @supports (color: color-mix(in lab, red, red)) {
@@ -2340,8 +2346,8 @@
     .lg\:w-\[46\%\] {
       width: 46%;
     }
-    .lg\:w-\[340px\] {
-      width: 340px;
+    .lg\:w-\[300px\] {
+      width: 300px;
     }
     .lg\:w-auto {
       width: auto;
@@ -2352,8 +2358,14 @@
     .lg\:max-w-\[400px\] {
       max-width: 400px;
     }
+    .lg\:flex-1 {
+      flex: 1;
+    }
     .lg\:flex-none {
       flex: none;
+    }
+    .lg\:shrink-0 {
+      flex-shrink: 0;
     }
     .lg\:snap-none {
       scroll-snap-type: none;
@@ -2376,8 +2388,8 @@
     .lg\:flex-row {
       flex-direction: row;
     }
-    .lg\:items-start {
-      align-items: flex-start;
+    .lg\:items-center {
+      align-items: center;
     }
     .lg\:items-stretch {
       align-items: stretch;
@@ -3107,6 +3119,15 @@ html.reduce-motion .chg-photo {
 }
 .anim-pie path:hover {
   transform: scale(1.06);
+}
+#nav-primary > * {
+  transition: opacity 90ms linear;
+}
+#nav-primary.sb-fade {
+  transition-delay: 90ms;
+}
+#nav-primary.sb-fade > * {
+  opacity: 0;
 }
 @property --tw-translate-x {
   syntax: "*";
