@@ -293,8 +293,18 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 		}
 	}
 
+	// Solo el primer día del conjunto se descarta por falta de línea base. Un
+	// contador que aparece a mitad del histórico (un inversor añadido después)
+	// también estrena su primera fila ese día, y tirar un día entero con meses
+	// de datos buenos detrás por eso sería peor que la enfermedad: ese contador
+	// ya se queda fuera de ese día por el salto de arriba, y una producción
+	// heredada que se cuele la para la guarda del tope.
+	firstDate := ""
+	if len(dates) > 0 {
+		firstDate = dates[0]
+	}
 	for _, date := range dates {
-		if _, skip := noBaseline[date]; skip {
+		if _, skip := noBaseline[date]; skip && date == firstDate {
 			log.Printf("[backfill] %s: día sin línea base previa, descartado (issue #316)", date)
 			continue
 		}

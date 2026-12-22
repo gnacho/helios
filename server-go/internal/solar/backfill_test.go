@@ -346,3 +346,51 @@ func TestConsolidateDailyFromEmpty(t *testing.T) {
 		t.Fatalf("consolidate vacío: %v", err)
 	}
 }
+
+// TestBackfillKeepsADayWhenAMeterIsAddedLater: refusing the first day of a
+// counter is right for the day an installation is set up, and wrong for every
+// counter that shows up later. A second inverter added months in means its
+// first row lands on an ordinary day with good data behind it, and dropping
+// that whole day because of it would be worse than the disease.
+func TestBackfillKeepsADayWhenAMeterIsAddedLater(t *testing.T) {
+	d := testDB(t)
+	store := install.NewStore()
+	store.Set(install.GenericTopology)
+	s := New(store, d)
+	f := newCounting()
+
+	// El inversor lleva tres días; el contador de la casa se estrena el tercero.
+	f.stats = ha.Stats{
+		"sensor.inverter_energy_total": {
+			dayRow("2026-10-20T00:00:00Z", nil, floatPtr(100)),
+			dayRow("2026-10-21T00:00:00Z", nil, floatPtr(106)),
+			dayRow("2026-10-22T00:00:00Z", nil, floatPtr(113)),
+		},
+		"sensor.house_energy": {
+			dayRow("2026-10-22T00:00:00Z", nil, floatPtr(189.3)),
+		},
+	}
+
+	if _, err := s.BackfillHistory(f); err != nil {
+		t.Fatalf("backfill: %v", err)
+	}
+
+	// El día del alta sigue fuera: ahí no había línea base de nada.
+	if row, _ := d.DailyRowByDate("2026-10-20"); row != nil {
+		t.Errorf("el primer día no debería consolidarse: %+v", row)
+	}
+	// Pero el día en que se estrena el segundo contador se conserva, con la
+	// producción que sí tiene línea base (113 - 106 = 7).
+	row, _ := d.DailyRowByDate("2026-10-22")
+	if row == nil {
+		t.Fatal("el día en que aparece un contador nuevo no debe descartarse")
+	}
+	if row.ProductionKwh == nil || *row.ProductionKwh < 6.5 || *row.ProductionKwh > 7.5 {
+		t.Errorf("producción del día = %v, esperada ~7 (113-106)", deref(row.ProductionKwh))
+	}
+	// Y lo que no tiene línea base no entra: el acumulado de por vida del
+	// contador de la casa no puede aterrizar como consumo del día.
+	if deref(row.ConsumptionKwh) > 100 {
+		t.Errorf("consumo del día = %v: el acumulado de por vida se ha colado", deref(row.ConsumptionKwh))
+	}
+}
