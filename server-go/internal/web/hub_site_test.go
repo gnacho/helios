@@ -6,6 +6,7 @@ import (
 	"html"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -822,6 +823,55 @@ func TestHubSiteChartFragmentsKeepThePrefix(t *testing.T) {
 		}
 		if strings.Contains(body, "<!--#nav-primary-->") {
 			t.Fatalf("%s: devolvió la página entera en lugar del fragmento", path)
+		}
+	}
+}
+
+// Every link of a detail view has to stay inside the installation. A link to
+// /bateria or /inversores works on an installation and, inside the hub, is
+// answered by the route guard with a redirect to the board: clicking a card of
+// a house threw you out of it. Found by reading the real hub.
+func TestHubSitePagesLeakNoLocalLinks(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	site := remoteSite(t)
+	defer site.Close()
+	if _, err := u.HubSites.Create(hub.SaveInput{Name: "Montesol", URL: site.URL, Token: "t", Enabled: true}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	// The hub's own pages, the session and the static assets are not leaks.
+	allowed := func(href string) bool {
+		switch {
+		case strings.HasPrefix(href, "/hub"), href == "/ajustes", href == "/logout":
+			return true
+		case strings.HasPrefix(href, "/assets"), strings.HasPrefix(href, "/icons"):
+			return true
+		case strings.HasSuffix(href, ".png"), strings.HasSuffix(href, ".svg"), strings.HasSuffix(href, ".webmanifest"):
+			return true
+		}
+		return false
+	}
+	hrefs := regexp.MustCompile(`href="(/[^"#]*)"`)
+	for _, path := range []string{
+		"/hub/montesol",
+		"/hub/montesol/bateria",
+		"/hub/montesol/historico",
+		"/hub/montesol/inversores",
+		"/hub/montesol/inversores/historico",
+	} {
+		body := html.UnescapeString(ajustesGetPath(t, r, cookie, path).Body.String())
+		var leaks []string
+		for _, m := range hrefs.FindAllStringSubmatch(body, -1) {
+			if !allowed(m[1]) {
+				leaks = append(leaks, m[1])
+			}
+		}
+		if len(leaks) > 0 {
+			t.Fatalf("%s: enlaces que sacan de la instalación: %v", path, leaks)
 		}
 	}
 }
