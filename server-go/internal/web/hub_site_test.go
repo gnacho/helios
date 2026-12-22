@@ -992,3 +992,68 @@ func TestHubSiteCargadorWithoutCharger(t *testing.T) {
 		t.Fatal("falta la explicación de que el sitio no tiene cargador")
 	}
 }
+
+// TestHubSiteCargadorOffersEveryCharger: the house that prompted this has two
+// chargers, and the real installation answers with both. Reading only the one
+// the tab asks for is deliberate, but the other one still has to be reachable
+// by clicking rather than by typing the query string, and inside the hub its
+// link has to carry the site prefix or it lands on the hub's own /cargador,
+// which does not exist.
+func TestHubSiteCargadorOffersEveryCharger(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	mux := solarSiteMux()
+	mux.HandleFunc("/api/charger/state", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"active":true,"chargers":[` +
+			`{"key":"main","name":"Cargador de pared","charging":true,"connected":true,"powerKw":2.6,"powerKnown":true},` +
+			`{"key":"c2","name":"Cargador portatil","charging":false,"connected":false}]}`))
+	})
+	mux.HandleFunc("/api/charger/day", func(w http.ResponseWriter, req *http.Request) {
+		// Each charger reports its own figures, so the page proves it read the
+		// one the tab asked for and not always the first.
+		if req.URL.Query().Get("charger") == "c2" {
+			_, _ = w.Write([]byte(`{"date":"2026-12-22","points":[],"day_kwh":20.6,"total_kwh":248.1}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"date":"2026-12-22","points":[],"day_kwh":0,"total_kwh":504.7}`))
+	})
+	mux.HandleFunc("/api/charger/history", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"from":"","to":"","days":[],"times":{}}`))
+	})
+	site := httptest.NewServer(mux)
+	defer site.Close()
+	if _, err := u.HubSites.Create(hub.SaveInput{
+		Name: "Casa", URL: site.URL, Token: "hx_a_b", Enabled: true,
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	rec := ajustesGetPath(t, r, cookie, "/hub/casa/cargador")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cargador: status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"Cargador de pared</span>", "Cargador portatil</span>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("falta la pestaña %q: el segundo cargador no se puede alcanzar", want)
+		}
+	}
+	if !strings.Contains(body, "/hub/casa/cargador?tab=c2") {
+		t.Errorf("el enlace del segundo cargador no lleva el prefijo del sitio")
+	}
+	if !strings.Contains(body, ">504,7 kWh<") {
+		t.Errorf("la pestaña por defecto no muestra las cifras de su cargador")
+	}
+
+	// And asking for the second one reads the second one.
+	rec = ajustesGetPath(t, r, cookie, "/hub/casa/cargador?tab=c2")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cargador c2: status %d", rec.Code)
+	}
+	if body = rec.Body.String(); !strings.Contains(body, ">248,1 kWh<") {
+		t.Errorf("la pestaña del segundo cargador no muestra sus cifras")
+	}
+}
