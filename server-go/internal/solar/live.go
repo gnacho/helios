@@ -60,6 +60,9 @@ type LiveData struct {
 	Station        string         `json:"station"`
 	InverterOnline bool           `json:"inverterOnline"`
 	Ts             string         `json:"ts"`
+	// Connected reports whether Home Assistant answered at compute time. When
+	// false every other field is stale or zero and must not be read as live.
+	Connected bool `json:"connected"`
 }
 
 type Kpis struct {
@@ -443,6 +446,7 @@ func (s *Solar) ComputeLive(haReader HAReader) LiveData {
 		Station:        station,
 		InverterOnline: inverterOnline,
 		Ts:             now.UTC().Format(time.RFC3339),
+		Connected:      connected,
 	}
 }
 

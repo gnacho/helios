@@ -164,6 +164,11 @@ func TestRemoteModelRendersTheSameDashboard(t *testing.T) {
 	if d.Soc != 64 {
 		t.Fatalf("SoC en la vista %v, esperado 64", d.Soc)
 	}
+	// A connected installation must be marked live: the green dot and the
+	// figures, not the degraded "Sin conexión" state (#338).
+	if !d.LiveConnected {
+		t.Fatal("una instalación conectada debe marcar LiveConnected")
+	}
 	if d.StreamURL != "/hub/montesol/stream" {
 		t.Fatalf("la vista debe streamear del sitio: %q", d.StreamURL)
 	}

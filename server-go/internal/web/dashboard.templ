@@ -14,6 +14,7 @@ type dashboardView struct {
 	Arc     arcModel
 	Invs    []invCardModel
 
+	LiveConnected bool // false when HA is down: dashes and a neutral dot
 	AtText          string
 	Soc             float64
 	Charging        bool
@@ -88,10 +89,16 @@ templ DashboardPage(d dashboardView) {
 templ livePowerStrip(d dashboardView) {
 	<section class="helios-card shadow-card dark:shadow-card-dark" aria-label={ T(d.Lang, "live.aria") }>
 		<div class="flex items-center gap-2 border-b border-app px-4 py-3 sm:px-5">
-			<span class="relative flex h-2 w-2">
-				<span class="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-500 opacity-60"></span>
-				<span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-			</span>
+			if d.LiveConnected {
+				<span class="relative flex h-2 w-2">
+					<span class="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-500 opacity-60"></span>
+					<span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+				</span>
+			} else {
+				<span class="relative flex h-2 w-2">
+					<span class="relative inline-flex h-2 w-2 rounded-full bg-amber-500"></span>
+				</span>
+			}
 			<h2 class="text-[15px] font-semibold text-app">{ T(d.Lang, "live.title") }</h2>
 			<span class="text-xs text-faint">· { T(d.Lang, "live.lastReading", map[string]string{"time": d.AtText}) }</span>
 		</div>
@@ -124,7 +131,11 @@ templ stripGrid(d dashboardView) {
 		<div class="min-w-0">
 			<p class="text-[11px] font-medium uppercase tracking-[0.06em] text-faint">{ T(d.Lang, "common.grid") }</p>
 			<p class="font-display text-[22px] font-semibold leading-tight text-app" aria-live="off">
-				@animNumLive("liveGrid", d.GridKw, 2, d.Lang, "$live.gridKw")<span class="ml-1 text-[0.6em] font-medium text-faint">kW</span>
+				if d.LiveConnected {
+					@animNumLive("liveGrid", d.GridKw, 2, d.Lang, "$live.gridKw")<span class="ml-1 text-[0.6em] font-medium text-faint">kW</span>
+				} else {
+					<span class="text-faint">—</span>
+				}
 			</p>
 			<p data-text="$live.gridStatus" data-style-color={ "$live.gridColor" } class="text-[11px] font-medium" style={ "color: " + d.GridColor }>{ d.GridStatus }</p>
 		</div>
@@ -151,8 +162,12 @@ templ stripValue(
 		<div class="min-w-0">
 			<p class="text-[11px] font-medium uppercase tracking-[0.06em] text-faint">{ label }</p>
 			<p class="font-display text-[22px] font-semibold leading-tight text-app" aria-live="off">
-				@animNumLive(animID, animInit, pickInt(unit == "%", 0, 2), d.Lang, animTarget)
-				<span class="ml-1 text-[0.6em] font-medium text-faint">{ unit }</span>
+				if d.LiveConnected {
+					@animNumLive(animID, animInit, pickInt(unit == "%", 0, 2), d.Lang, animTarget)
+					<span class="ml-1 text-[0.6em] font-medium text-faint">{ unit }</span>
+				} else {
+					<span class="text-faint">—</span>
+				}
 			</p>
 			if statusSignal != "" {
 				<p data-text={ statusSignal } class="text-[11px] font-medium" style={ "color: " + color }>{ statusInit }</p>
@@ -229,10 +244,16 @@ templ kpiInner(d dashboardView, label string, accent string, live bool, icon tem
 			@icon
 		</span>
 		if live {
-			<span class="relative flex h-2 w-2">
-				<span class="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-500 opacity-60"></span>
-				<span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-			</span>
+			if d.LiveConnected {
+				<span class="relative flex h-2 w-2">
+					<span class="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-500 opacity-60"></span>
+					<span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+				</span>
+			} else {
+				<span class="relative flex h-2 w-2">
+					<span class="relative inline-flex h-2 w-2 rounded-full bg-amber-500"></span>
+				</span>
+			}
 		}
 	</div>
 	<div>

@@ -97,6 +97,9 @@ func TestComputeLiveNominal(t *testing.T) {
 	if len(live.Alerts) != 0 {
 		t.Fatalf("alerts inesperadas: %+v", live.Alerts)
 	}
+	if !live.Connected {
+		t.Fatalf("connected debería ser true con HA respondiendo")
+	}
 }
 
 func TestComputeLiveDischargingBattery(t *testing.T) {
@@ -259,6 +262,9 @@ func TestComputeLiveNotConnected(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("falta alerta haos: %+v", live.Alerts)
+	}
+	if live.Connected {
+		t.Fatalf("connected debería ser false con HA caído")
 	}
 }
 
