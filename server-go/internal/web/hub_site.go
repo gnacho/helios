@@ -273,7 +273,7 @@ func slowReads(ctx context.Context, t hub.Target) ([]db.DailyRow, hub.RemoteInst
 func (u *UI) handleHubSiteDashboard(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
-	key, _ := splitSitePath(r.URL.Path)
+	key, sub := splitSitePath(r.URL.Path)
 
 	t, err := u.resolveHubSite(key)
 	if err != nil {
@@ -286,7 +286,19 @@ func (u *UI) handleHubSiteDashboard(w http.ResponseWriter, r *http.Request) {
 	pal := newPalette()
 	m, err := buildRemoteDashboard(r.Context(), t, pal)
 	if err != nil {
+		if sub == "/ui/day-chart" {
+			http.Error(w, "instalación no disponible", http.StatusBadGateway)
+			return
+		}
 		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+	// The curve repaints itself every minute, and inside the hub it asks this
+	// same path with the site prefix: answer with the fragment, not the page.
+	if sub == "/ui/day-chart" {
+		ik, in := chartInvKeys(m)
+		chart := dayChartWithBase(BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in), p.SiteBase)
+		patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartSVGInner(chart)}})
 		return
 	}
 	// The hub has no location of its own to compute sun times with, so the
@@ -354,7 +366,7 @@ func (u *UI) siteSwitch(current hub.Target, sub string) []siteSwitchItem {
 func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
-	key, _ := splitSitePath(r.URL.Path)
+	key, sub := splitSitePath(r.URL.Path)
 
 	t, err := u.resolveHubSite(key)
 	if err != nil {
@@ -364,7 +376,21 @@ func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
 	pal := newPalette()
 	m, err := buildRemoteDashboard(r.Context(), t, pal)
 	if err != nil {
+		if sub == "/ui/bat-charts" {
+			http.Error(w, "instalación no disponible", http.StatusBadGateway)
+			return
+		}
 		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+	if sub == "/ui/bat-charts" {
+		base := "/hub/" + siteKey(t)
+		view := bateriaView{pageProps: pageProps{Lang: lang}, Palette: pal}
+		patchCharts(w, r, []chartPatch{
+			{sel: "soc-gauge", comp: socGaugeSVG(view, buildSocGauge(lang, liveSoc(m.Live), batteryCapacityKwh(m), pal)), outer: true},
+			{sel: "bat-power", comp: batPowerSVG(batPowerWithBase(buildBatPowerChart(lang, m.Series.Points, pal), base)), outer: true},
+			{sel: "soc-day", comp: socDaySVG(buildSocDayChart(lang, m.Series.Points, untilMin(m), pal)), outer: true},
+		})
 		return
 	}
 	hist, _, err := slowReads(r.Context(), t)

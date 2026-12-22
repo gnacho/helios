@@ -256,6 +256,13 @@ func navPatchExpr(path string) string {
 		"'); } window.scrollTo(0, 0); @get('/ui/nav?path=" + url.QueryEscape(path) + "')"
 }
 
+// dayChartWithBase is how the repainted day curve keeps asking the installation
+// it belongs to instead of the hub, which has no curve.
+func dayChartWithBase(c DayChartModel, base string) DayChartModel {
+	c.Base = base
+	return c
+}
+
 // pageHandlers maps the navigable paths to the handler that renders the page.
 func (u *UI) pageHandler(path string) http.HandlerFunc {
 	// The guard that keeps a hub from serving installation pages sits on the
@@ -566,7 +573,9 @@ func (u *UI) mount(r chi.Router) {
 		// management page keeps working.
 		r.Get("/hub/{site}", u.handleHubSiteDashboard)
 		r.Get("/hub/{site}/stream", u.handleHubSiteStream)
+		r.Get("/hub/{site}/ui/day-chart", u.handleHubSiteDashboard)
 		r.Get("/hub/{site}/bateria", u.handleHubSiteBateria)
+		r.Get("/hub/{site}/ui/bat-charts", u.handleHubSiteBateria)
 		r.Get("/hub/{site}/historico", u.handleHubSiteHistorico)
 		r.Get("/hub/{site}/ui/historico", u.handleHubSiteHistorico)
 		r.Get("/hub/{site}/ui/heat", u.handleHubSiteHeat)
@@ -638,7 +647,7 @@ func buildDashboardView(lang string, p pageProps, pal Palette, m dashboardModel,
 		pageProps:       p,
 		Signals:         string(signals),
 		Palette:         pal,
-		Chart:           BuildDayChart(lang, m.Series.Points, untilMin(m), invKeys, invNames),
+		Chart:           dayChartWithBase(BuildDayChart(lang, m.Series.Points, untilMin(m), invKeys, invNames), p.SiteBase),
 		AtText:          "--:--",
 		GridKwText:      "—",
 		GridStatus:      "—",

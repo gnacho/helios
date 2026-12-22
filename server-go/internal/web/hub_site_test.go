@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -773,5 +774,54 @@ func TestHubNavPatchRefusesLocalPages(t *testing.T) {
 	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
 	if !strings.Contains(body, `href="/hub" data-on:click__prevent`) {
 		t.Fatal("el logo del hub debe llevar al resumen global")
+	}
+}
+
+// The day curve and the battery charts repaint themselves every minute. Inside
+// the hub they used to ask the hub's own /ui/day-chart and /ui/bat-charts,
+// which the route guard answers with a redirect to the board: the fragment
+// never came back. They must carry the site prefix and be served there.
+func TestHubSiteChartFragmentsKeepThePrefix(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	site := remoteSite(t)
+	defer site.Close()
+	if _, err := u.HubSites.Create(hub.SaveInput{Name: "Montesol", URL: site.URL, Token: "t", Enabled: true}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	for path, want := range map[string]string{
+		"/hub/montesol":         "@get('/hub/montesol/ui/day-chart')",
+		"/hub/montesol/bateria": "@get('/hub/montesol/ui/bat-charts')",
+	} {
+		// templ escapes the quotes of the attribute, so read it as a browser would.
+		body := html.UnescapeString(ajustesGetPath(t, r, cookie, path).Body.String())
+		if !strings.Contains(body, want) {
+			t.Fatalf("%s: no refresca con %s", path, want)
+		}
+		if strings.Contains(body, `@get('/ui/day-chart')`) || strings.Contains(body, `@get('/ui/bat-charts')`) {
+			t.Fatalf("%s: sigue pidiendo el fragmento local del hub", path)
+		}
+	}
+
+	// And those paths answer with the fragment, not with the whole page.
+	for path, sel := range map[string]string{
+		"/hub/montesol/ui/day-chart":  "day-chart",
+		"/hub/montesol/ui/bat-charts": "bat-power",
+	} {
+		rec := ajustesGetPath(t, r, cookie, path)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d", path, rec.Code)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "selector #"+sel) {
+			t.Fatalf("%s: el parche no trae #%s", path, sel)
+		}
+		if strings.Contains(body, "<!--#nav-primary-->") {
+			t.Fatalf("%s: devolvió la página entera en lugar del fragmento", path)
+		}
 	}
 }

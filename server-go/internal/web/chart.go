@@ -54,6 +54,9 @@ var axisTicksX = [9]int{0, 180, 360, 540, 720, 900, 1080, 1260, 1440}
 
 // DayChartModel holds the precomputed geometry for the templ renderer.
 type DayChartModel struct {
+	// Base is the navigation prefix the wrapper keeps refreshing itself with:
+	// empty on an installation, /hub/{site} when the hub shows one.
+	Base string
 	Lang string
 	YMax int
 	Now  int     // minutes, rounds to STEP_MIN
