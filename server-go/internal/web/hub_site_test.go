@@ -567,3 +567,101 @@ func TestHubSiteInvHistorico(t *testing.T) {
 		t.Fatal("el parche debe traer la región invh-body")
 	}
 }
+
+// With more than one installation registered, every detail page carries a
+// switcher that jumps to the same page of the other installation: reading the
+// histórico of two houses should not go through the board.
+func TestHubSiteSwitcher(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	site := remoteSite(t)
+	defer site.Close()
+	other := remoteSite(t)
+	defer other.Close()
+	for name, url := range map[string]string{"Montesol": site.URL, "Casa": other.URL} {
+		if _, err := u.HubSites.Create(hub.SaveInput{Name: name, URL: url, Token: "t", Enabled: true}); err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+	}
+
+	body := ajustesGetPath(t, r, cookie, "/hub/montesol/historico").Body.String()
+	// The other installation, on the page the reader is already on.
+	if !strings.Contains(body, `href="/hub/casa/historico"`) {
+		t.Fatal("el selector debe llevar al histórico de la otra instalación")
+	}
+	// And itself, marked as the current one.
+	if !strings.Contains(body, `href="/hub/montesol/historico"`) {
+		t.Fatal("el selector debe listar la instalación actual")
+	}
+	if !strings.Contains(body, `aria-current="page"`) {
+		t.Fatal("la instalación actual debe estar marcada")
+	}
+	if !strings.Contains(body, "Cambiar de instalación") {
+		t.Fatal("el selector no se pinta")
+	}
+
+	// A single installation needs no switcher.
+	u2 := hubTestUI(t)
+	u2.HubMode = true
+	r2 := hubRouter(u2)
+	cookie2 := doLoginAs(t, r2, "nacho", "password1")
+	if _, err := u2.HubSites.Create(hub.SaveInput{Name: "Montesol", URL: site.URL, Token: "t", Enabled: true}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if strings.Contains(ajustesGetPath(t, r2, cookie2, "/hub/montesol").Body.String(), "Cambiar de instalación") {
+		t.Fatal("con una sola instalación no hay nada que elegir")
+	}
+}
+
+// An installation that cannot be opened still has a story to tell: the hub
+// shows when it last read it and what it said. A push installation is the
+// clearest case, because its detail can never be read but its figures arrive
+// anyway.
+func TestHubSiteErrorShowsLastKnown(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	site, err := u.HubSites.Create(hub.SaveInput{Name: "Montesol", Mode: "push", Enabled: true})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	u.Board.Accept(site.ID, sampleSummary(), time.Now().Add(-7*time.Minute))
+
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol")
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status = %d, esperado 409 de instalación que solo envía", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Última lectura conocida") {
+		t.Fatal("falta la última lectura conocida")
+	}
+	if !strings.Contains(body, "hace 7 min") {
+		t.Fatalf("la antigüedad de la lectura no se dice")
+	}
+	// The figures of that reading, not of the hub's own empty database.
+	for _, want := range []string{"7,5 kWh", "9,2 kWh"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("falta la cifra %s de la última lectura", want)
+		}
+	}
+	if !strings.Contains(body, `href="/hub/montesol"`) {
+		t.Fatal("falta el botón de reintentar sobre la misma página")
+	}
+
+	// Without any previous reading the page claims nothing.
+	u2 := hubTestUI(t)
+	u2.HubMode = true
+	r2 := hubRouter(u2)
+	cookie2 := doLoginAs(t, r2, "nacho", "password1")
+	if _, err := u2.HubSites.Create(hub.SaveInput{Name: "Montesol", Mode: "push", Enabled: true}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if strings.Contains(ajustesGetPath(t, r2, cookie2, "/hub/montesol").Body.String(), "Última lectura conocida") {
+		t.Fatal("sin lectura previa no se puede afirmar una")
+	}
+}

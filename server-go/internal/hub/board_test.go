@@ -196,3 +196,64 @@ func TestWindowForNeverNil(t *testing.T) {
 		t.Fatalf("ventana ausente = %+v", w)
 	}
 }
+
+// LastGood is what a detail page reads when it cannot reach an installation:
+// the last good answer, with no call of its own, and nothing at all when there
+// has never been one.
+func TestBoardLastGood(t *testing.T) {
+	b := NewBoard()
+	b.CacheTTL = 0
+	b.StaleFor = time.Hour
+	var fail atomic.Bool
+	var calls int32
+	b.SetFetch(func(context.Context, *http.Client, string, string) (*Summary, error) {
+		atomic.AddInt32(&calls, 1)
+		if fail.Load() {
+			return nil, errors.New("sin conexión")
+		}
+		return &Summary{Site: SiteInfo{Name: "Casa"}, Today: &Day{ProductionKwh: 7.5}}, nil
+	})
+	targets := []Target{{ID: "a", Name: "Casa"}}
+
+	if _, _, ok := b.LastGood("a"); ok {
+		t.Fatal("sin ninguna lectura no puede haber última lectura")
+	}
+	if got := atomic.LoadInt32(&calls); got != 0 {
+		t.Fatalf("LastGood no debe llamar a nadie, llamadas = %d", got)
+	}
+
+	b.Snapshot(context.Background(), targets)
+	fail.Store(true)
+	b.Snapshot(context.Background(), targets)
+
+	sum, at, ok := b.LastGood("a")
+	if !ok || sum == nil || sum.Today == nil {
+		t.Fatalf("tras un fallo debe quedar la última lectura buena: %v %+v", ok, sum)
+	}
+	if sum.Today.ProductionKwh != 7.5 {
+		t.Fatalf("producción = %v, quiero la de la lectura buena", sum.Today.ProductionKwh)
+	}
+	if at.IsZero() || time.Since(at) > time.Minute {
+		t.Fatalf("la hora de la lectura es %v", at)
+	}
+	// A site nobody asked about stays unknown.
+	if _, _, ok := b.LastGood("otro"); ok {
+		t.Fatal("una instalación sin lecturas no puede dar uno")
+	}
+}
+
+// A push installation never gets fetched, so its last known reading is the
+// last message it sent.
+func TestBoardLastGoodFromPush(t *testing.T) {
+	b := NewBoard()
+	at := time.Now().Add(-5 * time.Minute)
+	b.Accept("p", &Summary{Site: SiteInfo{Name: "Montesol"}, Today: &Day{ProductionKwh: 3.2}}, at)
+
+	sum, got, ok := b.LastGood("p")
+	if !ok || sum == nil || sum.Today.ProductionKwh != 3.2 {
+		t.Fatalf("última lectura enviada = %v %+v", ok, sum)
+	}
+	if !got.Equal(at) {
+		t.Fatalf("hora = %v, quiero la del mensaje %v", got, at)
+	}
+}

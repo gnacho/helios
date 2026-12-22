@@ -884,7 +884,18 @@
     "siteNoLiveDetail": "It answers, but it has no Home Assistant connected, so there are no instantaneous figures to show.",
     "siteUnreachable": "The installation is not answering",
     "siteUnreachableDetail": "It could not be reached. It may be powered off, off the network, or behind a tunnel that is down.",
-    "siteOpenRemote": "Open its own site"
+    "siteOpenRemote": "Open its own site",
+    "siteSwitch": "Switch installation",
+    "siteBoard": "See all",
+    "sitePushShort": "push",
+    "siteLastSeen": "Last known reading",
+    "siteLastSeenAt": "At {{time}} ({{age}})",
+    "siteLastPower": "Power",
+    "siteRetry": "Try again",
+    "siteAgoNow": "less than a minute ago",
+    "siteAgoMin": "{{n}} min ago",
+    "siteAgoHour": "{{n}} h ago",
+    "siteAgoDay": "{{n}} days ago"
   },
   "invhistorico": {
     "title": "Per-inverter history",

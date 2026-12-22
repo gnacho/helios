@@ -12,12 +12,39 @@ templ HubSiteErrorPage(v hubSiteErrorView) {
 					<p class="mt-1 text-sm font-medium text-app">{ v.SiteName }</p>
 				}
 				<p class="mt-2 text-sm text-muted">{ v.Detail }</p>
-				<a
-					class="mt-5 inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white"
-					href="/hub"
-				>
-					{ T(v.Lang, "hub.siteBack") }
-				</a>
+				if v.LastSeen != "" {
+					<div class="mx-auto mt-6 max-w-sm rounded-xl border border-app bg-app/40 p-4 text-left">
+						<p class="text-[11px] font-semibold uppercase tracking-wide text-faint">{ T(v.Lang, "hub.siteLastSeen") }</p>
+						<p class="mt-1 text-sm font-medium text-app">{ v.LastSeen }</p>
+						if len(v.LastRows) > 0 {
+							<dl class="mt-3 space-y-1">
+								for _, row := range v.LastRows {
+									<div class="flex items-center justify-between gap-4 text-sm">
+										<dt class="text-muted">{ row.Label }</dt>
+										<dd class="font-semibold text-app">{ row.Value }</dd>
+									</div>
+								}
+							</dl>
+						}
+					</div>
+				}
+				<div class="mt-5 flex flex-wrap items-center justify-center gap-2">
+					if v.RetryHref != "" {
+						<a
+							class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white"
+							href={ templ.URL(v.RetryHref) }
+						>
+							@iconRefreshCw("h-4 w-4")
+							{ T(v.Lang, "hub.siteRetry") }
+						</a>
+					}
+					<a
+						class="inline-flex items-center rounded-lg border border-app bg-surface px-4 py-2 text-sm font-medium text-app"
+						href="/hub"
+					>
+						{ T(v.Lang, "hub.siteBack") }
+					</a>
+				</div>
 			</div>
 		</div>
 		@footerLine(v.pageProps)

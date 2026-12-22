@@ -881,7 +881,18 @@
     "siteNoLiveDetail": "它有响应，但未连接 Home Assistant，因此没有可显示的瞬时数值。",
     "siteUnreachable": "该安装没有响应",
     "siteUnreachableDetail": "无法联系到它。可能已关机、断网，或其隧道已中断。",
-    "siteOpenRemote": "打开它自己的网站"
+    "siteOpenRemote": "打开它自己的网站",
+    "siteSwitch": "切换安装点",
+    "siteBoard": "查看全部",
+    "sitePushShort": "推送",
+    "siteLastSeen": "最后一次已知读数",
+    "siteLastSeenAt": "{{time}}（{{age}}）",
+    "siteLastPower": "功率",
+    "siteRetry": "重试",
+    "siteAgoNow": "不到一分钟前",
+    "siteAgoMin": "{{n}} 分钟前",
+    "siteAgoHour": "{{n}} 小时前",
+    "siteAgoDay": "{{n}} 天前"
   },
   "invhistorico": {
     "title": "按逆变器查看历史",

@@ -884,7 +884,18 @@
     "siteNoLiveDetail": "Responde, pero no tiene Home Assistant conectado, así que no hay cifras instantáneas que mostrar.",
     "siteUnreachable": "La instalación no responde",
     "siteUnreachableDetail": "No se ha podido contactar con ella. Puede estar apagada, sin red o detrás de un túnel caído.",
-    "siteOpenRemote": "Abrir en su propia web"
+    "siteOpenRemote": "Abrir en su propia web",
+    "siteSwitch": "Cambiar de instalación",
+    "siteBoard": "Ver todas",
+    "sitePushShort": "envía",
+    "siteLastSeen": "Última lectura conocida",
+    "siteLastSeenAt": "A las {{time}} ({{age}})",
+    "siteLastPower": "Potencia",
+    "siteRetry": "Reintentar",
+    "siteAgoNow": "hace menos de un minuto",
+    "siteAgoMin": "hace {{n}} min",
+    "siteAgoHour": "hace {{n}} h",
+    "siteAgoDay": "hace {{n}} días"
   },
   "invhistorico": {
     "title": "Histórico por inversor",

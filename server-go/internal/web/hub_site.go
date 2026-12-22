@@ -34,7 +34,17 @@ type hubSiteErrorView struct {
 	SiteName string
 	Headline string
 	Detail   string
+	// LastSeen is when the hub last got a good answer from this installation,
+	// and LastRows what that answer said. A site that just went quiet is not
+	// the same as one that was never reachable, and the page must say which.
+	LastSeen string
+	LastRows []hubSiteLastRow
+	// RetryHref is this same page: the cause is usually transient.
+	RetryHref string
 }
+
+// hubSiteLastRow is one figure of the last known reading.
+type hubSiteLastRow struct{ Label, Value string }
 
 // siteSlug is the readable URL segment of an installation name. Names come
 // from the user, so anything outside letters and digits becomes a dash.
@@ -267,7 +277,7 @@ func (u *UI) handleHubSiteDashboard(w http.ResponseWriter, r *http.Request) {
 
 	t, err := u.resolveHubSite(key)
 	if err != nil {
-		u.renderHubSiteError(w, r, lang, key, err)
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
 		return
 	}
 
@@ -276,7 +286,7 @@ func (u *UI) handleHubSiteDashboard(w http.ResponseWriter, r *http.Request) {
 	pal := newPalette()
 	m, err := buildRemoteDashboard(r.Context(), t, pal)
 	if err != nil {
-		u.renderHubSiteError(w, r, lang, t.Name, err)
+		u.renderHubSiteError(w, r, lang, t, err)
 		return
 	}
 	// The hub has no location of its own to compute sun times with, so the
@@ -297,7 +307,47 @@ func (u *UI) siteProps(r *http.Request, userID string, t hub.Target, sub string)
 	p.SiteName = t.Name
 	p.SiteBase = base
 	p.StreamURL = base + "/stream"
+	p.SiteSwitch = u.siteSwitch(t, sub)
 	return p
+}
+
+// siteSwitchItem is one installation in the switcher of a detail view.
+type siteSwitchItem struct {
+	Name   string
+	Href   string
+	Active bool
+	// Push marks an installation that reports by pushing: its detail cannot
+	// be read, so the entry warns instead of pretending.
+	Push bool
+}
+
+// siteSwitch lists the installations of this hub, each pointing at the same
+// page of the other installation: jumping from the histórico of one site to the
+// histórico of the next should not go through the board.
+func (u *UI) siteSwitch(current hub.Target, sub string) []siteSwitchItem {
+	if u.HubSites == nil {
+		return nil
+	}
+	targets, err := u.HubSites.Targets()
+	if err != nil || len(targets) < 2 {
+		return nil
+	}
+	// The relay and the Datastar patches are not pages: the switcher keeps
+	// the reader on a real page of the other installation.
+	page := strings.TrimSuffix(sub, "/")
+	if strings.HasPrefix(page, "/ui/") || page == "/stream" {
+		page = ""
+	}
+	out := make([]siteSwitchItem, 0, len(targets))
+	for _, t := range targets {
+		out = append(out, siteSwitchItem{
+			Name:   t.Name,
+			Href:   "/hub/" + siteKey(t) + page,
+			Active: t.ID == current.ID,
+			Push:   t.IsPush(),
+		})
+	}
+	return out
 }
 
 // handleHubSiteBateria serves GET /hub/{site}/bateria.
@@ -308,18 +358,18 @@ func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
 
 	t, err := u.resolveHubSite(key)
 	if err != nil {
-		u.renderHubSiteError(w, r, lang, key, err)
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
 		return
 	}
 	pal := newPalette()
 	m, err := buildRemoteDashboard(r.Context(), t, pal)
 	if err != nil {
-		u.renderHubSiteError(w, r, lang, t.Name, err)
+		u.renderHubSiteError(w, r, lang, t, err)
 		return
 	}
 	hist, _, err := slowReads(r.Context(), t)
 	if err != nil {
-		u.renderHubSiteError(w, r, lang, t.Name, err)
+		u.renderHubSiteError(w, r, lang, t, err)
 		return
 	}
 	p := u.siteProps(r, userID, t, "/bateria")
@@ -338,7 +388,7 @@ func (u *UI) handleHubSiteInversores(w http.ResponseWriter, r *http.Request) {
 
 	t, err := u.resolveHubSite(key)
 	if err != nil {
-		u.renderHubSiteError(w, r, lang, key, err)
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
 		return
 	}
 
@@ -356,7 +406,7 @@ func (u *UI) handleHubSiteInversores(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "instalación no disponible", http.StatusBadGateway)
 			return
 		}
-		u.renderHubSiteError(w, r, lang, t.Name, err)
+		u.renderHubSiteError(w, r, lang, t, err)
 		return
 	}
 	hist, _, err := slowReads(r.Context(), t)
@@ -365,7 +415,7 @@ func (u *UI) handleHubSiteInversores(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "instalación no disponible", http.StatusBadGateway)
 			return
 		}
-		u.renderHubSiteError(w, r, lang, t.Name, err)
+		u.renderHubSiteError(w, r, lang, t, err)
 		return
 	}
 
@@ -390,12 +440,12 @@ func (u *UI) handleHubSiteInvHistorico(w http.ResponseWriter, r *http.Request) {
 
 	t, err := u.resolveHubSite(key)
 	if err != nil {
-		u.renderHubSiteError(w, r, lang, key, err)
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
 		return
 	}
 	hist, in, err := slowReads(r.Context(), t)
 	if err != nil {
-		u.renderHubSiteError(w, r, lang, t.Name, err)
+		u.renderHubSiteError(w, r, lang, t, err)
 		return
 	}
 
@@ -435,12 +485,12 @@ func (u *UI) handleHubSiteHistorico(w http.ResponseWriter, r *http.Request) {
 
 	t, err := u.resolveHubSite(key)
 	if err != nil {
-		u.renderHubSiteError(w, r, lang, key, err)
+		u.renderHubSiteError(w, r, lang, hub.Target{Name: key}, err)
 		return
 	}
 	src, err := u.remoteHistSource(r.Context(), t)
 	if err != nil {
-		u.renderHubSiteError(w, r, lang, t.Name, err)
+		u.renderHubSiteError(w, r, lang, t, err)
 		return
 	}
 	p := u.siteProps(r, userID, t, "/historico")
@@ -610,13 +660,23 @@ func (u *UI) handleHubSiteStream(w http.ResponseWriter, r *http.Request) {
 
 // renderHubSiteError shows why the installation cannot be displayed, naming the
 // cause instead of leaving an empty dashboard behind.
-func (u *UI) renderHubSiteError(w http.ResponseWriter, r *http.Request, lang, name string, cause error) {
+func (u *UI) renderHubSiteError(w http.ResponseWriter, r *http.Request, lang string, t hub.Target, cause error) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	p := u.baseProps(r, userID, "/hub", lang)
 	p.Title = T(lang, "hub.siteUnavailable")
 	p.HubOn = true
 
-	v := hubSiteErrorView{pageProps: p, SiteName: name}
+	// The switcher stays on this page too: when one installation is down, the
+	// natural next move is looking at another, not going back to the board.
+	// SiteBase is left empty on purpose, because this page belongs to no
+	// installation: the menu is the hub's own.
+	if t.ID != "" {
+		p.SiteName = t.Name
+		p.SiteSwitch = u.siteSwitch(t, "")
+	}
+
+	v := hubSiteErrorView{pageProps: p, SiteName: t.Name, RetryHref: r.URL.RequestURI()}
+	v.LastSeen, v.LastRows = u.lastKnownOf(lang, t)
 	status := http.StatusBadGateway
 
 	var httpErr *hub.SiteHTTPError
@@ -642,4 +702,51 @@ func (u *UI) renderHubSiteError(w http.ResponseWriter, r *http.Request, lang, na
 
 	w.WriteHeader(status)
 	_ = HubSiteErrorPage(v).Render(r.Context(), w)
+}
+
+// lastKnownOf reports what the board last read from an installation, so a
+// detail page that cannot reach it can still say what it knew and when. It
+// asks nothing over the network: if the hub never got an answer, the page
+// simply does not claim one.
+func (u *UI) lastKnownOf(lang string, t hub.Target) (string, []hubSiteLastRow) {
+	if u.Board == nil || t.ID == "" {
+		return "", nil
+	}
+	sum, at, ok := u.Board.LastGood(t.ID)
+	if !ok || sum == nil || at.IsZero() {
+		return "", nil
+	}
+	seen := T(lang, "hub.siteLastSeenAt", map[string]string{
+		"time": at.Format("15:04"),
+		"age":  fmtAgo(lang, time.Since(at)),
+	})
+	var rows []hubSiteLastRow
+	if sum.Today != nil {
+		rows = append(rows,
+			hubSiteLastRow{Label: T(lang, "common.production"), Value: fmtEnergy(lang, sum.Today.ProductionKwh) + " kWh"},
+			hubSiteLastRow{Label: T(lang, "common.consumption"), Value: fmtEnergy(lang, sum.Today.ConsumptionKwh) + " kWh"},
+		)
+	}
+	if sum.Live != nil {
+		rows = append(rows, hubSiteLastRow{
+			Label: T(lang, "hub.siteLastPower"),
+			Value: fmtKwVal(lang, sum.Live.ProductionKw) + " kW",
+		})
+	}
+	return seen, rows
+}
+
+// fmtAgo renders how long ago something happened, in the coarsest unit that
+// still says something useful.
+func fmtAgo(lang string, d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return T(lang, "hub.siteAgoNow")
+	case d < time.Hour:
+		return T(lang, "hub.siteAgoMin", map[string]string{"n": fmtInt(lang, d.Minutes())})
+	case d < 24*time.Hour:
+		return T(lang, "hub.siteAgoHour", map[string]string{"n": fmtInt(lang, d.Hours())})
+	default:
+		return T(lang, "hub.siteAgoDay", map[string]string{"n": fmtInt(lang, d.Hours()/24)})
+	}
 }

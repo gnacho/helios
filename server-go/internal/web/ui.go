@@ -111,6 +111,10 @@ type pageProps struct {
 	// SiteBase prefixes the in-page links of a hub detail view, so the page
 	// navigates inside the hub instead of jumping to the local routes.
 	SiteBase string
+	// SiteSwitch lists every installation of this hub while one of them is
+	// being shown, each one pointing at the page the reader is already on, so
+	// comparing two installations is one click and not a trip to the board.
+	SiteSwitch []siteSwitchItem
 
 	// Per-device appearance prefs (cookies, like the React localStorage).
 	AccentName   string // naranja|verde|azul|violeta

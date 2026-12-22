@@ -312,6 +312,7 @@ templ topbarDesktop(p pageProps) {
 			<!--/#page-head-->
 		</div>
 		<div class="flex items-center gap-2">
+			@siteSwitcher(p)
 			@alertsBell(p, "desk")
 			@themeToggle(p)
 			@userChip(p)
@@ -319,19 +320,73 @@ templ topbarDesktop(p pageProps) {
 	</header>
 }
 
-// headerMobile: logo + actions (<md).
+// headerMobile: logo + actions (<md). Inside a hub detail view the brand name
+// gives way to the installation being read: on a narrow screen, which site you
+// are looking at matters more than whose software it is.
 templ headerMobile(p pageProps) {
 	<header class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-app bg-app/85 px-4 backdrop-blur-[16px] md:hidden [view-transition-name:helios-header]">
-		<a href="/" data-on:click__prevent={ navPatchExpr("/") } aria-label={ T(p.Lang, "nav.dashboard") } class="flex items-center gap-2">
-			@brandLogo("helios-logo-header", "h-8 w-8")
-			<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
-		</a>
+		<div class="flex min-w-0 items-center gap-2">
+			<a href="/" data-on:click__prevent={ navPatchExpr("/") } aria-label={ T(p.Lang, "nav.dashboard") } class="flex items-center gap-2">
+				@brandLogo("helios-logo-header", "h-8 w-8")
+				if len(p.SiteSwitch) < 2 {
+					<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
+				}
+			</a>
+			@siteSwitcher(p)
+		</div>
 		<div class="flex items-center gap-2">
 			@alertsBell(p, "mob")
 			@themeToggle(p)
 			@userChip(p)
 		</div>
 	</header>
+}
+
+// siteSwitcher names the installation being read and jumps to the same page of
+// another one. It is a plain details/summary: no script, works with the
+// keyboard, and closes when the browser navigates away.
+templ siteSwitcher(p pageProps) {
+	if len(p.SiteSwitch) > 1 {
+		<details class="group relative">
+			<summary
+				class="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-app bg-surface px-2.5 text-[13px] font-semibold text-app transition-colors hover:border-brand/40"
+				title={ T(p.Lang, "hub.siteSwitch") }
+				aria-label={ T(p.Lang, "hub.siteSwitch") }
+			>
+				@iconMapPin("h-3.5 w-3.5 shrink-0 text-brand")
+				<span class="max-w-[140px] truncate">{ p.SiteName }</span>
+				@iconChevronDown("h-3.5 w-3.5 shrink-0 text-faint transition-transform group-open:rotate-180")
+			</summary>
+			<div class="absolute right-0 z-50 mt-1 min-w-[220px] overflow-hidden rounded-xl border border-app bg-surface py-1 shadow-lg">
+				for _, s := range p.SiteSwitch {
+					@siteSwitcherItem(p, s)
+				}
+				<a
+					href="/hub"
+					class="flex items-center gap-2 border-t border-app px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:bg-app hover:text-app"
+				>
+					@iconLayoutGrid("h-3.5 w-3.5 shrink-0")
+					<span>{ T(p.Lang, "hub.siteBoard") }</span>
+				</a>
+			</div>
+		</details>
+	}
+}
+
+templ siteSwitcherItem(p pageProps, s siteSwitchItem) {
+	<a
+		href={ templ.URL(s.Href) }
+		class={ "flex items-center justify-between gap-3 px-3 py-2 text-[13px] transition-colors hover:bg-app",
+			templ.KV("font-semibold text-app", s.Active), templ.KV("text-muted hover:text-app", !s.Active) }
+		aria-current={ pickStr(s.Active, "page", "false") }
+	>
+		<span class="truncate">{ s.Name }</span>
+		if s.Active {
+			@iconCheck("h-3.5 w-3.5 shrink-0 text-brand")
+		} else if s.Push {
+			<span class="shrink-0 text-[11px] font-medium text-faint">{ T(p.Lang, "hub.sitePushShort") }</span>
+		}
+	</a>
 }
 
 // bottomNav: scrollable icon row (<md).
