@@ -33,6 +33,11 @@ func formatNumber(lang string, v float64, decimals int) string {
 	return s
 }
 
+// noValue is what the app shows where it has no value to show. It was already
+// the same glyph in fmtKw, in the live block and in the flow nodes, as a
+// literal in each; naming it keeps a page from growing a second kind of dash.
+const noValue = "\u2014"
+
 // fmtKw mirrors fmtKw(): always kW with 2 decimals; dash for invalid values.
 func fmtKw(lang string, kw *float64) string {
 	if kw == nil || math.IsNaN(*kw) || math.IsInf(*kw, 0) {
