@@ -74,7 +74,7 @@ func (u *UI) handleBatChartsPatch(w http.ResponseWriter, r *http.Request) {
 	m := u.buildDashboard(pal)
 	view := bateriaView{pageProps: pageProps{Lang: lang}, Palette: pal}
 	patchCharts(w, r, []chartPatch{
-		{sel: "soc-gauge", comp: socGaugeSVG(view, buildSocGauge(lang, liveSoc(m.Live), batteryCapacityKwh(m), pal)), outer: true},
+		{sel: "soc-gauge", comp: socGaugeSVG(view, buildSocGauge(lang, liveSocPtr(m.Live), batteryCapacityKwh(m), pal)), outer: true},
 		{sel: "bat-power", comp: batPowerSVG(buildBatPowerChart(lang, m.Series.Points, pal)), outer: true},
 		{sel: "soc-day", comp: socDaySVG(buildSocDayChart(lang, m.Series.Points, untilMin(m), pal)), outer: true},
 	})

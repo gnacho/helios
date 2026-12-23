@@ -177,8 +177,10 @@
     "minReserveAria": "Minimum reserve {{pct}} %",
     "readOnly": "Read-only · configuration is managed from the inverter",
     "gaugeAria": "Battery at {{pct}} %",
+    "gaugeAriaNoData": "Battery charge: no reading",
     "reservePct": "Reserve {{pct}} %",
-    "ofTotalKwh": "{{kwh}} of {{total}} kWh"
+    "ofTotalKwh": "{{kwh}} of {{total}} kWh",
+    "ofTotalKwhNoData": "of {{total}} kWh · no reading"
   },
   "cargador": {
     "connected": "Plugged in",

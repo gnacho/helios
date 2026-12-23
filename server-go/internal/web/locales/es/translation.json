@@ -177,8 +177,10 @@
     "minReserveAria": "Reserva mínima {{pct}} %",
     "readOnly": "Solo lectura · la configuración se gestiona desde el inversor",
     "gaugeAria": "Batería al {{pct}} %",
+    "gaugeAriaNoData": "Carga de la batería: sin lectura",
     "reservePct": "Reserva {{pct}} %",
-    "ofTotalKwh": "{{kwh}} de {{total}} kWh"
+    "ofTotalKwh": "{{kwh}} de {{total}} kWh",
+    "ofTotalKwhNoData": "de {{total}} kWh · sin lectura"
   },
   "cargador": {
     "connected": "Enchufado",

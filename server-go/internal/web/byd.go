@@ -22,10 +22,10 @@ type bydView struct {
 	Signals string
 
 	IsAdmin   bool
-	HasLock   bool   // lock entity configured: show lock/unlock buttons
-	HasAc     bool   // AC switch configured: show AC toggle
-	HasTires  bool   // tire sensors reporting: show the pressure grid
-	HasSentry bool   // sentry state known: show the chip
+	HasLock   bool // lock entity configured: show lock/unlock buttons
+	HasAc     bool // AC switch configured: show AC toggle
+	HasTires  bool // tire sensors reporting: show the pressure grid
+	HasSentry bool // sentry state known: show the chip
 	Live      *extensions.BydLive
 }
 
@@ -103,44 +103,44 @@ func bydSignalsJSON(lang string, live *extensions.BydLive) []byte {
 // live may be nil (HA down): the page falls back to the offline skeleton.
 func bydSignalMap(lang string, live *extensions.BydLive) map[string]any {
 	s := map[string]any{
-		"online":      false,
-		"stateText":   T(lang, "coche.stateOffline"),
-		"soc":         0,
-		"socText":     "-",
-		"rangeText":   "-",
-		"odoText":     "-",
-		"powerText":   "-",
-		"charging":    false,
-		"plugged":     false,
-		"locked":      false,
-		"lockText":    "-",
-		"lockUnlocked": false,
-		"doorsOpen":   false,
-		"windowsOpen": false,
-		"cabinText":   "-",
-		"extText":     "-",
-		"lat":         0,
-		"lon":         0,
-		"mapSrc":      "",
-		"locText":     "-",
-		"gpsAgeText":  "-",
-		"updText":     "-",
+		"online":        false,
+		"stateText":     T(lang, "coche.stateOffline"),
+		"soc":           0,
+		"socText":       "-",
+		"rangeText":     "-",
+		"odoText":       "-",
+		"powerText":     "-",
+		"charging":      false,
+		"plugged":       false,
+		"locked":        false,
+		"lockText":      "-",
+		"lockUnlocked":  false,
+		"doorsOpen":     false,
+		"windowsOpen":   false,
+		"cabinText":     "-",
+		"extText":       "-",
+		"lat":           0,
+		"lon":           0,
+		"mapSrc":        "",
+		"locText":       "-",
+		"gpsAgeText":    "-",
+		"updText":       "-",
 		"remainingText": "-",
-		"ctf":         false,
-		"repeat":      false,
-		"schedOn":     false,
-		"acOn":        false,
-		"schedStart":  "",
-		"schedEnd":    "",
-		"tireFlText":  "-",
-		"tireFrText":  "-",
-		"tireRlText":  "-",
-		"tireRrText":  "-",
-		"tireAvgText": "-",
-		"consRecent":  "-",
-		"cons50":      "-",
-		"consToday":   "-",
-		"consLife":    "-",
+		"ctf":           false,
+		"repeat":        false,
+		"schedOn":       false,
+		"acOn":          false,
+		"schedStart":    "",
+		"schedEnd":      "",
+		"tireFlText":    "-",
+		"tireFrText":    "-",
+		"tireRlText":    "-",
+		"tireRrText":    "-",
+		"tireAvgText":   "-",
+		"consRecent":    "-",
+		"cons50":        "-",
+		"consToday":     "-",
+		"consLife":      "-",
 	}
 	if live == nil {
 		return s

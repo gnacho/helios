@@ -14,7 +14,7 @@ import (
 
 func TestSocGaugeGeometry(t *testing.T) {
 	pal := newPalette()
-	g := buildSocGauge("es", 84.6, defaultBatteryKwh, pal)
+	g := buildSocGauge("es", f64Ptr(84.6), defaultBatteryKwh, pal)
 	// Track: arco completo 240 grados desde 150.
 	if !strings.HasPrefix(g.TrackPath, "M ") || !strings.Contains(g.TrackPath, "A 100.00 100.00 0 1 1") {
 		t.Fatalf("track = %q", g.TrackPath)
@@ -43,12 +43,12 @@ func TestSocGaugeGeometry(t *testing.T) {
 		t.Fatalf("tick = (%v,%v) esperado (%v,%v)", g.TickX1, g.TickY1, rx, ry)
 	}
 	// SOC 0: sin arco de valor.
-	g0 := buildSocGauge("es", 0, defaultBatteryKwh, pal)
+	g0 := buildSocGauge("es", f64Ptr(0), defaultBatteryKwh, pal)
 	if g0.ValuePath != "" || g0.SocText != "0" {
 		t.Fatalf("gauge vacío = %q / %q", g0.ValuePath, g0.SocText)
 	}
 	// SOC 10: arco corto (span 24 < 180 → large=0) y rojo.
-	g10 := buildSocGauge("es", 10, defaultBatteryKwh, pal)
+	g10 := buildSocGauge("es", f64Ptr(10), defaultBatteryKwh, pal)
 	if !strings.Contains(g10.ValuePath, " 0 1 ") || g10.Color != pal.RedCompra {
 		t.Fatalf("gauge bajo = %q / %q", g10.ValuePath, g10.Color)
 	}
@@ -189,7 +189,7 @@ func TestBatteryCapacityFromTopology(t *testing.T) {
 		t.Fatalf("fallback = %v, esperado %v", got, defaultBatteryKwh)
 	}
 	// El gauge usa la capacidad de la topología en el subtítulo.
-	g := buildSocGauge("es", 100, 20, newPalette())
+	g := buildSocGauge("es", f64Ptr(100), 20, newPalette())
 	if !strings.Contains(g.KwhText, "20") || !strings.Contains(g.KwhText, "20,0") {
 		t.Fatalf("kwhText = %q, esperado 20,0 de 20,0 kWh", g.KwhText)
 	}
@@ -366,4 +366,60 @@ func extractBatStatCards(html string) []string {
 		out = append(out, label+" = "+strings.TrimSpace(m[2]))
 	}
 	return out
+}
+
+// TestSocGaugeNoReading pins the second half of #346: an empty battery and an
+// unreachable one rendered identically, a needle at 0 % under "0,0 de 10,0
+// kWh". State of charge is instantaneous, so a missing reading is not zero.
+func TestSocGaugeNoReading(t *testing.T) {
+	pal := newPalette()
+	g := buildSocGauge("es", nil, 10, pal)
+	if g.HasSoc {
+		t.Fatal("sin lectura no hay SOC medido")
+	}
+	if g.SocText != noValue {
+		t.Fatalf("socText = %q (esperado el guion)", g.SocText)
+	}
+	if g.ValuePath != "" {
+		t.Fatalf("un arco de valor dibujado es una afirmación: %q", g.ValuePath)
+	}
+	// La capacidad es configuración, no lectura, así que se queda.
+	if !strings.Contains(g.KwhText, "10,0") {
+		t.Fatalf("kwhText = %q (la capacidad total sí se sabe)", g.KwhText)
+	}
+	// Y no puede colar una carga de 0,0: el formato con lectura es
+	// "{kwh} de {total} kWh", así que un "0,0 de" sería la vieja mentira.
+	if strings.Contains(g.KwhText, "0,0 de") {
+		t.Fatalf("kwhText = %q (dice que hay 0,0 kWh cargados)", g.KwhText)
+	}
+	if g.TrackPath == "" {
+		t.Fatal("la pista del dial sigue dibujándose: el hueco es el valor, no el marco")
+	}
+
+	// Una lectura de cero SÍ es un dato: batería vacía de verdad.
+	zero := buildSocGauge("es", f64Ptr(0), 10, pal)
+	if !zero.HasSoc || zero.SocText != "0" {
+		t.Fatalf("un cero medido es un dato: hasSoc=%v socText=%q", zero.HasSoc, zero.SocText)
+	}
+}
+
+// TestLiveSocPtrNeedsConnection checks the source of that nil: HA down means no
+// reading, however many zeros the live payload carries.
+func TestLiveSocPtrNeedsConnection(t *testing.T) {
+	if liveSocPtr(nil) != nil {
+		t.Fatal("sin payload no hay SOC")
+	}
+	if liveSocPtr(&solar.LiveData{Connected: false, Soc: 0}) != nil {
+		t.Fatal("HA caído: el 0 del payload no es una lectura")
+	}
+	if liveSocPtr(&solar.LiveData{Connected: false, Soc: 55}) != nil {
+		t.Fatal("HA caído: ni siquiera un valor residual cuenta como lectura")
+	}
+	got := liveSocPtr(&solar.LiveData{Connected: true, Soc: 55})
+	if got == nil || *got != 55 {
+		t.Fatalf("conectado: tiene que pasar la lectura, got=%v", got)
+	}
+	if z := liveSocPtr(&solar.LiveData{Connected: true, Soc: 0}); z == nil || *z != 0 {
+		t.Fatalf("conectado con 0 %%: es una lectura de batería vacía, got=%v", z)
+	}
 }

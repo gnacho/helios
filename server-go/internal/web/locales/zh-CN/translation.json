@@ -177,8 +177,10 @@
     "minReserveAria": "最低保留 {{pct}} %",
     "readOnly": "只读 · 配置在逆变器上管理",
     "gaugeAria": "电池电量 {{pct}} %",
+    "gaugeAriaNoData": "电池电量：无读数",
     "reservePct": "保留 {{pct}} %",
-    "ofTotalKwh": "{{kwh}} / {{total}} kWh"
+    "ofTotalKwh": "{{kwh}} / {{total}} kWh",
+    "ofTotalKwhNoData": "共 {{total}} kWh · 无读数"
   },
   "cargador": {
     "connected": "已插枪",

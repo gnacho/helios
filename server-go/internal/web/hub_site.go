@@ -446,7 +446,7 @@ func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
 		base := "/hub/" + siteKey(t)
 		view := bateriaView{pageProps: pageProps{Lang: lang}, Palette: pal}
 		patchCharts(w, r, []chartPatch{
-			{sel: "soc-gauge", comp: socGaugeSVG(view, buildSocGauge(lang, liveSoc(m.Live), batteryCapacityKwh(m), pal)), outer: true},
+			{sel: "soc-gauge", comp: socGaugeSVG(view, buildSocGauge(lang, liveSocPtr(m.Live), batteryCapacityKwh(m), pal)), outer: true},
 			{sel: "bat-power", comp: batPowerSVG(batPowerWithBase(buildBatPowerChart(lang, m.Series.Points, pal), base)), outer: true},
 			{sel: "soc-day", comp: socDaySVG(buildSocDayChart(lang, m.Series.Points, untilMin(m), pal)), outer: true},
 		})
