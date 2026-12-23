@@ -288,7 +288,9 @@ func releaseBody(tag string) (string, error) {
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&data); err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(data.Body), nil
+	// Degraded here and not at the template: the dialog has no Markdown
+	// renderer, so raw asterisks and backticks would reach the user (#366).
+	return plainNotes(data.Body), nil
 }
 
 // rateLimitError describes an exhausted API quota: GitHub answers 403 or 429

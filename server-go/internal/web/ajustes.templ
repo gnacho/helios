@@ -1207,7 +1207,16 @@ templ ajustesUpdateConfirm(v ajustesView) {
 			@iconArrowRight("h-4 w-4 text-faint")
 			<span class="font-mono text-sm font-semibold text-brand-ink" data-text="$latest">...</span>
 		</div>
-		<div class="max-h-44 overflow-y-auto rounded-xl border border-app bg-surface-2 px-3.5 py-2.5">
+		<!--
+			Sin notas no se pinta el recuadro: enmarcado, con fondo y con su
+			título "Novedades" encima de nada, medía 309x42 px de caja vacía y
+			se leía como "esta versión no trae nada" (#366). El cuerpo vacío es
+			un estado alcanzable por diseño, porque al agotarse la cuota de la
+			API el updater prefiere devolver el tag sin las notas.
+			data-show y no quitar el nodo: el stream solo parchea señales, así
+			que un nodo retirado no vuelve hasta recargar (trampa de #355).
+		-->
+		<div data-show="$latestBody" class="max-h-44 overflow-y-auto rounded-xl border border-app bg-surface-2 px-3.5 py-2.5">
 			<p class="text-xs font-semibold uppercase tracking-wider text-faint">{ T(v.Lang, "update.dialog.changelogTitle") }</p>
 			<div class="mt-1 whitespace-pre-line text-xs leading-snug text-muted" data-text="$latestBody"></div>
 		</div>

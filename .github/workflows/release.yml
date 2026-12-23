@@ -98,6 +98,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
       - name: Descarga artifacts de ambas arquitecturas
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -112,9 +116,19 @@ jobs:
           sha256sum helios_*_linux_* > checksums.txt
           cat checksums.txt
 
+      # El cuerpo de la release lo lee la pantalla de ajustes y se lo enseña al
+      # usuario antes de que acepte actualizar. Sin este paso iba vacío en todas
+      # las versiones (#366). Si falta la sección en el CHANGELOG, el corte de
+      # versión falla aquí en vez de publicar una release muda.
+      - name: Notas de la release desde el CHANGELOG
+        run: |
+          deploy/changelog-section.sh "${GITHUB_REF_NAME}" > "$RUNNER_TEMP/notes.md"
+          wc -l < "$RUNNER_TEMP/notes.md"
+
       - name: Publica en la release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
+          body_path: ${{ runner.temp }}/notes.md
           files: |
             dist/helios_*_linux_*
             dist/checksums.txt
