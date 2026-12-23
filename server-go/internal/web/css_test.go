@@ -448,3 +448,110 @@ func TestTheDimTierDidNotComeBack(t *testing.T) {
 		}
 	}
 }
+
+// TestInkOnTheBrandIsReadable is the mirror of TestBrandTextIsReadable: that
+// one guards the brand colour used as ink on a neutral surface, this one guards
+// the ink used on the brand colour as a background. White there measured 2,15
+// on the light theme and 1,67 on the dark one, worse on dark because the amber
+// is lighter, and those were the buttons that create a user, mint a token, test
+// the connection and switch a charger on (#348).
+//
+// The background is not flat: bg-brand-gradient sweeps from the accent to a 72 %
+// mix of it with black, so the ink has to clear AA at BOTH ends, and bg-brand
+// paints the accent alone. Three backgrounds per theme.
+func TestInkOnTheBrandIsReadable(t *testing.T) {
+	css, err := os.ReadFile(filepath.Join("assets", "css", "app.css"))
+	if err != nil {
+		t.Fatalf("hoja fuente: %v", err)
+	}
+	sheet := string(css)
+
+	// Declaration order: light first, dark second.
+	rgbTok := func(name string, nth int) [3]float64 {
+		re := regexp.MustCompile(`--` + name + `:\s*(\d+)\s+(\d+)\s+(\d+)`)
+		all := re.FindAllStringSubmatch(sheet, -1)
+		if len(all) <= nth {
+			t.Fatalf("--%s: esperaba al menos %d declaraciones, hay %d", name, nth+1, len(all))
+		}
+		var out [3]float64
+		for i := 0; i < 3; i++ {
+			n, convErr := strconv.Atoi(all[nth][i+1])
+			if convErr != nil {
+				t.Fatalf("--%s: %v", name, convErr)
+			}
+			out[i] = float64(n)
+		}
+		return out
+	}
+
+	// color-mix(in srgb, <accent> 72%, #000): the far end of the gradient, and
+	// the darkest point the ink has to sit on.
+	mixBlack := func(c [3]float64, pct float64) [3]float64 {
+		var out [3]float64
+		for i := range c {
+			out[i] = math.Round(c[i] * pct / 100)
+		}
+		return out
+	}
+
+	white := [3]float64{255, 255, 255}
+	for _, c := range []struct {
+		theme string
+		nth   int
+	}{{"claro", 0}, {"oscuro", 1}} {
+		accent := rgbTok("accent-rgb", c.nth)
+		ink := rgbTok("on-brand-rgb", c.nth)
+		backdrops := map[string][3]float64{
+			"bg-brand (plano)":            accent,
+			"bg-brand-gradient (inicio)":  accent,
+			"bg-brand-gradient (extremo)": mixBlack(accent, 72),
+		}
+		for name, bg := range backdrops {
+			if got := contrastRatio(ink, bg); got < 4.5 {
+				t.Errorf("tema %s, %s: la tinta de marca da %.2f, por debajo del 4,5 de AA", c.theme, name, got)
+			}
+			// And the reason the token exists: white does not clear it. If this
+			// ever stops being true the amber changed, and the token should be
+			// revisited rather than silently kept.
+			if got := contrastRatio(white, bg); got >= 4.5 {
+				t.Errorf("tema %s, %s: el blanco ya daría %.2f; revisa si hace falta --on-brand-rgb", c.theme, name, got)
+			}
+		}
+	}
+}
+
+// TestNothingPaintsWhiteOnTheBrand is the regression guard for the same bug.
+// The ink token only helps where it is actually used, and the offending class
+// pair was spread over 25 places in templates plus one class string built in
+// Go, so a new primary button copied from an old one would bring the 1,67 back
+// without failing anything.
+func TestNothingPaintsWhiteOnTheBrand(t *testing.T) {
+	var files []string
+	for _, pat := range []string{"*.templ", "*.go", "assets/js/*.js"} {
+		found, err := filepath.Glob(pat)
+		if err != nil {
+			t.Fatalf("glob %s: %v", pat, err)
+		}
+		files = append(files, found...)
+	}
+	if len(files) == 0 {
+		t.Fatal("no se encontró ningún fichero que revisar")
+	}
+	// bg-brand but not bg-brand-soft or bg-brand/10: those are translucent
+	// washes under normal text, not the solid amber.
+	onBrand := regexp.MustCompile(`bg-brand(-gradient)?(?:[^-/\w]|$)`)
+	for _, f := range files {
+		if strings.HasSuffix(f, "_templ.go") || strings.HasSuffix(f, "css_test.go") {
+			continue // generated from the templates, and this file quotes the classes on purpose
+		}
+		body, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		for i, line := range strings.Split(string(body), "\n") {
+			if strings.Contains(line, "text-white") && onBrand.MatchString(line) {
+				t.Errorf("%s:%d pinta letra blanca sobre el ámbar de marca (1,67 en oscuro): la tinta legible es text-on-brand", f, i+1)
+			}
+		}
+	}
+}

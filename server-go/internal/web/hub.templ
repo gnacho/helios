@@ -29,7 +29,7 @@ templ HubPage(v hubView) {
 					@iconLayoutGrid("h-8 w-8 text-faint")
 					<p class="text-sm text-muted">{ T(v.Lang, "hub.empty") }</p>
 					if v.IsAdmin {
-						<a href="/hub/sites" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white">
+						<a href="/hub/sites" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-on-brand">
 							{ T(v.Lang, "hub.create") }
 						</a>
 					}
@@ -358,7 +358,7 @@ templ HubSitesPage(v hubView) {
 							{ T(v.Lang, "hub.enabled") }
 						</label>
 						<div class="flex items-end justify-end gap-2">
-							<button type="submit" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white">{ T(v.Lang, "hub.save") }</button>
+							<button type="submit" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-on-brand">{ T(v.Lang, "hub.save") }</button>
 						</div>
 					</form>
 					if s.IsPush() {
@@ -423,7 +423,7 @@ templ HubSitesPage(v hubView) {
 						{ T(v.Lang, "hub.enabled") }
 					</label>
 					<div class="flex items-end justify-end">
-						<button type="submit" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white">{ T(v.Lang, "hub.create") }</button>
+						<button type="submit" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-on-brand">{ T(v.Lang, "hub.create") }</button>
 					</div>
 				</form>
 				<p class="text-xs text-faint">{ T(v.Lang, "hub.tokenHint") }</p>
