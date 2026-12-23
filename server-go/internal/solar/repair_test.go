@@ -138,17 +138,18 @@ func TestRepairHistoryZerosKeepsAMeasuredZero(t *testing.T) {
 	if rep.Columns["grid_export_kwh"] != 0 {
 		t.Errorf("la reparación tocó grid_export_kwh en %d días", rep.Columns["grid_export_kwh"])
 	}
-	// Y el consumo de ese día NO se vacía, por una razón distinta y que conviene
-	// dejar escrita: con un contador de vertido presente el balance pasa a ser
-	// derivable, así que el consumo ya tiene fuente. Lo que hay en disco es un
-	// cero que no cuadra con esa derivación, y la reparación tampoco lo
-	// reescribe: solo pasa ceros a NULL, nunca cambia una cifra. La
-	// discrepancia se cuenta para que salga en el registro.
-	if row.ConsumptionKwh == nil {
-		t.Error("consumption_kwh pasó a NULL: con vertido medido el consumo es derivable")
+	// El consumo de ese día, en cambio, SÍ se vacía. Este test decía lo
+	// contrario ("con vertido medido el consumo es derivable") y esa era
+	// exactamente la trampa de #368: la importación y la batería están
+	// configuradas y no tienen estadística, así que el balance tiene huecos, y
+	// leerlos como 0 daba "consumo = producción" y convertía el cero viejo en
+	// una discrepancia intocable. Con el balance incompleto no hay fuente, y el
+	// cero escrito por falta de ella es lo que la reparación existe para quitar.
+	if row.ConsumptionKwh != nil {
+		t.Errorf("consumption_kwh = %v: con importación y batería sin datos el balance no da consumo", *row.ConsumptionKwh)
 	}
-	if rep.Disagreements == 0 {
-		t.Error("la discrepancia entre el 0 guardado y el consumo derivado tiene que contarse")
+	if rep.Columns["consumption_kwh"] == 0 {
+		t.Error("la reparación tenía que vaciar el consumo de los días con balance incompleto")
 	}
 }
 
@@ -325,6 +326,30 @@ func TestMaybeRepairHistoryZerosRunsOnce(t *testing.T) {
 	row, _ := d.DailyRowByDate(dates[len(dates)/2])
 	if row.ConsumptionKwh == nil {
 		t.Fatal("la segunda pasada escribió")
+	}
+}
+
+// An installation that ran the first pass (#358) kept the zeros of the days
+// whose balance was incomplete, because the recomputation of the time derived a
+// consumption for them (#368). The mark of that first pass must not stop the
+// corrected one from running.
+func TestTheRepairRunsAgainWhereTheFirstPassAlreadyRan(t *testing.T) {
+	d := testDB(t)
+	s := New(install.NewStore(), d)
+	f := newCounting()
+	stats, dates := productionOnlyStats(40)
+	f.stats = stats
+	storeAsBeforeTheFix(t, d, dates)
+	if err := d.KVSet("history:zeros-repaired", "1.11.0"); err != nil {
+		t.Fatalf("marca de la primera pasada: %v", err)
+	}
+
+	ran, rep, err := s.MaybeRepairHistoryZeros(f, "1.11.1")
+	if err != nil {
+		t.Fatalf("reparación: %v", err)
+	}
+	if !ran || rep.Columns["consumption_kwh"] == 0 {
+		t.Fatalf("con la marca vieja tenía que volver a pasar y vaciar el consumo: ran=%v %s", ran, rep)
 	}
 }
 

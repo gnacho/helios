@@ -224,7 +224,14 @@ func (s *Solar) RepairHistoryZeros(haReader HAReader) (ZeroRepairReport, error) 
 // repairedZerosKey marks the repair as done so it does not re-run on every
 // start. It stores the version that ran it, which is also the answer to "did
 // this installation get the fix".
-const repairedZerosKey = "history:zeros-repaired"
+//
+// The key is versioned by the change to the recomputation, not by release. The
+// first pass (#358) ran with a recomputation that turned an incomplete balance
+// into a consumption, so it counted the zeros written on those days as
+// disagreements and left them in place (#368). A new key makes installations
+// that already ran it run once more with the corrected recomputation; the old
+// key stays in kv as the record of the first pass.
+const repairedZerosKey = "history:zeros-repaired:368"
 
 // MaybeRepairHistoryZeros runs the repair once per installation. An abort is
 // not recorded: if the statistics were not reachable this time they may be the

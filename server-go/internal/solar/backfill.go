@@ -365,7 +365,7 @@ func (s *Solar) computeDailyRows(haReader HAReader, start time.Time) ([]db.Daily
 		// counters (grid, battery). Production alone is not enough: without the
 		// export it would overestimate, so a day with only production has no
 		// consumption source and is stored as NULL.
-		hasBalance := hasGridImport || hasGridExport || hasBatCharge || hasBatDischarge
+		hasBalance := balanceComplete(srcs, mapping, f)
 		hasConsumptionSource := hasConsumption || hasBalance
 
 		medidores := f["consumption"]
@@ -373,11 +373,15 @@ func (s *Solar) computeDailyRows(haReader HAReader, start time.Time) ([]db.Daily
 		consumptionCap := install.CapOrDefault(t.Energy.ConsumptionCap, install.DefaultCapConsumption)
 		consumption := 0.0
 		switch {
-		case hasConsumption:
+		case hasConsumption && hasBalance:
 			// The consumption cap comes from config, like the rest of the
 			// sources: it used to be hardcoded to 100 kWh/day and a house with a
 			// heat pump and a car blows past that without anything unusual.
 			consumption = math.Min(consumptionCap, math.Max(medidores, derived))
+		case hasConsumption:
+			// The meters are a measurement; a balance with holes is not, and
+			// taking the larger of the two would let the hole win (#368).
+			consumption = math.Min(consumptionCap, medidores)
 		case hasBalance:
 			// No meters but a derivable balance (grid and battery known): the
 			// consumption is derived instead of thrown away (the #298 bug).
@@ -522,4 +526,49 @@ func nilUnless(ok bool, v float64) *float64 {
 		return nil
 	}
 	return fptr(v)
+}
+
+// balanceTerms are the daily counters that enter the derived consumption,
+// besides the inverters.
+var balanceTerms = []string{"gridImport", "gridExport", "batCharge", "batDischarge"}
+
+// balanceComplete says whether a day's energy balance can stand for its
+// consumption: production that day, at least one balance counter configured,
+// and every configured balance counter present that day.
+//
+// A term that is not configured is a real 0 (no battery, nothing charged) and
+// keeps #298 working. A term that is configured and has no statistic that day
+// is not a 0, it is an unknown: reading it as 0 turned "battery charge 0, grid
+// unknown" into "consumption = production" and stored it as measured (#368).
+//
+// Inverters only need production to exist, not every one of them: production
+// is the sum of the inverters present everywhere in the app, and an inverter
+// installed later was a real 0 before it existed, not a hole.
+func balanceComplete(srcs install.DeepSources, mapping map[string]string, f map[string]float64) bool {
+	configured := 0
+	for _, k := range balanceTerms {
+		if _, ok := srcs[k]; !ok {
+			continue
+		}
+		configured++
+		if _, ok := f[k]; !ok {
+			return false
+		}
+	}
+	if configured == 0 {
+		return false
+	}
+	for k := range srcs {
+		if !isInvField(k) {
+			continue
+		}
+		col := mapping[k]
+		if col == "" {
+			col = k
+		}
+		if _, ok := f[col]; ok {
+			return true
+		}
+	}
+	return false
 }
