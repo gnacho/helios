@@ -294,7 +294,7 @@ templ chgHero(v chargerView, s *chgSingleView) {
 							data-attr:title={ s.TitleExpr }
 							data-attr:class={ s.ClassExpr }
 							title={ s.PowerTitle }
-							class={ "inline-flex h-12 w-full shrink-0 items-center justify-center sm:h-[60px] sm:w-[157px] gap-2 rounded-2xl px-2 text-sm font-semibold transition-colors disabled:opacity-50", templ.KV("bg-emerald-500/12 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400", s.PowerOn), templ.KV("bg-brand text-white hover:opacity-90", !s.PowerOn) }
+							class={ "inline-flex h-12 w-full shrink-0 items-center justify-center sm:h-[60px] sm:w-[157px] gap-2 rounded-2xl px-2 text-sm font-semibold transition-colors disabled:opacity-50", templ.KV("bg-emerald-500/12 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400", s.PowerOn), templ.KV("bg-brand text-on-brand hover:opacity-90", !s.PowerOn) }
 						>
 							<span data-show="$ui.pending == ''">@iconPower("h-5 w-5 shrink-0")</span>
 							<span data-show="$ui.pending == ''" data-text={ s.LabelExpr }>{ s.PowerLabel }</span>
@@ -307,7 +307,7 @@ templ chgHero(v chargerView, s *chgSingleView) {
 							disabled
 							aria-pressed="false"
 							title={ s.PowerTitle }
-							class="inline-flex h-12 w-full shrink-0 items-center justify-center sm:h-[60px] sm:w-[157px] gap-2 rounded-2xl bg-brand px-2 text-sm font-semibold text-white opacity-50"
+							class="inline-flex h-12 w-full shrink-0 items-center justify-center sm:h-[60px] sm:w-[157px] gap-2 rounded-2xl bg-brand px-2 text-sm font-semibold text-on-brand opacity-50"
 						>
 							@iconPower("h-5 w-5 shrink-0")
 							{ s.PowerLabel }
@@ -346,7 +346,7 @@ templ chgHero(v chargerView, s *chgSingleView) {
 									data-on:click={ s.ScheduleClick }
 									data-indicator="$ui.busy"
 									data-attr:disabled="$ui.busy"
-									class="col-span-3 inline-flex h-11 w-full shrink-0 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 sm:col-span-1 sm:w-auto"
+									class="col-span-3 inline-flex h-11 w-full shrink-0 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand transition-opacity hover:opacity-90 disabled:opacity-50 sm:col-span-1 sm:w-auto"
 								>
 									{ s.ScheduleLabel }
 								</button>

@@ -1,4 +1,9 @@
 @import "tailwindcss" source("../../../..");
+/* Los tests NO son marcado. css_test.go cita nombres de clase en comentarios y
+ * en expresiones regulares (es justo lo que comprueba), y el escaneo los tomaba
+ * por uso real: al escribir el guardian de #348 aparecio una regla
+ * `.bg-brand-soft` en el CSS servido solo porque un comentario la nombraba. */
+@source not "../../**/*_test.go";
 @import "./vendor/tw-animate.css";
 
 @custom-variant dark (&:is(.dark *));
@@ -25,6 +30,12 @@
    * tiene su propio tono: en claro un ambar tostado, en oscuro el mismo de
    * siempre, que ahi ya daba 11,62. */
   --color-brand-ink: rgb(var(--brand-ink-rgb));
+  /* Y la operacion inversa: cuando el ambar es el FONDO (boton primario, con
+   * degradado o plano), el blanco encima daba 2,15 en claro y 1,67 en oscuro,
+   * peor cuanto mas claro es el ambar. La marca no se toca: lo que cambia es la
+   * tinta. Este casi negro da 4,73 en el peor punto del degradado claro y 5,95
+   * en el oscuro, y 8,79 / 11,31 sobre el ambar plano. */
+  --color-on-brand: rgb(var(--on-brand-rgb));
   --color-ok: rgb(var(--ok-rgb));
   --color-warn: rgb(var(--warn-rgb));
   --color-danger: rgb(var(--danger-rgb));
@@ -142,6 +153,7 @@
     --text-muted-rgb: 91 107 132; /* igualado al secundario: ver el bloque de --text-faint */
     --accent-rgb: 245 158 11; /* ámbar marca Helios */
     --brand-ink-rgb: 168 73 10; /* ámbar tostado: 5,36 sobre el fondo, 5,12 sobre la superficie elevada del menú, 5,80 sobre tarjeta */
+    --on-brand-rgb: 23 16 3; /* letra sobre el ámbar: 8,79 sobre el plano, 4,73 en el peor punto del degradado */
     --ok-rgb: 16 185 129;
     --warn-rgb: 217 119 6;
     --danger-rgb: 244 63 94;
@@ -217,6 +229,7 @@
     --text-muted-rgb: 147 161 184; /* igualado al secundario: ver el bloque de --text-faint */
     --accent-rgb: 251 191 36;
     --brand-ink-rgb: 251 191 36; /* sobre el fondo oscuro ya da 11,62: el mismo ámbar */
+    --on-brand-rgb: 23 16 3; /* no se invierte con el tema: el fondo es ámbar en los dos, y aquí da aún más, 11,31 y 5,95 */
     --ok-rgb: 52 211 153;
     --warn-rgb: 251 191 36;
     --danger-rgb: 251 113 133;

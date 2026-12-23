@@ -60,7 +60,7 @@ func ampRange(min, max float64, step *float64) []float64 {
 // Los mismos literales aparecen en charger.templ (Tailwind los ve alli).
 const (
 	chgPowerOnClass  = "inline-flex h-12 w-full shrink-0 items-center justify-center sm:h-[60px] sm:w-[157px] gap-2 rounded-2xl px-2 text-sm font-semibold transition-colors disabled:opacity-50 bg-emerald-500/12 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
-	chgPowerOffClass = "inline-flex h-12 w-full shrink-0 items-center justify-center sm:h-[60px] sm:w-[157px] gap-2 rounded-2xl px-2 text-sm font-semibold transition-colors disabled:opacity-50 bg-brand text-white hover:opacity-90"
+	chgPowerOffClass = "inline-flex h-12 w-full shrink-0 items-center justify-center sm:h-[60px] sm:w-[157px] gap-2 rounded-2xl px-2 text-sm font-semibold transition-colors disabled:opacity-50 bg-brand text-on-brand hover:opacity-90"
 )
 
 // jsQuote escapes a label so it can live inside a single-quoted JS string in a
