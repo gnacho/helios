@@ -22,7 +22,7 @@ templ ajustesHub(v ajustesView) {
 				<h2 class="text-base font-semibold text-app">{ T(v.Lang, "hub.sitesTitle") }</h2>
 				<p class="text-sm text-muted">{ T(v.Lang, "hub.sitesSubtitle") }</p>
 			</div>
-			<a href="/hub/sites" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white">{ T(v.Lang, "hub.manage") }</a>
+			<a href="/hub/sites" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-on-brand">{ T(v.Lang, "hub.manage") }</a>
 		</div>
 	</section>
 }
@@ -361,7 +361,7 @@ templ ajustesThemeOption(v ajustesView, theme string) {
 				}
 				<span data-class={ themeLabelClassExpr(theme) } class={ "text-xs font-medium", templ.KV("text-brand-ink", active), templ.KV("text-muted", !active) }>{ label }</span>
 			</div>
-			<span data-show={ themeActiveExpr(theme) } class={ "absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white", templ.KV("hidden", !active) }>
+			<span data-show={ themeActiveExpr(theme) } class={ "absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-on-brand", templ.KV("hidden", !active) }>
 				@iconCheck("h-3 w-3")
 			</span>
 		</button>
@@ -428,7 +428,7 @@ templ ajustesConnection(v ajustesView) {
 					type="button"
 					data-on:click="$connTested = true; @get('/api/solar/live')"
 					data-indicator="$bydBusy"
-					class="inline-flex h-9 items-center gap-2 rounded-full bg-brand-gradient px-5 text-[13px] font-semibold text-white shadow-md transition-all hover:scale-[1.03] active:scale-95 disabled:opacity-70"
+					class="inline-flex h-9 items-center gap-2 rounded-full bg-brand-gradient px-5 text-[13px] font-semibold text-on-brand shadow-md transition-all hover:scale-[1.03] active:scale-95 disabled:opacity-70"
 				>
 					{ T(v.Lang, "ajustes.connection.test") }
 				</button>
@@ -621,7 +621,7 @@ templ topologyEditor(v ajustesView) {
 					@ajField(T(v.Lang, "ajustes.topology.weatherTemp"), "env.weatherTemp", v.Topo.WeatherTemp, "sensor.outdoor_temperature")
 				</div>
 			</fieldset>
-			<button type="submit" class="inline-flex h-9 items-center gap-2 self-start rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-90">
+			<button type="submit" class="inline-flex h-9 items-center gap-2 self-start rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-on-brand transition-opacity hover:opacity-90">
 				@iconSave("h-4 w-4")
 				{ T(v.Lang, "ajustes.topology.save") }
 			</button>
@@ -752,7 +752,7 @@ templ ajustesExtensions(v ajustesView) {
 							@ajChargerFields(v, c)
 						</div>
 					}
-					<button type="submit" class="inline-flex h-9 w-fit items-center gap-2 rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-90">
+					<button type="submit" class="inline-flex h-9 w-fit items-center gap-2 rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-on-brand transition-opacity hover:opacity-90">
 						{ T(v.Lang, "ajustes.extensions.save") }
 					</button>
 				</div>
@@ -767,7 +767,7 @@ templ ajustesExtensions(v ajustesView) {
 						}
 					</div>
 				</div>
-				<button type="submit" class="inline-flex h-9 w-fit items-center gap-2 rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-90">
+				<button type="submit" class="inline-flex h-9 w-fit items-center gap-2 rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-on-brand transition-opacity hover:opacity-90">
 					{ T(v.Lang, "ajustes.extensions.save") }
 				</button>
 			</div>
@@ -890,7 +890,7 @@ templ ajustesProfile(v ajustesView) {
 						<input type="hidden" name="email" value={ v.Email }/>
 						<input type="hidden" name="language" value={ v.ProfileLang }/>
 						<input type="text" name="display_name" value={ v.DisplayName } placeholder={ v.Username } aria-label={ T(v.Lang, "ajustes.profile.displayName") } autofocus class="h-9 w-[160px] rounded-xl border border-app bg-surface-2 px-3 text-sm text-app outline-none focus:border-brand"/>
-						<button type="submit" aria-label={ T(v.Lang, "common.save") } title={ T(v.Lang, "common.save") } class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white transition-opacity hover:opacity-90">
+						<button type="submit" aria-label={ T(v.Lang, "common.save") } title={ T(v.Lang, "common.save") } class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-on-brand transition-opacity hover:opacity-90">
 							@iconCheck("h-4 w-4")
 						</button>
 						<label for="perfil-name" title={ T(v.Lang, "common.cancel") } aria-label={ T(v.Lang, "common.cancel") } class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-app bg-surface-2 text-muted transition-colors hover:bg-surface hover:text-app">
@@ -910,7 +910,7 @@ templ ajustesProfile(v ajustesView) {
 						<input type="hidden" name="display_name" value={ v.DisplayName }/>
 						<input type="hidden" name="language" value={ v.ProfileLang }/>
 						<input type="email" name="email" value={ v.Email } placeholder={ T(v.Lang, "ajustes.profile.emailPlaceholder") } aria-label={ T(v.Lang, "ajustes.profile.email") } autofocus class="h-9 w-[200px] rounded-xl border border-app bg-surface-2 px-3 text-sm text-app outline-none focus:border-brand"/>
-						<button type="submit" aria-label={ T(v.Lang, "common.save") } title={ T(v.Lang, "common.save") } class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white transition-opacity hover:opacity-90">
+						<button type="submit" aria-label={ T(v.Lang, "common.save") } title={ T(v.Lang, "common.save") } class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-on-brand transition-opacity hover:opacity-90">
 							@iconCheck("h-4 w-4")
 						</button>
 						<label for="perfil-mail" title={ T(v.Lang, "common.cancel") } aria-label={ T(v.Lang, "common.cancel") } class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-app bg-surface-2 text-muted transition-colors hover:bg-surface hover:text-app">
@@ -979,7 +979,7 @@ templ ajustesProfile(v ajustesView) {
 						<input type="password" name="password" autoComplete="new-password" placeholder={ T(v.Lang, "ajustes.security.new") } class="h-9 rounded-xl border border-app bg-surface-2 px-3 text-sm text-app outline-none focus:border-brand"/>
 						<input type="password" name="confirm" autoComplete="new-password" placeholder={ T(v.Lang, "ajustes.security.confirm") } class="h-9 rounded-xl border border-app bg-surface-2 px-3 text-sm text-app outline-none focus:border-brand"/>
 					</div>
-					<button type="submit" class="bg-brand-gradient inline-flex h-9 self-start items-center rounded-lg px-4 text-sm font-semibold text-white hover:opacity-90">
+					<button type="submit" class="bg-brand-gradient inline-flex h-9 self-start items-center rounded-lg px-4 text-sm font-semibold text-on-brand hover:opacity-90">
 						{ T(v.Lang, "ajustes.security.submit") }
 					</button>
 				</form>
@@ -1073,7 +1073,7 @@ templ ajustesTokens(v ajustesView) {
 					{ T(v.Lang, "ajustes.tokens.scopeWrite") }
 				</label>
 			</div>
-			<button type="submit" class="bg-brand-gradient inline-flex h-9 items-center self-start rounded-lg px-4 text-sm font-semibold text-white hover:opacity-90">
+			<button type="submit" class="bg-brand-gradient inline-flex h-9 items-center self-start rounded-lg px-4 text-sm font-semibold text-on-brand hover:opacity-90">
 				{ T(v.Lang, "ajustes.tokens.create") }
 			</button>
 		</form>
@@ -1224,7 +1224,7 @@ templ ajustesUpdateConfirm(v ajustesView) {
 				data-on:click="$running = true; $confirm = false; @post('/api/update/apply')"
 				data-on:fetch-error="$running = false; $confirm = true"
 				data-attr:disabled="!$ack"
-				class="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+				class="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-on-brand transition-opacity hover:opacity-90 disabled:opacity-50"
 			>
 				@iconCloudDownload("h-4 w-4")
 				{ T(v.Lang, "update.dialog.start") }
@@ -1329,7 +1329,7 @@ templ ajustesUsers(v ajustesView) {
 							</select>
 						}
 						<input type="password" name="password" autoComplete="new-password" placeholder={ T(v.Lang, "admin.users.newPassword") } class="h-8 w-36 rounded-lg border border-app bg-surface-2 px-2 text-xs text-app outline-none focus:border-brand"/>
-						<button type="submit" title={ T(v.Lang, "common.save") } class="inline-flex h-8 items-center gap-1 rounded-lg bg-brand-gradient px-3 text-xs font-semibold text-white hover:opacity-90">
+						<button type="submit" title={ T(v.Lang, "common.save") } class="inline-flex h-8 items-center gap-1 rounded-lg bg-brand-gradient px-3 text-xs font-semibold text-on-brand hover:opacity-90">
 							@iconSave("h-3.5 w-3.5")
 						</button>
 					</form>
@@ -1357,7 +1357,7 @@ templ ajustesUsers(v ajustesView) {
 					{{ roleOpts := []ajOption{{Value: "user", Label: T(v.Lang, "admin.users.roleUser")}, {Value: "admin", Label: T(v.Lang, "admin.users.roleAdmin")}} }}
 					@ajSelect(T(v.Lang, "admin.users.role"), "role", "user", roleOpts)
 				</div>
-				<button type="submit" class="bg-brand-gradient inline-flex h-9 items-center justify-center gap-2 self-start rounded-full px-5 text-sm font-semibold text-white hover:opacity-90">
+				<button type="submit" class="bg-brand-gradient inline-flex h-9 items-center justify-center gap-2 self-start rounded-full px-5 text-sm font-semibold text-on-brand hover:opacity-90">
 					@iconUserPlus("h-4 w-4")
 					{ T(v.Lang, "admin.users.create") }
 				</button>
@@ -1419,7 +1419,7 @@ templ ajustesPrices(v ajustesView) {
 				@ajPriceField(v, "co2_factor", T(v.Lang, "ajustes.prices.co2"), v.Co2Factor, "kg/kWh")
 			</div>
 			<div class="flex flex-wrap items-center gap-3">
-				<button type="submit" class="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-90">
+				<button type="submit" class="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-on-brand transition-opacity hover:opacity-90">
 					{ T(v.Lang, "common.save") }
 				</button>
 				<p class="text-xs text-faint">{ T(v.Lang, "ajustes.prices.note") }</p>

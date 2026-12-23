@@ -31,7 +31,7 @@ templ HubSiteErrorPage(v hubSiteErrorView) {
 				<div class="mt-5 flex flex-wrap items-center justify-center gap-2">
 					if v.RetryHref != "" {
 						<a
-							class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white"
+							class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand"
 							href={ templ.URL(v.RetryHref) }
 						>
 							@iconRefreshCw("h-4 w-4")
