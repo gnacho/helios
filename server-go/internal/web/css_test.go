@@ -555,3 +555,116 @@ func TestNothingPaintsWhiteOnTheBrand(t *testing.T) {
 		}
 	}
 }
+
+// hexToRGB reads a #RRGGBB literal of the palette.
+func hexToRGB(t *testing.T, h string) [3]float64 {
+	t.Helper()
+	h = strings.TrimPrefix(h, "#")
+	if len(h) != 6 {
+		t.Fatalf("hex %q", h)
+	}
+	var out [3]float64
+	for i := 0; i < 3; i++ {
+		n, err := strconv.ParseInt(h[i*2:i*2+2], 16, 0)
+		if err != nil {
+			t.Fatalf("hex %q: %v", h, err)
+		}
+		out[i] = float64(n)
+	}
+	return out
+}
+
+// The series palette paints strokes and fills, and it was also being used for
+// text without anyone measuring it for that job: sky at 2,77 carried the
+// inverter's own instantaneous figure, cyan at 2,43 the exported kWh and amber
+// at 1,97 the link to the comparison (#348). A colour that reads as a 3 px line
+// does not read as 11 px type, which is why WCAG measures graphical objects and
+// text with different yardsticks.
+//
+// app.css now declares a --ct-* next to every --c-*: same hue, same chroma,
+// dark enough to carry a word. This demands that every one of them clears AA
+// against the three light backgrounds it can land on, so adding a series
+// without its ink, or lightening an existing one, fails here instead of in the
+// browser.
+func TestEverySeriesInkIsReadable(t *testing.T) {
+	css, err := os.ReadFile(filepath.Join("assets", "css", "app.css"))
+	if err != nil {
+		t.Fatalf("hoja fuente: %v", err)
+	}
+	sheet := string(css)
+
+	// The light block declares the hex literals; the dark one points its ink
+	// back at the series, because there the series already is its own ink.
+	series := regexp.MustCompile(`--c-([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})`)
+	ink := regexp.MustCompile(`--ct-([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})`)
+
+	light := map[string]string{}
+	for _, m := range series.FindAllStringSubmatch(sheet, -1) {
+		if _, seen := light[m[1]]; !seen {
+			light[m[1]] = m[2] // first declaration is the light theme
+		}
+	}
+	inks := map[string]string{}
+	for _, m := range ink.FindAllStringSubmatch(sheet, -1) {
+		if _, seen := inks[m[1]]; !seen {
+			inks[m[1]] = m[2]
+		}
+	}
+	if len(light) == 0 {
+		t.Fatal("no encontré ninguna serie --c-*")
+	}
+
+	white := [3]float64{255, 255, 255}
+	page := [3]float64{244, 246, 250}
+	for name, hex := range light {
+		inkHex, ok := inks[name]
+		if !ok {
+			t.Errorf("la serie --c-%s no tiene tinta --ct-%s: si alguna vez lleva texto, lo llevará en el tono del trazo", name, name)
+			continue
+		}
+		c := hexToRGB(t, inkHex)
+		base := hexToRGB(t, hex)
+		// Its own 12% chip, which is the darkest surface the ink sits on.
+		var chip [3]float64
+		for i := range base {
+			chip[i] = math.Round(base[i]*0.12 + white[i]*0.88)
+		}
+		for _, bg := range []struct {
+			name string
+			rgb  [3]float64
+		}{{"tarjeta blanca", white}, {"fondo de página", page}, {"su propia píldora al 12 %", chip}} {
+			if r := contrastRatio(c, bg.rgb); r < 4.5 {
+				t.Errorf("--ct-%s sobre %s: %.2f < 4,5", name, bg.name, r)
+			}
+		}
+		// An ink equal to its series is the bug this prevents.
+		if strings.EqualFold(inkHex, hex) {
+			t.Errorf("--ct-%s es el mismo color que --c-%s: no es una tinta, es el trazo", name, name)
+		}
+	}
+}
+
+// The point of the ink is that the series stops painting text, so a template
+// that writes "color: " straight from the palette is the regression. Anything
+// that paints a stroke, a fill or a background keeps using the series.
+func TestNoTemplatePaintsTextWithARawSeries(t *testing.T) {
+	files, err := filepath.Glob("*.templ")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("plantillas: %v (%d)", err, len(files))
+	}
+	// "color: " + <something>, with the ink wrapper absent.
+	paints := regexp.MustCompile(`"(?:; )?color: " \+ (?:colorInk\()?`)
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			for _, m := range paints.FindAllString(line, -1) {
+				if !strings.HasSuffix(m, "colorInk(") {
+					t.Errorf("%s:%d pinta texto con un color de serie sin pasar por colorInk: un trazo legible no es letra legible (#348)", f, i+1)
+				}
+			}
+		}
+	}
+}

@@ -11,7 +11,7 @@ templ flowCard(d dashboardView, f flowModel) {
 		<div class="mb-2 flex items-center justify-between">
 			<h2 class="text-[15px] font-semibold text-app">{ T(d.Lang, "dashboard.flowTitle") }</h2>
 			if d.LiveConnected {
-				<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-600 dark:text-emerald-400">
+				<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-700 dark:text-emerald-400">
 					<span class="relative flex h-1.5 w-1.5">
 						<span class="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-500 opacity-60"></span>
 						<span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
@@ -19,7 +19,7 @@ templ flowCard(d dashboardView, f flowModel) {
 					{ T(d.Lang, "dashboard.live") }
 				</span>
 			} else {
-				<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-600 dark:text-amber-400">
+				<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-700 dark:text-amber-400">
 					<span class="relative flex h-1.5 w-1.5">
 						<span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-500"></span>
 					</span>
@@ -219,7 +219,7 @@ templ inverterCardsRow(d dashboardView) {
 templ inverterCard(d dashboardView, inv invCardModel, index int) {
 	<a href={ templ.URL(d.SiteBase + "/inversores?inv=" + inv.Key) } class="helios-card group w-full p-5 text-left shadow-card transition-transform hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98] dark:shadow-card-dark">
 		<div class="flex items-center gap-3">
-			<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={ "background-color: " + colorSoft(inv.Color) + "; color: " + inv.Color }>
+			<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={ "background-color: " + colorSoft(inv.Color) + "; color: " + colorInk(inv.Color) }>
 				@iconZap("h-[18px] w-[18px]")
 			</span>
 			<div class="min-w-0 flex-1">
@@ -232,7 +232,7 @@ templ inverterCard(d dashboardView, inv invCardModel, index int) {
 		</div>
 		<div class="mt-4 flex items-end justify-between gap-4">
 			<div>
-				<p class="font-display text-2xl font-semibold tracking-[-0.01em]" style={ "color: " + inv.Color } aria-live="off">
+				<p class="font-display text-2xl font-semibold tracking-[-0.01em]" style={ "color: " + colorInk(inv.Color) } aria-live="off">
 					@animNumLive("inv"+inv.Key+"Now", inv.NowKw, 2, d.Lang, "$inv."+inv.Key+".nowKw")
 					<span class="ml-1 text-[0.6em] font-medium text-faint">kW</span>
 				</p>
@@ -255,7 +255,7 @@ templ inverterCard(d dashboardView, inv invCardModel, index int) {
 		<div class="mt-4">
 			<div class="flex items-center justify-between text-[11px] font-medium text-faint">
 				<span>{ T(d.Lang, "inverter.shareToday") }</span>
-				<span class="font-semibold" style={ "color: " + inv.Color }><span data-text={ "$inv." + inv.Key + ".shareText" }>{ inv.ShareText }</span> %</span>
+				<span class="font-semibold" style={ "color: " + colorInk(inv.Color) }><span data-text={ "$inv." + inv.Key + ".shareText" }>{ inv.ShareText }</span> %</span>
 			</div>
 			<div class="mt-1 h-1 w-full overflow-hidden rounded-full bg-surface-2">
 				<div data-style-width={ "$inv." + inv.Key + ".sharePct + '%'" } class="anim-share h-full rounded-full" style={ "width: " + fmtInt(d.Lang, inv.SharePct) + "%; background-color: " + inv.Color }></div>

@@ -121,8 +121,10 @@ func TestDashboardSignals(t *testing.T) {
 	if live["gridExporting"] != true || live["gridStatus"] != "Vertiendo" {
 		t.Fatalf("grid estado = %v / %v", live["gridExporting"], live["gridStatus"])
 	}
-	if live["gridColor"] != pal.RedVertido {
-		t.Fatalf("gridColor = %v", live["gridColor"])
+	// The signal paints text, so it carries the ink of the series and not the
+	// stroke colour (#348).
+	if live["gridInk"] != colorInk(pal.RedVertido) {
+		t.Fatalf("gridInk = %v", live["gridInk"])
 	}
 	if live["batteryStatus"] != "Descargando" {
 		t.Fatalf("batteryStatus = %v", live["batteryStatus"])

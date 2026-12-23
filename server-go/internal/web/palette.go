@@ -41,3 +41,18 @@ func InverterColor(key string, p Palette, index int) string {
 func colorSoft(c string) string {
 	return "color-mix(in srgb, " + c + " 12%, transparent)"
 }
+
+// colorInk is the same series in the variant meant to carry text. A colour that
+// reads as a 3 px stroke does not read as 11 px type (#348), so app.css defines
+// a --ct-* next to every --c-*: same hue, same chroma, dark enough to clear AA
+// on the card, the page and its own 12% chip. Rewriting the variable name keeps
+// the mapping in one place and covers the cyclic --c-invN of the extra
+// inverters without a second table. Anything that is not a series variable is
+// returned untouched, so a literal hex from the install config still works.
+func colorInk(c string) string {
+	const prefix = "var(--c-"
+	if len(c) > len(prefix) && c[:len(prefix)] == prefix {
+		return "var(--ct-" + c[len(prefix):]
+	}
+	return c
+}

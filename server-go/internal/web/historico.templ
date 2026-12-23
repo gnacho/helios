@@ -103,7 +103,7 @@ templ periodSelector(s periodSelectorView) {
 		if s.IsCurrent {
 			<span class="h-9 cursor-not-allowed rounded-full border border-app px-3.5 text-[13px] font-semibold leading-9 text-faint opacity-60">{ T(s.Lang, "common.today") }</span>
 		} else {
-			<a href={ templ.URL(s.TodayURL) } data-on:click__prevent={ s.PatchToday } class="h-9 rounded-full border border-amber-500/40 px-3.5 text-[13px] font-semibold leading-9 text-amber-600 transition-transform hover:bg-amber-500/10 active:scale-95 dark:text-amber-400">
+			<a href={ templ.URL(s.TodayURL) } data-on:click__prevent={ s.PatchToday } class="h-9 rounded-full border border-amber-500/40 px-3.5 text-[13px] font-semibold leading-9 text-amber-700 transition-transform hover:bg-amber-500/10 active:scale-95 dark:text-amber-400">
 				{ T(s.Lang, "common.today") }
 			</a>
 		}
@@ -136,12 +136,12 @@ func iconForHistKpi(key string, class string) templ.Component {
 templ histKpiCard(v historicoView, k histKpiView, idx int) {
 	<div class="helios-card h-full p-4 shadow-card dark:shadow-card-dark">
 		<div class="flex items-center justify-between">
-			<span class="flex h-8 w-8 items-center justify-center rounded-xl" style={ "background-color: " + colorSoft(k.Color) + "; color: " + k.Color }>
+			<span class="flex h-8 w-8 items-center justify-center rounded-xl" style={ "background-color: " + colorSoft(k.Color) + "; color: " + colorInk(k.Color) }>
 				@iconForHistKpi(k.IconKey, "h-[17px] w-[17px]")
 			</span>
 			if k.HasDelta {
 				if k.DeltaGood {
-					<span class="inline-flex w-fit items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+					<span class="inline-flex w-fit items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
 						if k.DeltaUp {
 							@iconArrowUp("h-3 w-3")
 						} else {
@@ -150,7 +150,7 @@ templ histKpiCard(v historicoView, k histKpiView, idx int) {
 						{ k.DeltaText }
 					</span>
 				} else {
-					<span class="inline-flex w-fit items-center gap-1 rounded-full bg-rose-500/12 px-2 py-0.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+					<span class="inline-flex w-fit items-center gap-1 rounded-full bg-rose-500/12 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-400">
 						if k.DeltaUp {
 							@iconArrowUp("h-3 w-3")
 						} else {
@@ -529,7 +529,7 @@ func heatStrokeW(isToday bool) string {
 // recordCardView ports one "récords y curiosidades" card.
 templ recordCardView(v historicoView, rc recordCard) {
 	<div class="helios-card group flex items-start gap-3.5 p-5 shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lg dark:shadow-card-dark">
-		<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={ "background-color: " + colorSoft(rc.Color) + "; color: " + rc.Color }>
+		<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={ "background-color: " + colorSoft(rc.Color) + "; color: " + colorInk(rc.Color) }>
 			@iconForRecord(rc.IconKey, "h-[21px] w-[21px]")
 		</span>
 		<div class="min-w-0">

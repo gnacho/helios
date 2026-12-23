@@ -88,7 +88,7 @@ templ invHistSummary(v invHistoryView) {
 		<div class="w-[42%] shrink-0 snap-center lg:w-auto">
 			<div class="helios-card flex h-full flex-col gap-2 p-4 shadow-card dark:shadow-card-dark">
 				<div class="flex items-center gap-2">
-					<span class="flex h-6 w-6 items-center justify-center rounded-lg" style={ "background-color: " + colorSoft(v.Palette.Solar) + "; color: " + v.Palette.Solar }>
+					<span class="flex h-6 w-6 items-center justify-center rounded-lg" style={ "background-color: " + colorSoft(v.Palette.Solar) + "; color: " + colorInk(v.Palette.Solar) }>
 						@iconSun("h-3.5 w-3.5")
 					</span>
 					<p class="truncate text-[13px] font-semibold text-app">{ T(v.Lang, "invhistorico.total") }</p>

@@ -10,6 +10,7 @@
     --color-amber-400: oklch(82.8% 0.189 84.429);
     --color-amber-500: oklch(76.9% 0.188 70.08);
     --color-amber-600: oklch(66.6% 0.179 58.318);
+    --color-amber-700: oklch(55.5% 0.163 48.998);
     --color-emerald-400: oklch(76.5% 0.177 163.223);
     --color-emerald-500: oklch(69.6% 0.17 162.48);
     --color-emerald-600: oklch(59.6% 0.145 163.225);
@@ -17,7 +18,7 @@
     --color-sky-500: oklch(68.5% 0.169 237.323);
     --color-rose-400: oklch(71.2% 0.194 13.428);
     --color-rose-500: oklch(64.5% 0.246 16.439);
-    --color-rose-600: oklch(58.6% 0.253 17.585);
+    --color-rose-700: oklch(51.4% 0.222 16.935);
     --color-white: #fff;
     --spacing: 0.25rem;
     --container-xs: 20rem;
@@ -1657,6 +1658,9 @@
   .text-amber-600 {
     color: var(--color-amber-600);
   }
+  .text-amber-700 {
+    color: var(--color-amber-700);
+  }
   .text-app {
     color: var(--text);
   }
@@ -1687,8 +1691,8 @@
   .text-rose-500 {
     color: var(--color-rose-500);
   }
-  .text-rose-600 {
-    color: var(--color-rose-600);
+  .text-rose-700 {
+    color: var(--color-rose-700);
   }
   .text-solar {
     color: var(--color-solar);
@@ -2633,6 +2637,20 @@
     --c-inv3: #F59E0B;
     --c-inv4: #EC4899;
     --c-inv5: #84CC16;
+    --ct-solar: #AA5900;
+    --ct-consumo: #1F66D8;
+    --ct-bateria: #007E4B;
+    --ct-autoconsumo: #007E4B;
+    --ct-red-compra: #D21044;
+    --ct-red-vertido: #007794;
+    --ct-solis: #0071B2;
+    --ct-fox: #7B49E3;
+    --ct-inv0: #007E4B;
+    --ct-inv1: #D21044;
+    --ct-inv2: #007794;
+    --ct-inv3: #AA5900;
+    --ct-inv4: #C81F7B;
+    --ct-inv5: #3C7E00;
     --background: 220 33% 97%;
     --foreground: 222 52% 10%;
     --card: 0 0% 100%;
@@ -2700,6 +2718,20 @@
     --c-inv3: #FBBF24;
     --c-inv4: #F472B6;
     --c-inv5: #A3E635;
+    --ct-solar: var(--c-solar);
+    --ct-consumo: var(--c-consumo);
+    --ct-bateria: var(--c-bateria);
+    --ct-autoconsumo: var(--c-autoconsumo);
+    --ct-red-compra: var(--c-red-compra);
+    --ct-red-vertido: var(--c-red-vertido);
+    --ct-solis: var(--c-solis);
+    --ct-fox: var(--c-fox);
+    --ct-inv0: var(--c-inv0);
+    --ct-inv1: var(--c-inv1);
+    --ct-inv2: var(--c-inv2);
+    --ct-inv3: var(--c-inv3);
+    --ct-inv4: var(--c-inv4);
+    --ct-inv5: var(--c-inv5);
     --background: 222 55% 7%;
     --foreground: 214 32% 94%;
     --card: 219 39% 11%;

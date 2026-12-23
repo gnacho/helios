@@ -77,7 +77,7 @@ templ DashboardPage(d dashboardView) {
 			<section class="mt-4 lg:mt-5">
 				<div class="mb-3 flex items-center justify-between">
 					<h2 class="font-display text-lg font-semibold tracking-[-0.01em] text-app">{ T(d.Lang, "dashboard.yourInverters") }</h2>
-					<a href={ templ.SafeURL(d.SiteBase + "/inversores") } class="text-xs font-semibold text-amber-500 hover:underline">{ T(d.Lang, "dashboard.viewCompare") }</a>
+					<a href={ templ.SafeURL(d.SiteBase + "/inversores") } class="text-xs font-semibold text-amber-700 hover:underline dark:text-amber-400">{ T(d.Lang, "dashboard.viewCompare") }</a>
 				</div>
 				<div class="anim-row grid items-stretch gap-4 lg:grid-cols-3 lg:gap-5">
 					@solarArcCard(d, d.Arc)
@@ -124,9 +124,9 @@ templ stripGrid(d dashboardView) {
 	<div class="flex items-center gap-3 border-l border-t border-app px-4 py-3 sm:px-5 lg:border-t-0">
 		<span
 			data-style-background-color="$live.gridColorSoft"
-			data-style-color={ "$live.gridColor" }
+			data-style-color={ "$live.gridInk" }
 			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-			style={ "background-color: " + colorSoft(d.GridColor) + "; color: " + d.GridColor }
+			style={ "background-color: " + colorSoft(d.GridColor) + "; color: " + colorInk(d.GridColor) }
 		>
 			<span data-show="$live.gridExporting" class={ templ.KV("hidden", !d.GridExporting) }>@iconArrowUpFromLine("h-[18px] w-[18px]")</span>
 			<span data-show="!$live.gridExporting" class={ templ.KV("hidden", d.GridExporting) }>@iconArrowDownToLine("h-[18px] w-[18px]")</span>
@@ -140,7 +140,7 @@ templ stripGrid(d dashboardView) {
 					<span class="text-faint">—</span>
 				}
 			</p>
-			<p data-text="$live.gridStatus" data-style-color={ "$live.gridColor" } class="text-[11px] font-medium" style={ "color: " + d.GridColor }>{ d.GridStatus }</p>
+			<p data-text="$live.gridStatus" data-style-color={ "$live.gridInk" } class="text-[11px] font-medium" style={ "color: " + colorInk(d.GridColor) }>{ d.GridStatus }</p>
 		</div>
 	</div>
 }
@@ -158,7 +158,7 @@ templ stripValue(
 	<div class={ "flex items-center gap-3 px-4 py-3 sm:px-5", extraClass }>
 		<span
 			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-			style={ "background-color: " + colorSoft(color) + "; color: " + pickColor(iconColor, color) }
+			style={ "background-color: " + colorSoft(color) + "; color: " + colorInk(pickColor(iconColor, color)) }
 		>
 			@icon
 		</span>
@@ -173,7 +173,7 @@ templ stripValue(
 				}
 			</p>
 			if statusSignal != "" {
-				<p data-text={ statusSignal } class="text-[11px] font-medium" style={ "color: " + color }>{ statusInit }</p>
+				<p data-text={ statusSignal } class="text-[11px] font-medium" style={ "color: " + colorInk(color) }>{ statusInit }</p>
 			}
 		</div>
 	</div>
@@ -213,10 +213,10 @@ templ kpiGrid(d dashboardView) {
 		iconUtilityPole("h-[17px] w-[17px]"),
 		"kGrid", "$kpis.gridBalanceKwh", d.KGridBalanceKwh, 1, "kWh") {
 		<div class="mt-1 flex flex-col gap-0.5 text-[11px] font-medium">
-			<span class="inline-flex items-center gap-1" style={ "color: " + d.Palette.RedVertido }>
+			<span class="inline-flex items-center gap-1" style={ "color: " + colorInk(d.Palette.RedVertido) }>
 				@iconArrowUpFromLine("h-[11px] w-[11px]") @animNumLive("kExp", d.KGridExportKwh, 1, d.Lang, "$kpis.gridExportKwh") kWh { T(d.Lang, "dashboard.exported") }
 			</span>
-			<span class="inline-flex items-center gap-1" style={ "color: " + d.Palette.RedCompra }>
+			<span class="inline-flex items-center gap-1" style={ "color: " + colorInk(d.Palette.RedCompra) }>
 				@iconArrowDownToLine("h-[11px] w-[11px]") @animNumLive("kImp", d.KGridImportKwh, 1, d.Lang, "$kpis.gridImportKwh") kWh { T(d.Lang, "dashboard.imported") }
 			</span>
 		</div>
@@ -252,7 +252,7 @@ templ kpiCardND(d dashboardView, label string, accent string, href string, liveD
 
 templ kpiInner(d dashboardView, label string, accent string, live bool, icon templ.Component, animID string, animTarget string, animInitial float64, animDec int, unit string, noData bool, noDataExpr string) {
 	<div class="flex items-center justify-between">
-		<span class="flex h-8 w-8 items-center justify-center rounded-xl" style={ "background-color: " + colorSoft(accent) + "; color: " + accent }>
+		<span class="flex h-8 w-8 items-center justify-center rounded-xl" style={ "background-color: " + colorSoft(accent) + "; color: " + colorInk(accent) }>
 			@icon
 		</span>
 		if live {
