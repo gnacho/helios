@@ -79,30 +79,44 @@ func lastN(rows []db.DailyRow, n int) []db.DailyRow {
 
 // dailyAutoconsumo mirrors the autoconsumoPct computed by handleSolarHistory:
 // (production - gridExport) / production, clamped to 100.
-func dailyAutoconsumo(row db.DailyRow) float64 {
-	production := derefF(row.ProductionKwh)
-	gridExport := derefF(row.GridExportKwh)
-	if production <= 0 {
-		return 0
+//
+// ok is false when the day has no production or no export source. Reading a
+// missing export column as zero used to turn "there was no export meter" into
+// "nothing was exported", which is the same as "everything was self-consumed":
+// the absence did not produce a neutral value, it produced the single most
+// flattering number the metric can take (#351).
+func dailyAutoconsumo(row db.DailyRow) (float64, bool) {
+	if row.ProductionKwh == nil || row.GridExportKwh == nil {
+		return 0, false
 	}
-	pct := (production - gridExport) / production * 100
+	production := *row.ProductionKwh
+	if production <= 0 {
+		// A measured zero: nothing was produced, so nothing was self-consumed.
+		return 0, true
+	}
+	pct := (production - *row.GridExportKwh) / production * 100
 	if pct > 100 {
 		pct = 100
 	}
-	return pct
+	return pct, true
 }
 
-// avgDailyAutoconsumo is the weekly average shown under the battery bars
-// (rounded, 0 with no rows, like the React useMemo).
-func avgDailyAutoconsumo(rows []db.DailyRow) int {
-	if len(rows) == 0 {
-		return 0
-	}
+// avgDailyAutoconsumo is the weekly average shown under the battery bars,
+// over the days that have a figure. ok is false when none of them does, so
+// the caller can say nothing instead of averaging an empty set into 0 %.
+func avgDailyAutoconsumo(rows []db.DailyRow) (int, bool) {
 	var sum float64
+	var n int
 	for _, r := range rows {
-		sum += dailyAutoconsumo(r)
+		if pct, ok := dailyAutoconsumo(r); ok {
+			sum += pct
+			n++
+		}
 	}
-	return int(math.Round(sum / float64(len(rows))))
+	if n == 0 {
+		return 0, false
+	}
+	return int(math.Round(sum / float64(n))), true
 }
 
 // parseDayDate parses a daily row date (YYYY-MM-DD) in local time.

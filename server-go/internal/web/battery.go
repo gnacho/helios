@@ -452,7 +452,10 @@ type bateriaView struct {
 	Soc     socDayChartModel
 	Week    weekBalanceModel
 	WeekAvg int
-	Donut   donutModel
+	// WeekAvgOK is false when no day of the week has an export source, so
+	// the chip is hidden instead of averaging nothing into 0 % (#351).
+	WeekAvgOK bool
+	Donut     donutModel
 }
 
 func (u *UI) handleBateria(w http.ResponseWriter, r *http.Request) {
@@ -506,10 +509,10 @@ func buildBateriaView(lang string, p pageProps, pal Palette, m dashboardModel, h
 		Power:     batPowerWithBase(buildBatPowerChart(lang, m.Series.Points, pal), p.SiteBase),
 		Soc:       buildSocDayChart(lang, m.Series.Points, untilMin(m), pal),
 		Week:      buildWeekBalance(lang, week, pal),
-		WeekAvg:   avgDailyAutoconsumo(week),
 		Stats:     buildBatStats(lang, m),
 		Chip:      buildBatChip(lang, m.Live),
 	}
+	v.WeekAvg, v.WeekAvgOK = avgDailyAutoconsumo(week)
 	// Donut "de dónde vino la energía" (fórmula del periodo día de Historico).
 	if m.Kpis.ConsumptionKwh > 0 {
 		split := sourceSplitFromKpis(m.Kpis)

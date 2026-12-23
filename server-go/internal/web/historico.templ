@@ -327,6 +327,13 @@ templ historicoDonutCard(v historicoView) {
 				<h2 class="text-[15px] font-semibold text-app">{ T(v.Lang, "historico.donutTitle") }</h2>
 			</div>
 		</div>
+		if !v.HasDonut {
+			<div class="flex flex-1 flex-col items-center justify-center gap-2 px-4 pb-6 text-center sm:px-5">
+				<p class="font-display text-2xl font-semibold leading-none text-faint">{ noValue }</p>
+				<p class="max-w-[26ch] text-xs text-faint">{ T(v.Lang, "historico.donutNoData") }</p>
+			</div>
+		}
+		if v.HasDonut {
 		<div class="flex flex-1 flex-col justify-center px-4 pb-3 sm:px-5">
 			<div class="relative mx-auto w-full max-w-[220px]" data-signals={ "{ donutTip: -1 }" }>
 				<svg viewBox="0 0 200 200" class="anim-pie mx-auto w-full max-w-[220px]" role="img" aria-label={ T(v.Lang, "historico.donutAria") }>
@@ -355,6 +362,7 @@ templ historicoDonutCard(v historicoView) {
 				}
 			</ul>
 		</div>
+		}
 	</section>
 }
 

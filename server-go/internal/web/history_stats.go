@@ -274,13 +274,27 @@ type PeriodTotals struct {
 	// data", not "measured zero" (#340).
 	HasProduction  bool
 	HasConsumption bool
+	// The same for the grid columns, and HasAutoconsumo for the derived
+	// percentage, which needs production and export together. A derived card
+	// has to require all of its own inputs: requiring one of them is how
+	// "Autoconsumo 100 %" ended up next to "Consumo -" (#351).
+	HasGridImport  bool
+	HasGridExport  bool
+	HasAutoconsumo bool
+}
+
+// HasAhorro reports whether the savings figure has its inputs: the energy that
+// did not come from the grid needs consumption and import, and the second term
+// needs export. Any one of them missing makes the euros a guess.
+func (t PeriodTotals) HasAhorro() bool {
+	return t.HasConsumption && t.HasGridImport && t.HasGridExport
 }
 
 // totalsFor mirrors totalsFor(): aggregate window rows into period totals
 // using the configured prices.
 func totalsFor(days []db.DailyRow, prices solar.PriceConfig) PeriodTotals {
 	var t PeriodTotals
-	var autoWeighted float64
+	var autoWeighted, autoProduction float64
 	for _, d := range days {
 		production := derefF(d.ProductionKwh)
 		t.ProductionKwh += production
@@ -293,10 +307,23 @@ func totalsFor(days []db.DailyRow, prices solar.PriceConfig) PeriodTotals {
 		if d.ConsumptionKwh != nil {
 			t.HasConsumption = true
 		}
-		autoWeighted += dailyAutoconsumo(d) * production
+		if d.GridImportKwh != nil {
+			t.HasGridImport = true
+		}
+		if d.GridExportKwh != nil {
+			t.HasGridExport = true
+		}
+		// Only the days that have a figure weigh in the average, and only
+		// their production is the denominator: a day with no export source
+		// counted as 100 % and dragged the period up towards it.
+		if pct, ok := dailyAutoconsumo(d); ok {
+			autoWeighted += pct * production
+			autoProduction += production
+			t.HasAutoconsumo = true
+		}
 	}
-	if t.ProductionKwh > 0 {
-		t.AutoconsumoPct = autoWeighted / t.ProductionKwh
+	if autoProduction > 0 {
+		t.AutoconsumoPct = autoWeighted / autoProduction
 	}
 	saved := t.ConsumptionKwh - t.GridImportKwh
 	if saved < 0 {

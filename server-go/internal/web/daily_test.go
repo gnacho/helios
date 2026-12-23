@@ -71,25 +71,44 @@ func TestKwhSumAndWindows(t *testing.T) {
 
 func TestDailyAutoconsumo(t *testing.T) {
 	row := db.DailyRow{ProductionKwh: f64Ptr(10), GridExportKwh: f64Ptr(2.5)}
-	if got := dailyAutoconsumo(row); got != 75 {
-		t.Fatalf("autoconsumo = %v", got)
+	if got, ok := dailyAutoconsumo(row); got != 75 || !ok {
+		t.Fatalf("autoconsumo = %v, ok=%v", got, ok)
 	}
 	// Clamp a 100.
 	row2 := db.DailyRow{ProductionKwh: f64Ptr(10), GridExportKwh: f64Ptr(0)}
-	if got := dailyAutoconsumo(row2); got != 100 {
-		t.Fatalf("autoconsumo clamp = %v", got)
+	if got, ok := dailyAutoconsumo(row2); got != 100 || !ok {
+		t.Fatalf("autoconsumo clamp = %v, ok=%v", got, ok)
 	}
-	// Sin producción: 0.
-	if got := dailyAutoconsumo(db.DailyRow{}); got != 0 {
-		t.Fatalf("autoconsumo sin producción = %v", got)
+	// Producción cero MEDIDA: nada producido, nada autoconsumido, y es un dato.
+	zero := db.DailyRow{ProductionKwh: f64Ptr(0), GridExportKwh: f64Ptr(0)}
+	if got, ok := dailyAutoconsumo(zero); got != 0 || !ok {
+		t.Fatalf("autoconsumo con producción cero = %v, ok=%v", got, ok)
+	}
+	// Sin fuentes: no es 0 %, es que no se sabe (#351).
+	if _, ok := dailyAutoconsumo(db.DailyRow{}); ok {
+		t.Fatal("una fila vacía no puede dar un autoconsumo medido")
+	}
+	// Sin contador de vertido tampoco: leerlo como cero decía 100 %.
+	noExport := db.DailyRow{ProductionKwh: f64Ptr(10)}
+	if pct, ok := dailyAutoconsumo(noExport); ok {
+		t.Fatalf("sin contador de vertido devolvió %v %% como si estuviera medido", pct)
 	}
 	// Media semanal redondeada: (75+75+100)/3 = 83.33 → 83.
 	week := []db.DailyRow{row, row, row2}
-	if got := avgDailyAutoconsumo(week); got != 83 {
-		t.Fatalf("media = %v (esperado 83)", got)
+	if got, ok := avgDailyAutoconsumo(week); got != 83 || !ok {
+		t.Fatalf("media = %v, ok=%v (esperado 83)", got, ok)
 	}
-	if got := avgDailyAutoconsumo(nil); got != 0 {
-		t.Fatalf("media sin filas = %v", got)
+	// La media solo promedia los días que tienen cifra: un día sin vertido no
+	// entra como 100 % ni como 0 %.
+	mixed := []db.DailyRow{row, noExport}
+	if got, ok := avgDailyAutoconsumo(mixed); got != 75 || !ok {
+		t.Fatalf("media con un día sin fuente = %v, ok=%v (esperado 75)", got, ok)
+	}
+	if _, ok := avgDailyAutoconsumo(nil); ok {
+		t.Fatal("sin filas no hay media que dar")
+	}
+	if _, ok := avgDailyAutoconsumo([]db.DailyRow{noExport}); ok {
+		t.Fatal("una semana entera sin vertido no tiene media medida")
 	}
 }
 

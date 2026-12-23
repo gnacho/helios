@@ -761,6 +761,9 @@
   .max-w-3xl {
     max-width: var(--container-3xl);
   }
+  .max-w-\[26ch\] {
+    max-width: 26ch;
+  }
   .max-w-\[120px\] {
     max-width: 120px;
   }
