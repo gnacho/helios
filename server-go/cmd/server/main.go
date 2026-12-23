@@ -25,6 +25,7 @@ import (
 	"helios-server/internal/solar"
 	"helios-server/internal/sse"
 	"helios-server/internal/update"
+	"helios-server/internal/version"
 	"helios-server/internal/web"
 )
 
@@ -401,6 +402,13 @@ func startBackgroundLoops(database *db.DB, client *ha.Client, store *install.Sto
 			log.Printf("[backfill] error: %v", err)
 		} else if rows > 0 {
 			log.Printf("[backfill] histórico: %d filas", rows)
+		}
+		// Una sola vez por instalación: los ceros escritos antes de #340 siguen
+		// en la tabla, y sin esto los arreglos de #340 y #351 no se ven en un
+		// histórico ya consolidado (issue #354). Solo puede pasar cero a NULL, y
+		// se planta si la reconstrucción no reproduce lo que hay en disco.
+		if _, rep, err := sol.MaybeRepairHistoryZeros(client, version.Version); err != nil {
+			log.Printf("[reparación] ceros del histórico: %v (%s)", err, rep)
 		}
 		if ran, rows := sol.BackfillDaySeries(client, ha.Stats{}); ran {
 			log.Printf("[backfill] series: %d días", rows)

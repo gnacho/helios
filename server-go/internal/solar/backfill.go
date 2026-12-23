@@ -66,6 +66,24 @@ func (s *Solar) ConsolidateDaily(haReader HAReader) (int, error) {
 }
 
 func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, error) {
+	rows, err := s.computeDailyRows(haReader, start)
+	if err != nil {
+		return 0, err
+	}
+	for _, row := range rows {
+		if err := s.DB.UpsertDaily(row); err != nil {
+			return 0, err
+		}
+	}
+	return len(rows), nil
+}
+
+// computeDailyRows is the whole reconstruction with the writing left out, so
+// the same arithmetic can be compared against what is already stored instead of
+// overwriting it. That is what the zero repair needs: the rows written before
+// #340 cannot be told apart from measured zeros by looking at the database
+// alone, only by recomputing them from the source (#354).
+func (s *Solar) computeDailyRows(haReader HAReader, start time.Time) ([]db.DailyRow, error) {
 	t := s.Store.Get()
 
 	now := time.Now()
@@ -91,7 +109,7 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 		ids, "day", []string{"state", "sum"},
 	)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 
 	minKey := dateKey(start)
@@ -281,7 +299,7 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 	}
 	sort.Strings(dates)
 
-	n := 0
+	out := make([]db.DailyRow, 0, len(byDate))
 	colForIndex := func(i int) string {
 		switch i {
 		case 0:
@@ -384,13 +402,10 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 			FoxKwh:               nilUnless(hasFox, Round2(f["fox"])),
 			InvertersKwh:         invJSON,
 		}
-		if err := s.DB.UpsertDaily(row); err != nil {
-			return n, err
-		}
-		n++
+		out = append(out, row)
 	}
 
-	return n, nil
+	return out, nil
 }
 
 // MaybeBackfill lanza el backfill solo si daily está vacío.

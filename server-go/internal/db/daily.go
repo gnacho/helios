@@ -3,6 +3,8 @@ package db
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
+	"strings"
 )
 
 type DailyRow struct {
@@ -188,4 +190,39 @@ func InvertersJSON(m map[string]float64) *string {
 	}
 	s := string(b)
 	return &s
+}
+
+// nullableDailyColumns is the whitelist NullDailyColumns accepts. The column
+// names reach the statement as text, so they come from here and nowhere else.
+var nullableDailyColumns = map[string]struct{}{
+	"production_kwh":         {},
+	"consumption_kwh":        {},
+	"grid_import_kwh":        {},
+	"grid_export_kwh":        {},
+	"battery_charged_kwh":    {},
+	"battery_discharged_kwh": {},
+	"solis_kwh":              {},
+	"fox_kwh":                {},
+}
+
+// NullDailyColumns sets the given columns of one day to NULL, and does nothing
+// else. The repair of the zeros written before #340 needs to edit single
+// columns of an existing row without touching the rest, which UpsertDaily
+// cannot do: it rewrites every column from the row it is handed, so using it
+// here would overwrite good measurements with a recomputation (#354).
+//
+// The guard is narrow on purpose: a value is never written, only cleared.
+func (d *DB) NullDailyColumns(date string, cols []string) error {
+	if len(cols) == 0 {
+		return nil
+	}
+	sets := make([]string, 0, len(cols))
+	for _, c := range cols {
+		if _, ok := nullableDailyColumns[c]; !ok {
+			return fmt.Errorf("columna no admitida en NullDailyColumns: %q", c)
+		}
+		sets = append(sets, c+"=NULL")
+	}
+	_, err := d.db.Exec("UPDATE daily SET "+strings.Join(sets, ", ")+" WHERE date=?", date)
+	return err
 }
