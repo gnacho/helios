@@ -63,6 +63,18 @@ func liveSoc(l *solar.LiveData) float64 {
 	return l.Soc
 }
 
+// liveSocPtr is the state of charge only when it was actually read: nil when
+// Home Assistant is unconfigured or down. State of charge is instantaneous, so
+// unlike the day totals there is no sense in which a missing reading is zero,
+// and showing it as zero claimed the battery was flat (#346).
+func liveSocPtr(l *solar.LiveData) *float64 {
+	if l == nil || !l.Connected {
+		return nil
+	}
+	soc := l.Soc
+	return &soc
+}
+
 // connectedLive is the live payload only while Home Assistant is connected.
 // When HA is unconfigured or down it returns nil, so the view and the signals
 // treat both the same: honest no-data defaults instead of zeros that read as
@@ -181,6 +193,9 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 		"productionText":  fmtEnergy(lang, m.Kpis.ProductionKwh),
 		"consumptionText": fmtEnergy(lang, m.Kpis.ConsumptionKwh),
 		"batteryKwhText":  fmtEnergy(lang, m.Kpis.Soc/100*batteryCapacityKwh(m)),
+		// The card swaps dash and figure on this signal, so a restored
+		// connection brings the number back without a reload.
+		"batteryNoData":   liveSocPtr(m.Live) == nil,
 		"socSubText":      "",
 		"autoconsumoText": fmtInt(lang, m.Kpis.AutoconsumoPct),
 		"autoconsumoPct":  m.Kpis.AutoconsumoPct,

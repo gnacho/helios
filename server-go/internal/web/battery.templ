@@ -141,10 +141,16 @@ templ socGaugeSVG(v bateriaView, g socGaugeModel) {
 				<line x1={ r2(g.TickX1) } y1={ r2(g.TickY1) } x2={ r2(g.TickX2) } y2={ r2(g.TickY2) } stroke={ g.BuyColor } stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"></line>
 				<text x={ r2(g.LabelX) } y={ r2(g.LabelY + 3) } text-anchor="middle" style={ "fill: " + g.BuyColor + "; font-size: 10px; font-weight: 600; font-family: Inter" }>{ g.ReserveLbl }</text>
 			</g>
-			<text x="130" y="136" text-anchor="middle" class="font-display" style={ "fill: " + g.Color + "; font-size: 56px; font-weight: 600; letter-spacing: -0.02em" }>
-				@animNumLiveT("socGauge", g.Soc, 0, v.Lang, "$live.soc", "")
-				<tspan style="font-size: 26px; fill: var(--text-faint); font-weight: 500">%</tspan>
-			</text>
+			if g.HasSoc {
+				<text x="130" y="136" text-anchor="middle" class="font-display" style={ "fill: " + g.Color + "; font-size: 56px; font-weight: 600; letter-spacing: -0.02em" }>
+					@animNumLiveT("socGauge", g.Soc, 0, v.Lang, "$live.soc", "")
+					<tspan style="font-size: 26px; fill: var(--text-faint); font-weight: 500">%</tspan>
+				</text>
+			} else {
+				// No reading: the dash replaces the number and the percent sign
+				// goes with it, since there is no percentage to qualify.
+				<text x="130" y="136" text-anchor="middle" class="font-display" style="fill: var(--text-faint); font-size: 56px; font-weight: 600; letter-spacing: -0.02em">{ noValue }</text>
+			}
 			<text x="130" y="164" text-anchor="middle" style="fill: var(--text-muted); font-size: 14px; font-weight: 500; font-family: Inter">{ g.KwhText }</text>
 		</svg>
 	</div>

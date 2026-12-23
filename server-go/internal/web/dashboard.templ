@@ -35,6 +35,9 @@ type dashboardView struct {
 	KProdKwh        float64
 	KConsKwh        float64
 	KBatKwh         float64
+	// KBatNoData is true when there is no state-of-charge reading, so the card
+	// shows a dash instead of 0,0 kWh, which read as an empty battery (#346).
+	KBatNoData      bool
 	KGridBalanceKwh float64
 	KGridExportKwh  float64
 	KGridImportKwh  float64
@@ -184,9 +187,9 @@ func pickColor(iconColor, fallback string) string {
 }
 
 templ kpiBattery(d dashboardView) {
-	@kpiCard(d, T(d.Lang, "common.battery"), d.Palette.Bateria, d.SiteBase+"/bateria", false,
+	@kpiCardND(d, T(d.Lang, "common.battery"), d.Palette.Bateria, d.SiteBase+"/bateria", false,
 		iconBattery("h-[17px] w-[17px]", d.Soc, d.Charging),
-		"kBat", "$kpis.batteryKwh", d.KBatKwh, 1, "kWh") {
+		"kBat", "$kpis.batteryKwh", d.KBatKwh, 1, "kWh", d.KBatNoData, "$kpis.batteryNoData") {
 		<p data-text="$kpis.socSubText" class="mt-1 text-xs font-medium text-muted">{ d.KSocSub }</p>
 	}
 }
@@ -223,22 +226,31 @@ templ kpiGrid(d dashboardView) {
 // kpiCard ports the KpiCard frame: icon chip + label + value + optional extra
 // children. onClick in React becomes a link (href) here.
 templ kpiCard(d dashboardView, label string, accent string, href string, liveDot bool, icon templ.Component, animID string, animTarget string, animInitial float64, animDec int, unit string) {
+	@kpiCardND(d, label, accent, href, liveDot, icon, animID, animTarget, animInitial, animDec, unit, false, "") {
+		{ children... }
+	}
+}
+
+// kpiCardND is kpiCard with the no-data state: with noData the figure is a
+// dash and the unit goes with it, because "0,0 kWh" of charge and "we could not
+// read the charge" are different things and only one of them is reassuring.
+templ kpiCardND(d dashboardView, label string, accent string, href string, liveDot bool, icon templ.Component, animID string, animTarget string, animInitial float64, animDec int, unit string, noData bool, noDataExpr string) {
 	if href != "" {
 		<a href={ templ.URL(href) } class="helios-card flex h-full w-[42%] shrink-0 snap-center cursor-pointer flex-col gap-2 p-3 text-left shadow-card transition-transform hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98] dark:shadow-card-dark sm:p-4 lg:w-auto">
-			@kpiInner(d, label, accent, liveDot, icon, animID, animTarget, animInitial, animDec, unit) {
+			@kpiInner(d, label, accent, liveDot, icon, animID, animTarget, animInitial, animDec, unit, noData, noDataExpr) {
 				{ children... }
 			}
 		</a>
 	} else {
 		<div class="helios-card flex h-full w-[42%] shrink-0 snap-center flex-col gap-2 p-3 text-left shadow-card dark:shadow-card-dark sm:p-4 lg:w-auto">
-			@kpiInner(d, label, accent, liveDot, icon, animID, animTarget, animInitial, animDec, unit) {
+			@kpiInner(d, label, accent, liveDot, icon, animID, animTarget, animInitial, animDec, unit, noData, noDataExpr) {
 				{ children... }
 			}
 		</div>
 	}
 }
 
-templ kpiInner(d dashboardView, label string, accent string, live bool, icon templ.Component, animID string, animTarget string, animInitial float64, animDec int, unit string) {
+templ kpiInner(d dashboardView, label string, accent string, live bool, icon templ.Component, animID string, animTarget string, animInitial float64, animDec int, unit string, noData bool, noDataExpr string) {
 	<div class="flex items-center justify-between">
 		<span class="flex h-8 w-8 items-center justify-center rounded-xl" style={ "background-color: " + colorSoft(accent) + "; color: " + accent }>
 			@icon
@@ -259,8 +271,20 @@ templ kpiInner(d dashboardView, label string, accent string, live bool, icon tem
 	<div>
 		<p class="text-[11px] font-medium uppercase tracking-[0.08em] text-faint">{ label }</p>
 		<p class="mt-0.5 font-display text-[22px] font-semibold leading-none tracking-[-0.01em] text-app" aria-live="off">
-			@animNumLive(animID, animInitial, animDec, d.Lang, animTarget)
-			<span class="ml-1 text-[0.6em] font-medium text-faint">{ unit }</span>
+			if noDataExpr != "" {
+				// Both nodes stay in the DOM and the signal picks one. The
+				// stream only patches signals, never this markup, so removing
+				// the figure outright would have left the dash frozen on screen
+				// after Home Assistant came back, until a reload.
+				<span data-show={ noDataExpr } class={ "text-faint", templ.KV("hidden", !noData) }>{ noValue }</span>
+				<span data-show={ "!(" + noDataExpr + ")" } class={ templ.KV("hidden", noData) }>
+					@animNumLive(animID, animInitial, animDec, d.Lang, animTarget)
+					<span class="ml-1 text-[0.6em] font-medium text-faint">{ unit }</span>
+				</span>
+			} else {
+				@animNumLive(animID, animInitial, animDec, d.Lang, animTarget)
+				<span class="ml-1 text-[0.6em] font-medium text-faint">{ unit }</span>
+			}
 		</p>
 		{ children... }
 	</div>

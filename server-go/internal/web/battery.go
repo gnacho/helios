@@ -29,8 +29,11 @@ const (
 )
 
 type socGaugeModel struct {
-	Lang       string
-	Soc        float64
+	Lang string
+	Soc  float64
+	// HasSoc is false when there is no reading, so the dial hides the percent
+	// sign along with the number instead of showing a bare dash followed by %.
+	HasSoc     bool
 	Color      string
 	TrackPath  string
 	ValuePath  string
@@ -58,14 +61,35 @@ func gaugeArcPath(startDeg, endDeg float64) string {
 	return fmt.Sprintf("M %.2f %.2f A %.2f %.2f 0 %d 1 %.2f %.2f", x0, y0, gaugeR, gaugeR, large, x1, y1)
 }
 
-func buildSocGauge(lang string, soc float64, batKwh float64, pal Palette) socGaugeModel {
+// buildSocGauge draws the charge gauge. soc is nil when there is no reading,
+// which is not the same as a reading of zero: an empty battery and an
+// unreachable one looked identical, a grey needle at 0 % under the text "0,0 de
+// 10,0 kWh", which is a statement that the battery is flat (#346). The state of
+// charge is an instantaneous value, so with Home Assistant down the honest
+// answer is that we do not know it, not that it is empty.
+func buildSocGauge(lang string, soc *float64, batKwh float64, pal Palette) socGaugeModel {
 	if batKwh <= 0 {
 		batKwh = defaultBatteryKwh
 	}
-	clamped := clampPct(soc)
+	if soc == nil {
+		return socGaugeModel{
+			Lang:      lang,
+			TrackPath: gaugeArcPath(gaugeStart, gaugeStart+gaugeSweep),
+			BuyColor:  pal.RedCompra,
+			Color:     socGaugeColor(0, pal),
+			SocText:   noValue,
+			// The capacity is configuration, not a reading, so it stays: what
+			// is unknown is how much of it is charged.
+			KwhText:    T(lang, "bateria.ofTotalKwhNoData", map[string]string{"total": fmtEnergy(lang, batKwh)}),
+			Aria:       T(lang, "bateria.gaugeAriaNoData"),
+			ReserveLbl: T(lang, "bateria.reservePct", map[string]string{"pct": fmtInt(lang, BatteryReservePct)}),
+		}
+	}
+	clamped := clampPct(*soc)
 	m := socGaugeModel{
 		Lang:      lang,
 		Soc:       clamped,
+		HasSoc:    true,
 		Color:     socGaugeColor(clamped, pal),
 		TrackPath: gaugeArcPath(gaugeStart, gaugeStart+gaugeSweep),
 		BuyColor:  pal.RedCompra,
@@ -505,7 +529,7 @@ func buildBateriaView(lang string, p pageProps, pal Palette, m dashboardModel, h
 		pageProps: p,
 		Signals:   string(sigJSON),
 		Palette:   pal,
-		Gauge:     buildSocGauge(lang, liveSoc(m.Live), batteryCapacityKwh(m), pal),
+		Gauge:     buildSocGauge(lang, liveSocPtr(m.Live), batteryCapacityKwh(m), pal),
 		Power:     batPowerWithBase(buildBatPowerChart(lang, m.Series.Points, pal), p.SiteBase),
 		Soc:       buildSocDayChart(lang, m.Series.Points, untilMin(m), pal),
 		Week:      buildWeekBalance(lang, week, pal),
