@@ -226,8 +226,8 @@ templ inverterCard(d dashboardView, inv invCardModel, index int) {
 				<p class="truncate text-[15px] font-semibold text-app">{ inv.Name }</p>
 				<p class="text-xs text-faint">{ inv.Model }</p>
 			</div>
-			<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-				<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> { T(d.Lang, "common.online") }
+			<span class={ "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold", inv.Chip.Cls }>
+				<span class="h-1.5 w-1.5 rounded-full" style={ "background-color: " + inv.Chip.Dot }></span> { inv.Chip.Text }
 			</span>
 		</div>
 		<div class="mt-4 flex items-end justify-between gap-4">

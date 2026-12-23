@@ -139,6 +139,7 @@
     "temperature": "Temperatura",
     "today": "Hoy",
     "shareToday": "Aporte de hoy",
+    "noData": "Sin datos",
     "aria": "Ficha del inversor {{name}}"
   },
   "bateria": {

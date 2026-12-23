@@ -31,6 +31,11 @@ type LiveInverter struct {
 	Key  string  `json:"key"`
 	Name string  `json:"name"`
 	Kw   float64 `json:"kw"`
+	// Available reports whether the inverter's power entity answered with a
+	// usable reading: false when it is missing, unavailable or unknown. A zero
+	// reading at night is still available (the entity reported), so callers can
+	// tell "producing nothing" apart from "not reporting" (#346).
+	Available bool `json:"available"`
 }
 
 type SunData struct {
@@ -182,6 +187,17 @@ func inverterPowerKw(haReader HAReader, inv install.Inverter) float64 {
 		return raw / 1000
 	}
 	return raw
+}
+
+// inverterAvailable reports whether the inverter's power entity answered with a
+// usable reading: false when the entity is not configured, missing, unavailable
+// or unknown. A zero reading at night is still available.
+func inverterAvailable(haReader HAReader, inv install.Inverter) bool {
+	if inv.PowerID == "" {
+		return false
+	}
+	st, ok := haReader.GetState(inv.PowerID)
+	return !isDown(st, ok)
 }
 
 func (s *Solar) consumptionKw(haReader HAReader) float64 {

@@ -350,7 +350,7 @@ func buildSingleView(lang, base string, pal Palette, m dashboardModel, metas []i
 			TempC:          meta.TempC,
 			TempText:       fmtInt(lang, float64(meta.TempC)),
 			TempHot:        meta.TempC > 60,
-			OnlineText:     T(lang, "common.online"),
+			Chip:           inverterStatusChip(lang, m, key),
 			ProducingText:  T(lang, "inverter.producingNow"),
 			SolarFieldText: T(lang, "inverter.solarField"),
 			CoupledText:    T(lang, "inverter.batteryCoupled"),
@@ -489,7 +489,7 @@ func buildCompareView(lang string, pal Palette, m dashboardModel, metas []invMet
 		perfCells[i] = cell(perfTxt[i], i, perfBest)
 		tempCells[i] = cell(fmtInt(lang, float64(metas[i].TempC))+" °C", i, tempBest)
 		shareCells[i] = cell(strconv.Itoa(sharePct[i])+" %", i, shareBest)
-		statusCells[i] = invTableCell{Color: colors[i], Chip: true}
+		statusCells[i] = invTableCell{Color: colors[i], Chip: true, Status: inverterStatusChip(lang, m, metas[i].Key)}
 	}
 	v.Rows = []invTableRow{
 		row(T(lang, "inversores.powerNow"), powCells),

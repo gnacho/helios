@@ -139,6 +139,7 @@
     "temperature": "温度",
     "today": "今天",
     "shareToday": "今日占比",
+    "noData": "无数据",
     "aria": "逆变器信息 {{name}}"
   },
   "bateria": {
