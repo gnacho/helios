@@ -491,7 +491,6 @@
       "applying": "Updating…",
       "updateError": "Couldn't check for updates. Try again.",
       "buildMismatch": "The running binary is not the release the marker names. Reinstall the latest version.",
-      "dismiss": "Dismiss",
       "made": "made at home"
     },
     "connection": {

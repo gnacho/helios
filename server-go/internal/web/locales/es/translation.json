@@ -491,7 +491,6 @@
       "applying": "Actualizando…",
       "updateError": "No se pudo comprobar la actualización. Inténtalo de nuevo.",
       "buildMismatch": "El binario que corre no es la versión que dice el marcador. Vuelve a instalar la última versión.",
-      "dismiss": "Descartar",
       "made": "hecho en casa"
     },
     "connection": {
