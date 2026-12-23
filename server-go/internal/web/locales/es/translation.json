@@ -353,6 +353,7 @@
     "drillMonth": "Pulsa una barra para ver el detalle del mes.",
     "donutTitle": "¿De dónde vino tu energía?",
     "donutAria": "Origen de la energía consumida",
+    "donutNoData": "Sin datos de consumo en este periodo, no hay nada que repartir.",
     "consumed": "consumidos",
     "solarDirect": "Solar directa",
     "heatmapTitle": "Año completo · producción diaria",

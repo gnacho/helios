@@ -352,6 +352,7 @@
     "drillMonth": "点击柱状图查看当月详情。",
     "donutTitle": "您的电力来自哪里？",
     "donutAria": "用电来源",
+    "donutNoData": "本期间没有用电数据，无法拆分来源。",
     "consumed": "已用电",
     "solarDirect": "光伏直供",
     "heatmapTitle": "全年 · 每日发电量",

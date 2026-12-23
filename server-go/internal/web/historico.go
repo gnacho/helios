@@ -201,6 +201,10 @@ func buildHistoryBars(lang string, nav histNav, p Period, today time.Time, days 
 		prod    float64
 		cons    float64
 		autoSum float64 // autoconsumoPct weighted by production
+		// autoProd is the production of the days that actually have an
+		// autoconsumo figure, which is the only honest denominator: days with
+		// no export source used to count as 100 % (#351).
+		autoProd float64
 	}
 	var groups []group
 	if p == PeriodAno {
@@ -218,7 +222,10 @@ func buildHistoryBars(lang string, nav histNav, p Period, today time.Time, days 
 			}
 			g.prod += derefF(d.ProductionKwh)
 			g.cons += derefF(d.ConsumptionKwh)
-			g.autoSum += dailyAutoconsumo(d) * derefF(d.ProductionKwh)
+			if pct, ok := dailyAutoconsumo(d); ok {
+				g.autoSum += pct * derefF(d.ProductionKwh)
+				g.autoProd += derefF(d.ProductionKwh)
+			}
 		}
 		for _, g := range byMonth {
 			groups = append(groups, *g)
@@ -231,13 +238,19 @@ func buildHistoryBars(lang string, nav histNav, p Period, today time.Time, days 
 				continue
 			}
 			prod := derefF(d.ProductionKwh)
+			autoPct, autoOK := dailyAutoconsumo(d)
+			autoProd := 0.0
+			if autoOK {
+				autoProd = prod
+			}
 			groups = append(groups, group{
-				date:    dt,
-				label:   weekdayNarrow(lang, dt.Weekday()) + " " + strconv.Itoa(dt.Day()),
-				href:    nav.url(PeriodDia, dt),
-				prod:    prod,
-				cons:    derefF(d.ConsumptionKwh),
-				autoSum: dailyAutoconsumo(d) * prod,
+				date:     dt,
+				label:    weekdayNarrow(lang, dt.Weekday()) + " " + strconv.Itoa(dt.Day()),
+				href:     nav.url(PeriodDia, dt),
+				prod:     prod,
+				cons:     derefF(d.ConsumptionKwh),
+				autoSum:  autoPct * prod,
+				autoProd: autoProd,
 			})
 		}
 	}
@@ -287,12 +300,16 @@ func buildHistoryBars(lang string, nav histNav, p Period, today time.Time, days 
 			row.ConsY = m.PlotBottomY - h
 		}
 		auto := 0.0
-		if g.prod > 0 {
-			auto = g.autoSum / g.prod
+		if g.autoProd > 0 {
+			auto = g.autoSum / g.autoProd
 		}
 		row.AutoX = x0 + barW + 1.5
 		row.AutoY = histBarY(auto, 100)
-		autoPts = append(autoPts, cpoint{row.AutoX, row.AutoY})
+		// A group with no figure contributes no point: drawing it at 0 % would
+		// read as a month that self-consumed nothing.
+		if g.autoProd > 0 {
+			autoPts = append(autoPts, cpoint{row.AutoX, row.AutoY})
+		}
 		m.Rows = append(m.Rows, row)
 	}
 	if len(autoPts) > 1 {
@@ -307,8 +324,8 @@ func buildHistoryBars(lang string, nav histNav, p Period, today time.Time, days 
 			break
 		}
 		auto := 0.0
-		if g.prod > 0 {
-			auto = g.autoSum / g.prod
+		if g.autoProd > 0 {
+			auto = g.autoSum / g.autoProd
 		}
 		rowsB := []hoverRow{
 			{Color: m.ColorProd, Label: T(lang, "common.production"), Value: fmtEnergy(lang, g.prod) + " kWh"},
@@ -563,19 +580,26 @@ func buildRecords(lang string, p Period, days []db.DailyRow, dayKpis solar.DayKp
 	}
 
 	var bestNight *db.DailyRow
+	bestNightPct := 0.0
 	for i := range days {
 		if derefF(days[i].ConsumptionKwh) <= 1 {
 			continue
 		}
-		if bestNight == nil || dailyAutoconsumo(days[i]) > dailyAutoconsumo(*bestNight) {
-			bestNight = &days[i]
+		pct, ok := dailyAutoconsumo(days[i])
+		if !ok {
+			continue
+		}
+		if bestNight == nil || pct > bestNightPct {
+			bestNight, bestNightPct = &days[i], pct
 		}
 	}
 	if bestNight != nil {
-		pct := dailyAutoconsumo(*bestNight)
-		if pct > 97 {
-			pct = 97
-		}
+		// The displayed figure used to be capped at 97, so a day that really
+		// was fully self-sufficient was reported as 97 %. The installation at
+		// home has one: 2026-01-01 produced 11,57 kWh and exported 0,0, a
+		// measured zero in January, which is 100 %. Capping it did not make
+		// the number safer, it made it a number nobody measured (#351).
+		pct := bestNightPct
 		nd, _ := parseDayDate(bestNight.Date)
 		list = append(list, recordCard{
 			IconKey: "moon", Color: pal.Fox,
@@ -781,6 +805,16 @@ func buildHistKpis(lang string, period Period, totals, prev PeriodTotals, hasPre
 	kpis[2].ValueText, kpis[2].Unit = fmtInt(lang, totals.AutoconsumoPct), "%"
 	kpis[2].HasProgress, kpis[2].ProgressPct = true, clampPct(totals.AutoconsumoPct)
 	kpis[3].ValueText, kpis[3].Unit = formatNumber(lang, totals.AhorroEur, 2), "€"
+	// A derived card needs all of its own inputs. Autoconsumo is production
+	// over export, and savings are consumption against import plus whatever
+	// was exported, so either one can be unknown while consumption is known
+	// and vice versa.
+	kpis[2].NoData = !totals.HasAutoconsumo
+	kpis[3].NoData = !totals.HasAhorro()
+	if kpis[2].NoData {
+		// A progress bar drawn at 0 % is a claim of its own.
+		kpis[2].HasProgress, kpis[2].ProgressPct = false, 0
+	}
 	// Raw values for the count-up tween (decimals must match the formatter).
 	decOf := func(v float64) int {
 		if v >= 100 {
@@ -792,10 +826,14 @@ func buildHistKpis(lang string, period Period, totals, prev PeriodTotals, hasPre
 	kpis[1].Num, kpis[1].Dec = totals.ConsumptionKwh, decOf(totals.ConsumptionKwh)
 	kpis[2].Num, kpis[2].Dec = totals.AutoconsumoPct, 0
 	kpis[3].Num, kpis[3].Dec = totals.AhorroEur, 2
-	kpis[3].Sub = T(lang, "historico.savingsDetail", map[string]string{
-		"importPrice": fmtEuro(lang, prices.PriceImport),
-		"exportPrice": fmtEuro(lang, prices.PriceExport),
-	})
+	if !kpis[3].NoData {
+		// The price breakdown explains how the euros were worked out, so under
+		// a dash it would be explaining a calculation nobody made.
+		kpis[3].Sub = T(lang, "historico.savingsDetail", map[string]string{
+			"importPrice": fmtEuro(lang, prices.PriceImport),
+			"exportPrice": fmtEuro(lang, prices.PriceExport),
+		})
+	}
 	kpis[4].ValueText, kpis[4].Unit = fmtInt(lang, totals.Co2Kg), "kg"
 	kpis[4].Num, kpis[4].Dec = totals.Co2Kg, 0
 	kpis[4].Sub = TP(lang, "historico.trees", treesOf(totals.Co2Kg), map[string]string{"count": strconv.Itoa(treesOf(totals.Co2Kg))})
@@ -850,9 +888,11 @@ type historicoView struct {
 	Bars   histBarsModel
 	IsBars bool // non-day period
 
-	Donut   donutModel
-	Heat    heatModel
-	HasHeat bool
+	Donut donutModel
+	// HasDonut is false when the period has no consumption to break down.
+	HasDonut bool
+	Heat     heatModel
+	HasHeat  bool
 
 	Records     []recordCard
 	Estimated   bool
@@ -1080,8 +1120,12 @@ func buildHistorico(lang string, p pageProps, pal Palette, hq histQuery, src his
 	}
 	v.Estimated = seriesEst
 
-	// Donut: origen de la energía consumida.
-	if totals.ConsumptionKwh > 0 {
+	// Donut: origen de la energía consumida. The card used to render whatever
+	// was in v.Donut, so a period with no consumption source painted an empty
+	// ring reading 0,0 kWh: a breakdown of nothing, presented as a breakdown
+	// (#351). The heatmap popup already had HasData for the same reason.
+	if totals.ConsumptionKwh > 0 && totals.HasConsumption {
+		v.HasDonut = true
 		split := histSourceSplit(period, totals, dayKpis, hasDayKpis)
 		v.Donut = buildDonut(lang, []donutSliceIn{
 			{Label: T(lang, "historico.solarDirect"), Value: split.Solar, Color: pal.Solar},

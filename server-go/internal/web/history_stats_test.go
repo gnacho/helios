@@ -217,3 +217,58 @@ func TestPluralTP(t *testing.T) {
 		t.Fatalf("streakDays 1 = %q", got)
 	}
 }
+
+// TestDerivedTotalsNeedTheirOwnInputs pins #351: #340 taught the consumption
+// card to say "no lo sé" and the cards next to it answered anyway. Autoconsumo
+// does not read consumption at all, it reads export, so a missing export meter
+// came out as "exported nothing" and therefore "self-consumed everything": not
+// a neutral value, the single most flattering number the metric can take.
+func TestDerivedTotalsNeedTheirOwnInputs(t *testing.T) {
+	// Un año como el de casa antes de tener medidores: producción medida,
+	// consumo y red sin fuente.
+	noSources := []db.DailyRow{
+		{Date: "2024-06-01", ProductionKwh: f64Ptr(5)},
+		{Date: "2024-06-02", ProductionKwh: f64Ptr(7)},
+	}
+	tot := totalsFor(noSources, solarPrice())
+	if tot.ProductionKwh != 12 || !tot.HasProduction {
+		t.Fatalf("la producción sí está medida: %+v", tot)
+	}
+	if tot.HasConsumption || tot.HasGridImport || tot.HasGridExport {
+		t.Fatalf("no hay fuentes de consumo ni de red: %+v", tot)
+	}
+	if tot.HasAutoconsumo {
+		t.Fatalf("sin contador de vertido el autoconsumo no está medido (daba %v %%)", tot.AutoconsumoPct)
+	}
+	if tot.HasAhorro() {
+		t.Fatalf("sin consumo ni importación el ahorro no está medido (daba %v €)", tot.AhorroEur)
+	}
+
+	// Y con las fuentes puestas vuelve a haber cifra: no hemos cambiado una
+	// mentira por un guion permanente.
+	withSources := []db.DailyRow{
+		{Date: "2024-06-01", ProductionKwh: f64Ptr(10), ConsumptionKwh: f64Ptr(8),
+			GridImportKwh: f64Ptr(2), GridExportKwh: f64Ptr(4)},
+	}
+	ok := totalsFor(withSources, solarPrice())
+	if !ok.HasAutoconsumo || !ok.HasAhorro() {
+		t.Fatalf("con fuentes tiene que haber cifra: %+v", ok)
+	}
+	if math.Abs(ok.AutoconsumoPct-60) > 0.001 {
+		t.Fatalf("autoconsumo = %v (esperado 60)", ok.AutoconsumoPct)
+	}
+
+	// El caso mixto es el que justifica el denominador nuevo: un día sin
+	// vertido no puede arrastrar el periodo hacia el 100 %.
+	mixed := []db.DailyRow{
+		{Date: "2024-06-01", ProductionKwh: f64Ptr(10), GridExportKwh: f64Ptr(4)}, // 60 %
+		{Date: "2024-06-02", ProductionKwh: f64Ptr(90)},                           // sin fuente
+	}
+	mt := totalsFor(mixed, solarPrice())
+	if !mt.HasAutoconsumo {
+		t.Fatal("un día con fuente basta para tener cifra")
+	}
+	if math.Abs(mt.AutoconsumoPct-60) > 0.001 {
+		t.Fatalf("autoconsumo mixto = %v (esperado 60: los 90 kWh sin fuente no cuentan)", mt.AutoconsumoPct)
+	}
+}
