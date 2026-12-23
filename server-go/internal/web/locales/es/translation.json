@@ -342,6 +342,7 @@
     "backToToday": "Volver a hoy",
     "savings": "Ahorro",
     "savingsDetail": "{{importPrice}}/kWh evitado + {{exportPrice}}/kWh vertido",
+    "coverage": "{{days}} de {{total}} días con lectura",
     "co2": "CO₂ evitado",
     "trees_one": "≈ {{count}} árbol plantado",
     "trees_other": "≈ {{count}} árboles plantados",

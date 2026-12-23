@@ -342,6 +342,7 @@
     "backToToday": "Back to today",
     "savings": "Savings",
     "savingsDetail": "{{importPrice}}/kWh avoided + {{exportPrice}}/kWh exported",
+    "coverage": "{{days}} of {{total}} days have a reading",
     "co2": "CO₂ avoided",
     "trees_one": "≈ {{count}} tree planted",
     "trees_other": "≈ {{count}} trees planted",
