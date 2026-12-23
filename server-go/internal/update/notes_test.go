@@ -1,6 +1,7 @@
 package update
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,11 +60,44 @@ func TestTheChangelogSectionIsExtractedForATag(t *testing.T) {
 // A release without notes is a mistake in the version cut, not something to
 // publish quietly: the workflow has to stop there instead of shipping a mute
 // release like the eleven before it.
+//
+// It checks the exit code and the reason, not merely that something failed.
+// The first cut of this test accepted any error and CI proved how little that
+// says: the executable bit was missing from the commit, every other test in
+// here died with "permission denied", and this one went green because a script
+// that cannot run also fails to find a section.
 func TestAMissingSectionFailsTheRelease(t *testing.T) {
 	cmd := exec.Command(changelogScript(t), "v9.9.9", changelogPath(t))
-	cmd.Stderr = nil
-	if err := cmd.Run(); err == nil {
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+
+	err := cmd.Run()
+	if err == nil {
 		t.Fatal("una versión sin sección en el CHANGELOG tiene que salir con error")
+	}
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		t.Fatalf("el script ni siquiera llegó a ejecutarse: %v", err)
+	}
+	if exit.ExitCode() != 1 {
+		t.Fatalf("salida %d: 1 es \"no hay sección\", 2 es \"me has llamado mal\"; stderr: %s",
+			exit.ExitCode(), strings.TrimSpace(stderr.String()))
+	}
+	if !strings.Contains(stderr.String(), "no hay sección para la version") {
+		t.Fatalf("falló por otra cosa, no por la sección que falta: %s", strings.TrimSpace(stderr.String()))
+	}
+}
+
+// The release job runs the script directly, so the executable bit is part of
+// the fix and not a detail of the working copy. It was missing from the first
+// commit and CI caught it with "permission denied" on every test here.
+func TestTheExtractorIsExecutable(t *testing.T) {
+	info, err := os.Stat(changelogScript(t))
+	if err != nil {
+		t.Fatalf("stat script: %v", err)
+	}
+	if info.Mode().Perm()&0o111 == 0 {
+		t.Fatalf("el script no es ejecutable (%v): el paso de la release lo invoca directamente", info.Mode().Perm())
 	}
 }
 
