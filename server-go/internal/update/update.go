@@ -441,14 +441,21 @@ func RequestUpdate(dataDir string) bool {
 	return true
 }
 
-// WatchProgress hace polling del fichero de progreso (500 ms) y emite eventos.
+// ProgressPollInterval es cada cuánto WatchProgress mira el fichero de
+// progreso. Es variable por el mismo motivo que updateHeartbeatInterval en la
+// capa HTTP: un test que tiene que ver llegar seis eventos pagaba tres
+// segundos de reloj por el intervalo de producción, y un reloj dentro de un
+// test acaba midiendo la máquina (#362).
+var ProgressPollInterval = 500 * time.Millisecond
+
+// WatchProgress hace polling del fichero de progreso y emite eventos.
 // Devuelve función para detener.
 func WatchProgress(dataDir string) func() {
 	stop := make(chan struct{})
 	go func() {
 		file := filepath.Join(dataDir, progressFile)
 		var lastMtime int64
-		ticker := time.NewTicker(500 * time.Millisecond)
+		ticker := time.NewTicker(ProgressPollInterval)
 		defer ticker.Stop()
 
 		for {
