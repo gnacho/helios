@@ -269,6 +269,11 @@ type PeriodTotals struct {
 	AhorroEur      float64
 	Co2Kg          float64
 	DayCount       int
+	// HasProduction / HasConsumption report whether any day of the period
+	// carries a source for that metric. A zero total with Has* false is "no
+	// data", not "measured zero" (#340).
+	HasProduction  bool
+	HasConsumption bool
 }
 
 // totalsFor mirrors totalsFor(): aggregate window rows into period totals
@@ -282,6 +287,12 @@ func totalsFor(days []db.DailyRow, prices solar.PriceConfig) PeriodTotals {
 		t.ConsumptionKwh += derefF(d.ConsumptionKwh)
 		t.GridImportKwh += derefF(d.GridImportKwh)
 		t.GridExportKwh += derefF(d.GridExportKwh)
+		if d.ProductionKwh != nil {
+			t.HasProduction = true
+		}
+		if d.ConsumptionKwh != nil {
+			t.HasConsumption = true
+		}
 		autoWeighted += dailyAutoconsumo(d) * production
 	}
 	if t.ProductionKwh > 0 {

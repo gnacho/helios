@@ -660,6 +660,7 @@ type histKpiView struct {
 	Num         float64 // raw value for the Datastar count-up tween
 	Dec         int     // fixed decimals of Num
 	Unit        string
+	NoData      bool // true when the period has no source for this metric (#340)
 	HasProgress bool
 	ProgressPct float64
 	HasDelta    bool
@@ -746,8 +747,10 @@ func historicoPatchExpr(p Period, a time.Time, cur string) string {
 // buildHistKpis ports the 5 KPI cards with their delta chips.
 func buildHistKpis(lang string, period Period, totals, prev PeriodTotals, hasPrev bool, prices solar.PriceConfig, pal Palette) []histKpiView {
 	prodDelta, consDelta := (*float64)(nil), (*float64)(nil)
-	if hasPrev {
+	if hasPrev && totals.HasProduction && prev.HasProduction {
 		prodDelta = deltaPct(totals.ProductionKwh, prev.ProductionKwh)
+	}
+	if hasPrev && totals.HasConsumption && prev.HasConsumption {
 		consDelta = deltaPct(totals.ConsumptionKwh, prev.ConsumptionKwh)
 	}
 	vsText := T(lang, "historico.vs."+string(period))
@@ -768,6 +771,8 @@ func buildHistKpis(lang string, period Period, totals, prev PeriodTotals, hasPre
 	}
 	kpis[0].ValueText, kpis[0].Unit = decimals(totals.ProductionKwh), "kWh"
 	kpis[1].ValueText, kpis[1].Unit = decimals(totals.ConsumptionKwh), "kWh"
+	kpis[0].NoData = !totals.HasProduction
+	kpis[1].NoData = !totals.HasConsumption
 	kpis[2].ValueText, kpis[2].Unit = fmtInt(lang, totals.AutoconsumoPct), "%"
 	kpis[2].HasProgress, kpis[2].ProgressPct = true, clampPct(totals.AutoconsumoPct)
 	kpis[3].ValueText, kpis[3].Unit = formatNumber(lang, totals.AhorroEur, 2), "€"

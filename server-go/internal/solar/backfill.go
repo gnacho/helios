@@ -316,6 +316,7 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 
 		perInv := map[string]float64{}
 		production := 0.0
+		hasProduction := false
 		for k := range srcs {
 			if len(k) < 3 || k[:3] != "inv" {
 				continue
@@ -323,31 +324,46 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 			col := mapping[k]
 			perInv[col] = f[col]
 			production += perInv[col]
+			if _, ok := f[col]; ok {
+				hasProduction = true
+			}
 		}
+
+		// A column is present in f only when its source produced a value that
+		// day: a sum accumulator always yields a delta (even 0) and a state one
+		// yields its difference, so "the source read zero" leaves the column
+		// present with 0 and "the source did not exist yet" leaves it out.
+		// Telling the two apart is the #340 fix: the first is stored as 0 and
+		// the second as NULL, not both as 0.
+		_, hasConsumption := f["consumption"]
+		_, hasGridImport := f["gridImport"]
+		_, hasGridExport := f["gridExport"]
+		_, hasBatCharge := f["batCharge"]
+		_, hasBatDischarge := f["batDischarge"]
+		_, hasSolis := f["solis"]
+		_, hasFox := f["fox"]
+
+		// Consumption comes from its meters or is derived from the other daily
+		// counters (grid, battery). Production alone is not enough: without the
+		// export it would overestimate, so a day with only production has no
+		// consumption source and is stored as NULL.
+		hasBalance := hasGridImport || hasGridExport || hasBatCharge || hasBatDischarge
+		hasConsumptionSource := hasConsumption || hasBalance
 
 		medidores := f["consumption"]
 		derived := production + f["gridImport"] - f["gridExport"] - f["batCharge"] + f["batDischarge"]
+		consumptionCap := install.CapOrDefault(t.Energy.ConsumptionCap, install.DefaultCapConsumption)
 		consumption := 0.0
-		// Mismo criterio que la ruta de hoy (ComputeTodayKpis): si el balance de
-		// contadores tiene algún término, sirve. Antes se exigía el contador de
-		// las pinzas y, sin él, un consumo perfectamente calculable se tiraba:
-		// el día se consolidaba con 0 y la autosuficiencia salía 0 %.
-		balanceUsable := production != 0 || f["gridImport"] != 0 || f["gridExport"] != 0 ||
-			f["batCharge"] != 0 || f["batDischarge"] != 0
-		if medidores <= 0 && balanceUsable {
-			consumption = math.Min(
-				install.CapOrDefault(t.Energy.ConsumptionCap, install.DefaultCapConsumption),
-				math.Max(0, derived),
-			)
-		}
-		if medidores > 0 {
-			// El tope del consumo sale de la configuración, igual que el del
-			// resto de fuentes: estaba cableado en 100 kWh/día y una casa con
-			// bomba de calor y coche lo pasa sin que pase nada raro.
-			consumption = math.Min(
-				install.CapOrDefault(t.Energy.ConsumptionCap, install.DefaultCapConsumption),
-				math.Max(medidores, derived),
-			)
+		switch {
+		case hasConsumption:
+			// The consumption cap comes from config, like the rest of the
+			// sources: it used to be hardcoded to 100 kWh/day and a house with a
+			// heat pump and a car blows past that without anything unusual.
+			consumption = math.Min(consumptionCap, math.Max(medidores, derived))
+		case hasBalance:
+			// No meters but a derivable balance (grid and battery known): the
+			// consumption is derived instead of thrown away (the #298 bug).
+			consumption = math.Min(consumptionCap, math.Max(0, derived))
 		}
 
 		invertersKwh := map[string]float64{}
@@ -358,14 +374,14 @@ func (s *Solar) backfillHistoryFrom(haReader HAReader, start time.Time) (int, er
 
 		row := db.DailyRow{
 			Date:                 date,
-			ProductionKwh:        fptr(Round2(production)),
-			ConsumptionKwh:       fptr(Round2(consumption)),
-			GridImportKwh:        fptr(Round2(f["gridImport"])),
-			GridExportKwh:        fptr(Round2(f["gridExport"])),
-			BatteryChargedKwh:    fptr(Round2(f["batCharge"])),
-			BatteryDischargedKwh: fptr(Round2(f["batDischarge"])),
-			SolisKwh:             fptr(Round2(perInv["solis"])),
-			FoxKwh:               fptr(Round2(f["fox"])),
+			ProductionKwh:        nilUnless(hasProduction, Round2(production)),
+			ConsumptionKwh:       nilUnless(hasConsumptionSource, Round2(consumption)),
+			GridImportKwh:        nilUnless(hasGridImport, Round2(f["gridImport"])),
+			GridExportKwh:        nilUnless(hasGridExport, Round2(f["gridExport"])),
+			BatteryChargedKwh:    nilUnless(hasBatCharge, Round2(f["batCharge"])),
+			BatteryDischargedKwh: nilUnless(hasBatDischarge, Round2(f["batDischarge"])),
+			SolisKwh:             nilUnless(hasSolis, Round2(perInv["solis"])),
+			FoxKwh:               nilUnless(hasFox, Round2(f["fox"])),
 			InvertersKwh:         invJSON,
 		}
 		if err := s.DB.UpsertDaily(row); err != nil {
@@ -482,3 +498,13 @@ func isInvField(field string) bool {
 }
 
 func fptr(v float64) *float64 { return &v }
+
+// nilUnless returns the value when the metric had a source and nil when it did
+// not. It distinguishes "the source read zero" (0) from "there was no source"
+// (NULL, #340).
+func nilUnless(ok bool, v float64) *float64 {
+	if !ok {
+		return nil
+	}
+	return fptr(v)
+}
