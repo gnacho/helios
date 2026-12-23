@@ -5,6 +5,98 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.11.0] - 2026-12-23
+
+Una versión entera dedicada a lo mismo: **la app rellenaba los huecos con el
+número más halagador o más alarmante en vez de decir "no lo sé"**, y lo que sí
+sabía lo escribía con colores que no se leen. Las dos familias se cazaron
+midiendo contra las instalaciones reales, no contra la demo.
+
+### Added
+
+- **La batería dice sus ciclos, su salud y su temperatura de verdad.** Antes la
+  página estimaba esos tres datos a partir de la carga acumulada y de la edad
+  del equipo, y los pintaba con el mismo aspecto que una medición. Ahora se leen
+  del propio BMS cuando la instalación los publica, y cuando no los publica la
+  tarjeta lo dice en vez de calcular un número plausible.
+
+### Fixed
+
+- **Un total de periodo se anunciaba como la cifra del periodo.** La suma
+  preguntaba "¿hay al menos un día con lectura?" y luego imprimía su resultado
+  como el del año entero. En la instalación de casa eso era un 2024 enseñando
+  "Consumo 0,0 kWh · Autoconsumo 100 % · Ahorro 0,00 €" construido con 1 día de
+  352, y un 2025 enseñando "768 kWh" construido con 135 de 365. Ahora las sumas
+  conservan su cifra y dicen lo que cubren ("135 de 365 días con lectura"),
+  incluidas las que salen en guion, porque esa línea es justo la razón del
+  guion. Los periodos completos no llevan salvedad ninguna.
+- **Un denominador que falta se leía como un resultado perfecto.** El
+  autoconsumo es una media ponderada por producción, así que un día que produjo
+  sin lectura de vertido es producción que la media nunca vio: de ahí el
+  "Autoconsumo 100 %" de un año con un solo día aprovechable. Ahora el
+  porcentaje se publica cuando los días que se quedan fuera pesan menos del 5 %
+  de la producción del periodo. Medido en la base real, eso deja fuera el 99,89
+  % de la producción de 2024 y el 50,63 % de 2025, y dentro el 0,15 % de 2026,
+  que conserva su cifra.
+- **El ahorro cobraba como gratis un día que no sabía lo que había comprado.**
+  Sumaba las columnas y restaba después, así que un día con consumo pero sin
+  lectura de importación se restaba contra un cero. Ahora los euros se acumulan
+  día a día sobre los días que tienen las tres columnas, y se acotan día a día:
+  un día que importó más de lo que consumió no ahorró nada, y no lo compensa el
+  excedente de otro.
+- **El CO₂ evitado nunca preguntaba.** Es la producción por un factor y era la
+  única tarjeta derivada sin comprobación, de modo que un periodo sin producción
+  imprimía "0 kg" y "≈ 0 árboles plantados" como si lo hubiera medido.
+- **Se comparaban periodos que no se pueden comparar.** "20 % vs año anterior"
+  entre un año leído 135 días y otro leído 1 es un porcentaje sobre nada, y es
+  lo más citable de la tarjeta. Ahora el chip exige los dos periodos completos
+  en esa métrica.
+- **Los ceros que ya estaban escritos en disco.** Las versiones anteriores
+  guardaban un cero cuando no había contador, y eso no se arregla dejando de
+  escribirlos. Al arrancar, Helios reconstruye cada día desde Home Assistant y,
+  solo en los días cuya reconstrucción reproduce la producción que ya estaba
+  guardada, convierte en "sin dato" los ceros que ninguna estadística respalda.
+  Nunca reescribe una medición, y los días que no puede verificar los deja
+  intactos. En la base de casa: 1066 días comparados, 597 corregidos, 581 huecos
+  de consumo declarados como tales y los ceros de 2024 reducidos de 352 a 1.
+- **La paleta de las gráficas se usaba como letra.** Los colores de serie están
+  pensados para un trazo de 3 px y llevaban palabras y cifras de 11 px sin que
+  nadie los midiera para eso: el dato instantáneo de cada inversor salía a 2,77
+  de contraste, los kWh vertidos a 2,43 y el enlace a la comparativa a 1,97.
+  Cada serie tiene ahora su tinta, el mismo matiz y el mismo croma pero oscura
+  lo justo para leerse, y los tonos de Tailwind sobre su propia píldora han
+  subido de tono. Medido en las siete páginas y los dos temas: de 104 fallos AA
+  en la primera pasada a 0.
+- **El blanco sobre el ámbar de la marca medía 1,67.** El degradado de marca
+  llevaba texto blanco, que es el peor par posible sobre ese ámbar. La tinta
+  legible sobre la marca es ahora un token propio, igual en los dos temas.
+- **El tercer nivel de texto no se leía en ningún tema.** La jerarquía tenía
+  tres tonos de gris y el más tenue fallaba AA tanto en claro como en oscuro.
+  Ahora hay dos niveles de color en ambos temas y la tercera distinción es
+  tipográfica, no de contraste.
+- **Los inversores salían "Online" sin una sola lectura**, y el dial de carga y
+  la tarjeta de batería daban por vacía una batería de la que no sabían nada.
+- **Con Home Assistant caído, el panel decía estar en directo.** Además, la
+  reconexión contaba nanosegundos donde debía contar segundos, así que un HA
+  muerto se convertía en un bucle apretado.
+- **El hub contaba de menos todas las semanas**, porque las ventanas del
+  contrato terminaban hoy en vez de incluir el día en curso.
+- **La página del cargador se caía sin Home Assistant** en vez de degradar, y la
+  página de "no encontrado" imprimía el pie dos veces.
+- **El estado vacío del histórico se inventaba una fecha de inicio** y llamaba
+  futuro al pasado.
+- **El actualizador gastaba cuota de la API de GitHub** para resolver una
+  etiqueta de versión que podía resolver sin ella.
+
+### Changed
+
+- Los tres catálogos de traducción (es, en, zh-CN) se comprueban unos contra
+  otros en cada build: una clave que exista en uno y falte en otro rompe el
+  gate, en vez de aparecer en pantalla como el nombre de la clave.
+- Dos tests del flujo de actualización medían el reloj en vez de esperar al
+  evento, así que fallaban cuando la máquina estaba ocupada. Ahora esperan a la
+  condición, y de paso tardan 0,67 s en vez de 5,36 s.
+
 ## [1.10.0] - 2026-12-22
 
 ### Added
