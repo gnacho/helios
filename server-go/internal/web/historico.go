@@ -746,6 +746,11 @@ func historicoPatchExpr(p Period, a time.Time, cur string) string {
 
 // buildHistKpis ports the 5 KPI cards with their delta chips.
 func buildHistKpis(lang string, period Period, totals, prev PeriodTotals, hasPrev bool, prices solar.PriceConfig, pal Palette) []histKpiView {
+	// The Has* guards are belt and braces today: a period with no source sums
+	// to zero and deltaPct already refuses a previous of zero, so nothing
+	// changes on screen because of them. They state the contract anyway, so a
+	// later deltaPct that accepts zero cannot quietly bring back a percentage
+	// computed against days nobody measured.
 	prodDelta, consDelta := (*float64)(nil), (*float64)(nil)
 	if hasPrev && totals.HasProduction && prev.HasProduction {
 		prodDelta = deltaPct(totals.ProductionKwh, prev.ProductionKwh)
