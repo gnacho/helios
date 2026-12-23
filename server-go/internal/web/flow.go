@@ -241,6 +241,7 @@ type invCardModel struct {
 	NowKw, Kwh                  float64 // numeric twins for the count-up tween
 	SharePct                    float64
 	SparkPath                   string
+	Chip                        invChip
 }
 
 func buildInvCards(lang string, m dashboardModel, series []solar.DayPoint, pal Palette) []invCardModel {
@@ -294,6 +295,7 @@ func buildInvCards(lang string, m dashboardModel, series []solar.DayPoint, pal P
 			ShareText: fmtInt(lang, share),
 			SharePct:  share,
 			SparkPath: sparklinePath(vals, 140, 48),
+			Chip:      inverterStatusChip(lang, m, k),
 		})
 	}
 	return cards

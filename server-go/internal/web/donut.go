@@ -194,7 +194,7 @@ type invHeroModel struct {
 	TempC          int
 	TempText       string
 	TempHot        bool
-	OnlineText     string
+	Chip           invChip
 	ProducingText  string
 	SolarFieldText string
 	CoupledText    string
@@ -536,10 +536,11 @@ type invCompareHero struct {
 
 // invTableCell is one metric cell; Chip renders the online pill instead of text.
 type invTableCell struct {
-	Text  string
-	Color string
-	Best  bool
-	Chip  bool
+	Text   string
+	Color  string
+	Best   bool
+	Chip   bool
+	Status invChip // the pill content when Chip is true
 }
 
 // invTableRow is one metrics-table row.

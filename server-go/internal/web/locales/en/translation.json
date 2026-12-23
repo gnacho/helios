@@ -139,6 +139,7 @@
     "temperature": "Temperature",
     "today": "Today",
     "shareToday": "Today's share",
+    "noData": "No data",
     "aria": "Inverter card {{name}}"
   },
   "bateria": {

@@ -38,7 +38,12 @@ func ReadLivePower(t install.Topology, h HAReader) LivePower {
 			kw = 0
 		}
 		p.Production += kw
-		p.Inverters = append(p.Inverters, LiveInverter{Key: inv.Key, Name: inv.Name, Kw: Round3(kw)})
+		p.Inverters = append(p.Inverters, LiveInverter{
+			Key:       inv.Key,
+			Name:      inv.Name,
+			Kw:        Round3(kw),
+			Available: inverterAvailable(h, inv),
+		})
 	}
 
 	for _, b := range t.BatteryList() {
