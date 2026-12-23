@@ -55,6 +55,17 @@
   --color-fox: var(--c-fox);
   --color-marca: #F59E0B;
 
+  /* La misma paleta para texto: text-ink-solis en vez de text-solis cuando el
+     color lleva una palabra o una cifra. */
+  --color-ink-solar: var(--ct-solar);
+  --color-ink-consumo: var(--ct-consumo);
+  --color-ink-bateria: var(--ct-bateria);
+  --color-ink-autoconsumo: var(--ct-autoconsumo);
+  --color-ink-red-compra: var(--ct-red-compra);
+  --color-ink-red-vertido: var(--ct-red-vertido);
+  --color-ink-solis: var(--ct-solis);
+  --color-ink-fox: var(--ct-fox);
+
   /* shadcn/ui (HSL) */
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
@@ -185,6 +196,28 @@
     --c-inv4: #EC4899;
     --c-inv5: #84CC16;
 
+    /* Tinta de cada serie: el mismo matiz y el mismo croma, solo más oscuro,
+       para cuando el color tiene que llevar una palabra o una cifra en vez de
+       pintar un trazo. Un color que se lee perfectamente como línea de 3 px no
+       se lee como texto de 11 px (#348), y de ahí que WCAG mida los objetos
+       gráficos y el texto con varas distintas. Cada valor es el punto donde su
+       serie llega a 4,6 contra el peor de sus tres fondos: la tarjeta blanca,
+       el fondo de página y su propia píldora al 12 %. */
+    --ct-solar: #AA5900;
+    --ct-consumo: #1F66D8;
+    --ct-bateria: #007E4B;
+    --ct-autoconsumo: #007E4B;
+    --ct-red-compra: #D21044;
+    --ct-red-vertido: #007794;
+    --ct-solis: #0071B2;
+    --ct-fox: #7B49E3;
+    --ct-inv0: #007E4B;
+    --ct-inv1: #D21044;
+    --ct-inv2: #007794;
+    --ct-inv3: #AA5900;
+    --ct-inv4: #C81F7B;
+    --ct-inv5: #3C7E00;
+
     /* shadcn/ui (HSL triplets) alineados con la paleta clara */
     --background: 220 33% 97%;
     --foreground: 222 52% 10%;
@@ -260,6 +293,25 @@
     --c-inv3: #FBBF24;
     --c-inv4: #F472B6;
     --c-inv5: #A3E635;
+
+    /* En oscuro la serie ya es su propia tinta: el fondo es oscuro y estos
+       tonos son los claros de cada escala, así que el texto pasa AA tal cual.
+       La probé sobre las 7 páginas y los dos temas y el oscuro no tiene un
+       solo fallo, de modo que aquí la tinta no se separa del trazo. */
+    --ct-solar: var(--c-solar);
+    --ct-consumo: var(--c-consumo);
+    --ct-bateria: var(--c-bateria);
+    --ct-autoconsumo: var(--c-autoconsumo);
+    --ct-red-compra: var(--c-red-compra);
+    --ct-red-vertido: var(--c-red-vertido);
+    --ct-solis: var(--c-solis);
+    --ct-fox: var(--c-fox);
+    --ct-inv0: var(--c-inv0);
+    --ct-inv1: var(--c-inv1);
+    --ct-inv2: var(--c-inv2);
+    --ct-inv3: var(--c-inv3);
+    --ct-inv4: var(--c-inv4);
+    --ct-inv5: var(--c-inv5);
 
     /* shadcn/ui alineados con la paleta oscura */
     --background: 222 55% 7%;

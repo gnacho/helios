@@ -15,7 +15,7 @@ templ CochePage(v bydView) {
 				</h1>
 				<span
 					data-text="$byd.stateText"
-					data-attr:class="$byd.charging ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : ($byd.online ? 'border-app bg-surface text-muted' : 'border-app bg-surface text-faint')"
+					data-attr:class="$byd.charging ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : ($byd.online ? 'border-app bg-surface text-muted' : 'border-app bg-surface text-faint')"
 					class="inline-flex h-7 items-center whitespace-nowrap rounded-full border border-app bg-surface px-3 text-xs font-medium text-muted"
 				></span>
 			</div>
@@ -152,15 +152,15 @@ func bydStatIcon(key string, class string) templ.Component {
 // bydChips is the state chip row: plugged, open doors/windows, sentry, lock.
 templ bydChips(v bydView) {
 	<div class="flex flex-wrap items-center gap-2">
-		<span data-show="$byd.plugged" class="inline-flex h-6 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+		<span data-show="$byd.plugged" class="inline-flex h-6 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
 			@iconPlugZap("h-3 w-3")
 			{ T(v.Lang, "coche.plugged") }
 		</span>
-		<span data-show="$byd.doorsOpen" class="inline-flex h-6 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+		<span data-show="$byd.doorsOpen" class="inline-flex h-6 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
 			@iconTriangleAlert("h-3 w-3")
 			{ T(v.Lang, "coche.doors") }
 		</span>
-		<span data-show="$byd.windowsOpen" class="inline-flex h-6 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+		<span data-show="$byd.windowsOpen" class="inline-flex h-6 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
 			@iconTriangleAlert("h-3 w-3")
 			{ T(v.Lang, "coche.windows") }
 		</span>

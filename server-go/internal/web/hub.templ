@@ -36,7 +36,7 @@ templ HubPage(v hubView) {
 				</section>
 			} else {
 				if v.Missing > 0 {
-					<p class="inline-flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-1.5 text-sm text-amber-500">
+					<p class="inline-flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-1.5 text-sm text-amber-700 dark:text-amber-400">
 						@iconTriangleAlert("h-4 w-4")
 						{ T(v.Lang, "hub.missing", map[string]string{"n": strconv.Itoa(v.Missing)}) }
 					</p>
@@ -52,7 +52,7 @@ templ HubPage(v hubView) {
 				<section class="helios-card p-4 sm:p-5">
 					<h2 class="text-sm font-semibold text-app">{ T(v.Lang, "hub.totals") }</h2>
 					<div class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
-						@hubMetric(v.Lang, "hub.production", todayTotal(v.Lang, v.HasToday, v.Totals.ProductionKwh), "text-emerald-500")
+						@hubMetric(v.Lang, "hub.production", todayTotal(v.Lang, v.HasToday, v.Totals.ProductionKwh), "text-emerald-700 dark:text-emerald-400")
 						@hubMetric(v.Lang, "hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand-ink")
 						@hubMetric(v.Lang, "hub.days7", fmtWindowEnergy(v.Lang, v.TotalsD7), "text-muted")
 						@hubMetric(v.Lang, "hub.days30", fmtWindowEnergy(v.Lang, v.TotalsD30), "text-muted")
@@ -136,7 +136,7 @@ templ hubCardBody(c hubCardView, lang string) {
 				<div class="space-y-3 lg:w-[300px] lg:shrink-0">
 					if c.HasToday {
 						<div class="grid grid-cols-2 gap-3">
-							@hubMetric(lang, "hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-500")
+							@hubMetric(lang, "hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-700 dark:text-emerald-400")
 							@hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand-ink")
 						</div>
 					} else {
@@ -283,13 +283,13 @@ templ HubSitesPage(v hubView) {
 				<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">{ v.Error }</p>
 			}
 			if v.Saved {
-				<p class="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-500">{ T(v.Lang, "hub.saved") }</p>
+				<p class="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">{ T(v.Lang, "hub.saved") }</p>
 			}
 			if v.Deleted {
-				<p class="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-500">{ T(v.Lang, "hub.deleted") }</p>
+				<p class="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">{ T(v.Lang, "hub.deleted") }</p>
 			}
 			if v.TestMsg != "" {
-				<p class="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-500">{ T(v.Lang, "hub.testOk", map[string]string{"name": v.TestMsg}) }</p>
+				<p class="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">{ T(v.Lang, "hub.testOk", map[string]string{"name": v.TestMsg}) }</p>
 			}
 			if v.TestFail != "" {
 				<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">{ T(v.Lang, "hub.testFail", map[string]string{"e": v.TestFail}) }</p>
@@ -298,7 +298,7 @@ templ HubSitesPage(v hubView) {
 			if v.PushToken != "" {
 				<section class="helios-card space-y-3 border-brand/40 p-4 sm:p-5">
 					<h2 class="text-base font-semibold text-app">{ T(v.Lang, "hub.pushToken") }</h2>
-					<p class="text-sm text-amber-500">{ T(v.Lang, "hub.pushTokenOnce") }</p>
+					<p class="text-sm text-amber-700 dark:text-amber-400">{ T(v.Lang, "hub.pushTokenOnce") }</p>
 					<code class="block overflow-x-auto rounded-lg bg-surface-2 px-3 py-2 font-mono text-sm text-app">{ v.PushToken }</code>
 					<p class="text-sm text-muted">{ T(v.Lang, "hub.pushSetup") }</p>
 					<pre class="overflow-x-auto rounded-lg bg-surface-2 px-3 py-2 font-mono text-xs text-muted">{ pushEnvSnippet(v.PushSiteURL, v.PushToken) }</pre>

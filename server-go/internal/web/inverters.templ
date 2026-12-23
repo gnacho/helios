@@ -110,7 +110,7 @@ templ invTabsTop(v inversoresView) {
 
 func tabColor(tb invTabView) string {
 	if tb.Active && tb.Color != "" {
-		return "color: " + tb.Color
+		return "color: " + colorInk(tb.Color)
 	}
 	return ""
 }
@@ -153,7 +153,7 @@ templ invSingle(v inversoresView, s *invSingleView) {
 templ invHeroCard(v inversoresView, h invHeroModel) {
 	<section class="helios-card h-full border-t-[3px] p-5 shadow-card hover:-translate-y-0.5 hover:shadow-lg dark:shadow-card-dark" style={ "border-top-color: " + h.Color } aria-label={ h.Aria }>
 		<div class="flex items-start gap-3">
-			<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={ "background-color: " + colorSoft(h.Color) + "; color: " + h.Color }>
+			<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={ "background-color: " + colorSoft(h.Color) + "; color: " + colorInk(h.Color) }>
 				@iconZap("h-6 w-6")
 			</span>
 			<div class="min-w-0 flex-1">
@@ -183,7 +183,7 @@ templ invHeroCard(v inversoresView, h invHeroModel) {
 			</div>
 		</div>
 		<div class="mt-5">
-			<p class="font-display text-[48px] font-semibold leading-none tracking-[-0.02em]" style={ "color: " + h.Color } aria-live="off">
+			<p class="font-display text-[48px] font-semibold leading-none tracking-[-0.02em]" style={ "color: " + colorInk(h.Color) } aria-live="off">
 				<span data-text={ h.NowSignal }>{ h.NowText }</span>
 				<span class="ml-1.5 text-[0.42em] font-medium text-faint">kW</span>
 			</p>
@@ -223,7 +223,7 @@ func iconForKpiIdx(i int, class string) templ.Component {
 templ invKpiCard(v inversoresView, k invKpiView, idx int) {
 	<div class="helios-card flex h-full flex-col gap-2 p-3 shadow-card dark:shadow-card-dark sm:p-4">
 		<div class="flex items-center justify-between">
-			<span class="flex h-8 w-8 items-center justify-center rounded-xl" style={ "background-color: " + colorSoft(k.Accent) + "; color: " + k.Accent }>
+			<span class="flex h-8 w-8 items-center justify-center rounded-xl" style={ "background-color: " + colorSoft(k.Accent) + "; color: " + colorInk(k.Accent) }>
 				@iconForKpiIdx(idx, "h-[17px] w-[17px]")
 			</span>
 		</div>
@@ -234,7 +234,7 @@ templ invKpiCard(v inversoresView, k invKpiView, idx int) {
 				<span class="ml-1 text-[0.6em] font-medium text-faint">{ k.Unit }</span>
 			</p>
 			if k.HasDelta {
-				<span class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+				<span class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
 					@iconArrowUp("h-3 w-3")
 					{ k.DeltaText }
 				</span>
@@ -342,7 +342,7 @@ templ invCompareHeroCard(v inversoresView, c *invCompareView) {
 						<span class="h-2.5 w-2.5 rounded-full" style={ "background-color: " + h.Color }></span>
 						{ h.Name } <span class="text-xs font-normal text-faint">{ h.KwpText }</span>
 					</p>
-					<p class="font-display text-[35px] font-semibold leading-none tracking-[-0.01em]" style={ "color: " + h.Color } aria-live="off">
+					<p class="font-display text-[35px] font-semibold leading-none tracking-[-0.01em]" style={ "color: " + colorInk(h.Color) } aria-live="off">
 						<span data-text={ h.NowSignal }>{ h.NowText }</span>
 						<span class="text-[0.55em] font-medium text-faint">kW</span>
 					</p>
@@ -387,7 +387,7 @@ templ invCompareChart(v inversoresView, c *invCompareView) {
 			}
 		</div>
 		if c.Norm && len(c.Chart.InvPaths) == 2 {
-			<p class="mx-4 mb-1 mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-semibold text-emerald-600 sm:mx-5 dark:text-emerald-400">
+			<p class="mx-4 mb-1 mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-semibold text-emerald-700 sm:mx-5 dark:text-emerald-400">
 				@iconTrendingUp("h-[13px] w-[13px]")
 				{ T(v.Lang, "inversores.foxBetter") }
 			</p>
@@ -444,7 +444,7 @@ templ invMetricsCard(v inversoresView, c *invCompareView) {
 						<th class="px-2 py-2 text-left text-xs font-medium text-faint">{ T(v.Lang, "inversores.metric") }</th>
 						for i, name := range c.HeadNames {
 							if i < len(c.HeadColors) {
-								<th class="px-2 py-2 text-left text-xs font-semibold" style={ "color: " + c.HeadColors[i] }>{ name }</th>
+								<th class="px-2 py-2 text-left text-xs font-semibold" style={ "color: " + colorInk(c.HeadColors[i]) }>{ name }</th>
 							}
 						}
 					</tr>
@@ -462,10 +462,10 @@ templ invMetricsCard(v inversoresView, c *invCompareView) {
 										</span>
 									</td>
 								} else {
-									<td class="px-2 py-2.5 text-sm font-medium tabular-nums" style={ "color: " + cell.Color }>
+									<td class="px-2 py-2.5 text-sm font-medium tabular-nums" style={ "color: " + colorInk(cell.Color) }>
 										{ cell.Text }
 										if cell.Best {
-											<span class="ml-1.5 inline-flex items-center rounded-full bg-emerald-500/12 p-0.5 text-emerald-600 dark:text-emerald-400" aria-label={ c.BestAria }>
+											<span class="ml-1.5 inline-flex items-center rounded-full bg-emerald-500/12 p-0.5 text-emerald-700 dark:text-emerald-400" aria-label={ c.BestAria }>
 												@iconTriangleSolid("h-2 w-2")
 											</span>
 										}
