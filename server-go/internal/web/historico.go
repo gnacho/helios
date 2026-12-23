@@ -684,7 +684,8 @@ type histKpiView struct {
 	Num         float64 // raw value for the Datastar count-up tween
 	Dec         int     // fixed decimals of Num
 	Unit        string
-	NoData      bool // true when the period has no source for this metric (#340)
+	NoData      bool   // true when the period has no source for this metric (#340)
+	Coverage    string // "135 de 365 días con lectura" when the period is partial (#360)
 	HasProgress bool
 	ProgressPct float64
 	HasDelta    bool
@@ -770,16 +771,16 @@ func historicoPatchExpr(p Period, a time.Time, cur string) string {
 
 // buildHistKpis ports the 5 KPI cards with their delta chips.
 func buildHistKpis(lang string, period Period, totals, prev PeriodTotals, hasPrev bool, prices solar.PriceConfig, pal Palette) []histKpiView {
-	// The Has* guards are belt and braces today: a period with no source sums
-	// to zero and deltaPct already refuses a previous of zero, so nothing
-	// changes on screen because of them. They state the contract anyway, so a
-	// later deltaPct that accepts zero cannot quietly bring back a percentage
-	// computed against days nobody measured.
+	// A delta compares two periods, so it needs both of them whole. "20 % vs
+	// año anterior" between a year read on 135 days and one read on 1 is a
+	// percentage about nothing, and it is the most quotable thing on the card
+	// (#360). Partial on either side and there is no chip, which is also why
+	// these guards are no longer belt and braces: they decide what is shown.
 	prodDelta, consDelta := (*float64)(nil), (*float64)(nil)
-	if hasPrev && totals.HasProduction && prev.HasProduction {
+	if hasPrev && totals.Covers(totals.DaysProduction) && prev.Covers(prev.DaysProduction) {
 		prodDelta = deltaPct(totals.ProductionKwh, prev.ProductionKwh)
 	}
-	if hasPrev && totals.HasConsumption && prev.HasConsumption {
+	if hasPrev && totals.Covers(totals.DaysConsumption) && prev.Covers(prev.DaysConsumption) {
 		consDelta = deltaPct(totals.ConsumptionKwh, prev.ConsumptionKwh)
 	}
 	vsText := T(lang, "historico.vs."+string(period))
@@ -800,8 +801,8 @@ func buildHistKpis(lang string, period Period, totals, prev PeriodTotals, hasPre
 	}
 	kpis[0].ValueText, kpis[0].Unit = decimals(totals.ProductionKwh), "kWh"
 	kpis[1].ValueText, kpis[1].Unit = decimals(totals.ConsumptionKwh), "kWh"
-	kpis[0].NoData = !totals.HasProduction
-	kpis[1].NoData = !totals.HasConsumption
+	kpis[0].NoData = !totals.HasProduction()
+	kpis[1].NoData = !totals.HasConsumption()
 	kpis[2].ValueText, kpis[2].Unit = fmtInt(lang, totals.AutoconsumoPct), "%"
 	kpis[2].HasProgress, kpis[2].ProgressPct = true, clampPct(totals.AutoconsumoPct)
 	kpis[3].ValueText, kpis[3].Unit = formatNumber(lang, totals.AhorroEur, 2), "€"
@@ -809,7 +810,7 @@ func buildHistKpis(lang string, period Period, totals, prev PeriodTotals, hasPre
 	// over export, and savings are consumption against import plus whatever
 	// was exported, so either one can be unknown while consumption is known
 	// and vice versa.
-	kpis[2].NoData = !totals.HasAutoconsumo
+	kpis[2].NoData = !totals.HasAutoconsumo()
 	kpis[3].NoData = !totals.HasAhorro()
 	if kpis[2].NoData {
 		// A progress bar drawn at 0 % is a claim of its own.
@@ -836,7 +837,34 @@ func buildHistKpis(lang string, period Period, totals, prev PeriodTotals, hasPre
 	}
 	kpis[4].ValueText, kpis[4].Unit = fmtInt(lang, totals.Co2Kg), "kg"
 	kpis[4].Num, kpis[4].Dec = totals.Co2Kg, 0
-	kpis[4].Sub = TP(lang, "historico.trees", treesOf(totals.Co2Kg), map[string]string{"count": strconv.Itoa(treesOf(totals.Co2Kg))})
+	// CO2 is production times a factor, so it knows exactly as much as
+	// production does. It was the one derived card that never asked, and a
+	// period with no production printed "0 kg evitados" and "0 árboles" as if
+	// that had been measured.
+	kpis[4].NoData = !totals.HasProduction()
+	if !kpis[4].NoData {
+		kpis[4].Sub = TP(lang, "historico.trees", treesOf(totals.Co2Kg), map[string]string{"count": strconv.Itoa(treesOf(totals.Co2Kg))})
+	}
+
+	// A sum over part of a period is a true figure about part of a period, and
+	// saying which part costs one line. The dashed cards carry it too, because
+	// it is the reason for the dash: "1 de 352 días con lectura" explains far
+	// more than a bare guion. A single day needs none of this, there the dash
+	// already means what it says.
+	covered := func(days int) string {
+		if totals.DayCount <= 1 || days == totals.DayCount {
+			return ""
+		}
+		return T(lang, "historico.coverage", map[string]string{
+			"days":  strconv.Itoa(days),
+			"total": strconv.Itoa(totals.DayCount),
+		})
+	}
+	kpis[0].Coverage = covered(totals.DaysProduction)
+	kpis[1].Coverage = covered(totals.DaysConsumption)
+	kpis[2].Coverage = covered(totals.DaysAutoconsumo)
+	kpis[3].Coverage = covered(totals.DaysAhorro)
+	kpis[4].Coverage = covered(totals.DaysProduction)
 
 	if prodDelta != nil {
 		kpis[0].HasDelta = true
@@ -1078,7 +1106,7 @@ func buildHistorico(lang string, p pageProps, pal Palette, hq histQuery, src his
 	seriesEst := false
 	if period == PeriodDia {
 		if k, ok := src.kpis(anchor.Format("2006-01-02")); ok {
-			totals = dayTotalsFromSolar(k, src.Prices)
+			totals = dayTotalsFromSolar(k, src.Prices).withDayCoverage(days)
 			dayKpis = k
 			hasDayKpis = true
 		}
@@ -1124,7 +1152,7 @@ func buildHistorico(lang string, p pageProps, pal Palette, hq histQuery, src his
 	// was in v.Donut, so a period with no consumption source painted an empty
 	// ring reading 0,0 kWh: a breakdown of nothing, presented as a breakdown
 	// (#351). The heatmap popup already had HasData for the same reason.
-	if totals.ConsumptionKwh > 0 && totals.HasConsumption {
+	if totals.ConsumptionKwh > 0 && totals.HasConsumption() {
 		v.HasDonut = true
 		split := histSourceSplit(period, totals, dayKpis, hasDayKpis)
 		v.Donut = buildDonut(lang, []donutSliceIn{
@@ -1183,6 +1211,24 @@ func chartPeriodText(period Period, anchor, today time.Time, lang string) string
 }
 
 // dayTotalsFromSolar mirrors totalsFromDayKpis() in Historico.tsx.
+// withDayCoverage fills in which of the day's columns actually had a reading.
+// DayKpis are plain float64 with no way to say "unknown", so the stored row is
+// the only thing that knows, and without it the day page dashed out every card
+// it could have shown: #347 and #352 taught the cards to ask whether the data
+// existed, and this path never answered. Reusing totalsFor for the counting
+// keeps one definition of "this day has a consumption reading".
+func (t PeriodTotals) withDayCoverage(rows []db.DailyRow) PeriodTotals {
+	if len(rows) != 1 {
+		return t
+	}
+	cov := totalsFor(rows, solar.PriceConfig{})
+	t.DaysProduction, t.DaysConsumption = cov.DaysProduction, cov.DaysConsumption
+	t.DaysGridImport, t.DaysGridExport = cov.DaysGridImport, cov.DaysGridExport
+	t.DaysAutoconsumo, t.DaysAhorro = cov.DaysAutoconsumo, cov.DaysAhorro
+	t.AutoconsumoProdKwh = cov.AutoconsumoProdKwh
+	return t
+}
+
 func dayTotalsFromSolar(k solar.DayKpis, prices solar.PriceConfig) PeriodTotals {
 	saved := k.ConsumptionKwh - k.GridImportKwh
 	if saved < 0 {

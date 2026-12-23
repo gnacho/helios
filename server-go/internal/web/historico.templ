@@ -179,6 +179,13 @@ templ histKpiCard(v historicoView, k histKpiView, idx int) {
 					<div class="anim-share h-full rounded-full" style={ "width: " + fmtInt(v.Lang, k.ProgressPct) + "%; background-color: " + k.Color }></div>
 				</div>
 			}
+			if k.Coverage != "" {
+				// What the figure covers belongs next to the figure, not in a
+				// tooltip: a total built from a third of the days is true
+				// about a third of the days, and the card used to present it
+				// as the period (#360).
+				<p class="mt-1.5 text-[11px] leading-snug text-faint">{ k.Coverage }</p>
+			}
 			if k.Sub != "" {
 				<p class="mt-1.5 text-[11px] leading-snug text-faint">{ k.Sub }</p>
 			}

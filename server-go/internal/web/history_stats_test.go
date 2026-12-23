@@ -231,13 +231,13 @@ func TestDerivedTotalsNeedTheirOwnInputs(t *testing.T) {
 		{Date: "2024-06-02", ProductionKwh: f64Ptr(7)},
 	}
 	tot := totalsFor(noSources, solarPrice())
-	if tot.ProductionKwh != 12 || !tot.HasProduction {
+	if tot.ProductionKwh != 12 || !tot.HasProduction() {
 		t.Fatalf("la producción sí está medida: %+v", tot)
 	}
-	if tot.HasConsumption || tot.HasGridImport || tot.HasGridExport {
+	if tot.HasConsumption() || tot.HasGridImport() || tot.HasGridExport() {
 		t.Fatalf("no hay fuentes de consumo ni de red: %+v", tot)
 	}
-	if tot.HasAutoconsumo {
+	if tot.HasAutoconsumo() {
 		t.Fatalf("sin contador de vertido el autoconsumo no está medido (daba %v %%)", tot.AutoconsumoPct)
 	}
 	if tot.HasAhorro() {
@@ -251,7 +251,7 @@ func TestDerivedTotalsNeedTheirOwnInputs(t *testing.T) {
 			GridImportKwh: f64Ptr(2), GridExportKwh: f64Ptr(4)},
 	}
 	ok := totalsFor(withSources, solarPrice())
-	if !ok.HasAutoconsumo || !ok.HasAhorro() {
+	if !ok.HasAutoconsumo() || !ok.HasAhorro() {
 		t.Fatalf("con fuentes tiene que haber cifra: %+v", ok)
 	}
 	if math.Abs(ok.AutoconsumoPct-60) > 0.001 {
@@ -265,10 +265,271 @@ func TestDerivedTotalsNeedTheirOwnInputs(t *testing.T) {
 		{Date: "2024-06-02", ProductionKwh: f64Ptr(90)},                           // sin fuente
 	}
 	mt := totalsFor(mixed, solarPrice())
-	if !mt.HasAutoconsumo {
-		t.Fatal("un día con fuente basta para tener cifra")
-	}
 	if math.Abs(mt.AutoconsumoPct-60) > 0.001 {
 		t.Fatalf("autoconsumo mixto = %v (esperado 60: los 90 kWh sin fuente no cuentan)", mt.AutoconsumoPct)
+	}
+	// Ese 60 % describe el día que sí tiene vertido, no el periodo: los otros
+	// 90 kWh producidos no han entrado en el cálculo. Un día de dos es
+	// exactamente el caso de 2024 (1 de 352) a otra escala, así que la media
+	// ponderada se calcula pero no se publica como cifra del periodo (#360).
+	if mt.HasAutoconsumo() {
+		t.Fatalf("la media cubre %d de los %d días con producción: no es la del periodo",
+			mt.DaysAutoconsumo, mt.DaysProduction)
+	}
+}
+
+// A period total used to answer "is there at least one day with a reading?"
+// and then print the sum as the figure for the period. On the production
+// database that meant a 2024 built from 1 day out of 352 and a 2025 from 135
+// out of 365, both labelled as the year (#360). The sums stay, because 768 kWh
+// over 135 days is a true number badly labelled, and the count travels with
+// them so the card can say what it covers.
+func TestPartialPeriodsReportWhatTheyCover(t *testing.T) {
+	// 4 days on record, consumption read on 1 of them: the shape of 2024.
+	days := []db.DailyRow{
+		{Date: "2024-06-01", ProductionKwh: f64Ptr(10)},
+		{Date: "2024-06-02", ProductionKwh: f64Ptr(10)},
+		{Date: "2024-06-03", ProductionKwh: f64Ptr(10)},
+		{Date: "2024-06-04", ProductionKwh: f64Ptr(10), ConsumptionKwh: f64Ptr(8),
+			GridImportKwh: f64Ptr(2), GridExportKwh: f64Ptr(4)},
+	}
+	tot := totalsFor(days, solarPrice())
+
+	if tot.DayCount != 4 || tot.DaysProduction != 4 || tot.DaysConsumption != 1 {
+		t.Fatalf("cobertura = %d días, producción %d, consumo %d",
+			tot.DayCount, tot.DaysProduction, tot.DaysConsumption)
+	}
+	// The sum is not hidden and not rewritten.
+	if tot.ConsumptionKwh != 8 {
+		t.Fatalf("consumo = %v (esperado 8: la suma de lo que sí se leyó)", tot.ConsumptionKwh)
+	}
+	if !tot.HasConsumption() {
+		t.Fatal("un día leído es un día leído: la cifra existe")
+	}
+	// But it does not cover the period, and that is what the card needs to say.
+	if tot.Covers(tot.DaysConsumption) {
+		t.Fatal("1 de 4 días no es el periodo")
+	}
+	if !tot.Covers(tot.DaysProduction) {
+		t.Fatal("4 de 4 días sí es el periodo: la producción no lleva salvedad")
+	}
+
+	kpis := buildHistKpis("es", PeriodMes, tot, PeriodTotals{}, false, solarPrice(), newPalette())
+	if kpis[1].NoData {
+		t.Fatal("el consumo tiene una cifra cierta: no se tapa con un guion")
+	}
+	if kpis[1].Coverage != "1 de 4 días con lectura" {
+		t.Fatalf("salvedad del consumo = %q", kpis[1].Coverage)
+	}
+	if kpis[0].Coverage != "" {
+		t.Fatalf("la producción cubre el periodo entero y no necesita salvedad: %q", kpis[0].Coverage)
+	}
+}
+
+// The derived cards are not partial, they are about the wrong set of days.
+// "Autoconsumo 100 %" for a 2024 with one usable day is an average whose
+// denominator is missing, and a missing denominator reads as a perfect result,
+// which is the worst direction for an error to lean (#360).
+func TestDerivedCardsGoBlankWhenTheirInputsCoverLess(t *testing.T) {
+	days := []db.DailyRow{
+		{Date: "2024-06-01", ProductionKwh: f64Ptr(10), GridExportKwh: f64Ptr(0)}, // 100 %
+		{Date: "2024-06-02", ProductionKwh: f64Ptr(90)},                           // sin vertido
+	}
+	tot := totalsFor(days, solarPrice())
+	if math.Abs(tot.AutoconsumoPct-100) > 0.001 {
+		t.Fatalf("la media del subconjunto sigue siendo 100: %v", tot.AutoconsumoPct)
+	}
+	if tot.HasAutoconsumo() {
+		t.Fatal("cubre 1 de los 2 días con producción: no es la media del periodo")
+	}
+
+	kpis := buildHistKpis("es", PeriodAno, tot, PeriodTotals{}, false, solarPrice(), newPalette())
+	if !kpis[2].NoData {
+		t.Fatal("el autoconsumo tiene que quedarse en guion")
+	}
+	if kpis[2].HasProgress {
+		t.Fatal("una barra de progreso bajo un guion es una afirmación de su cuenta")
+	}
+	if kpis[2].Coverage != "1 de 2 días con lectura" {
+		t.Fatalf("el guion tiene que explicarse: %q", kpis[2].Coverage)
+	}
+
+	// With every producing day covered the figure comes back: we have not
+	// swapped a lie for a permanent dash.
+	full := totalsFor([]db.DailyRow{
+		{Date: "2024-06-01", ProductionKwh: f64Ptr(10), GridExportKwh: f64Ptr(0)},
+		{Date: "2024-06-02", ProductionKwh: f64Ptr(90), GridExportKwh: f64Ptr(45)},
+	}, solarPrice())
+	if !full.HasAutoconsumo() {
+		t.Fatal("con los dos días cubiertos la media es la del periodo")
+	}
+}
+
+// CO2 is production times a factor, so it knows exactly what production knows.
+// It was the one derived card that never asked, and a period with no
+// production printed "0 kg" and "0 árboles" as a measurement.
+func TestCo2FollowsProduction(t *testing.T) {
+	none := totalsFor([]db.DailyRow{
+		{Date: "2024-06-01", ConsumptionKwh: f64Ptr(8)},
+	}, solarPrice())
+	kpis := buildHistKpis("es", PeriodMes, none, PeriodTotals{}, false, solarPrice(), newPalette())
+	if !kpis[4].NoData {
+		t.Fatalf("sin producción no hay CO₂ evitado que contar (daba %v kg)", none.Co2Kg)
+	}
+	if kpis[4].Sub != "" {
+		t.Fatalf("ni árboles que plantar: %q", kpis[4].Sub)
+	}
+}
+
+// The euros are what a day did not have to buy plus what it sold, so the three
+// columns have to belong to the same day. Totalling the columns first and
+// subtracting afterwards charged a day that only knew its consumption against
+// an import of zero, which reads as a day that came free.
+func TestSavingsOnlyCountDaysThatKnowAllThreeColumns(t *testing.T) {
+	days := []db.DailyRow{
+		// Día completo: 8 - 2 = 6 kWh evitados a 0,25 + 4 kWh vertidos a 0,10.
+		{Date: "2024-06-01", ProductionKwh: f64Ptr(10), ConsumptionKwh: f64Ptr(8),
+			GridImportKwh: f64Ptr(2), GridExportKwh: f64Ptr(4)},
+		// Consumo sin importación: no se sabe cuánto se compró.
+		{Date: "2024-06-02", ProductionKwh: f64Ptr(10), ConsumptionKwh: f64Ptr(20)},
+	}
+	tot := totalsFor(days, solarPrice())
+	want := 6*0.25 + 4*0.10
+	if math.Abs(tot.AhorroEur-want) > 0.001 {
+		t.Fatalf("ahorro = %v (esperado %v: el día sin importación no cuenta)", tot.AhorroEur, want)
+	}
+	if tot.DaysAhorro != 1 {
+		t.Fatalf("días con los tres datos = %d", tot.DaysAhorro)
+	}
+}
+
+// A delta compares two periods, so it needs both of them whole. A year read on
+// 135 days against one read on 1 produces a percentage about nothing, and it
+// is the most quotable thing on the card.
+func TestNoDeltaBetweenPeriodsThatDoNotCompare(t *testing.T) {
+	partial := totalsFor([]db.DailyRow{
+		{Date: "2025-06-01", ProductionKwh: f64Ptr(10), ConsumptionKwh: f64Ptr(8)},
+		{Date: "2025-06-02", ProductionKwh: f64Ptr(10)},
+	}, solarPrice())
+	whole := totalsFor([]db.DailyRow{
+		{Date: "2024-06-01", ProductionKwh: f64Ptr(4), ConsumptionKwh: f64Ptr(4)},
+		{Date: "2024-06-02", ProductionKwh: f64Ptr(4), ConsumptionKwh: f64Ptr(4)},
+	}, solarPrice())
+
+	kpis := buildHistKpis("es", PeriodAno, partial, whole, true, solarPrice(), newPalette())
+	if kpis[1].HasDelta {
+		t.Fatalf("el consumo cubre 1 de 2 días: no hay con qué comparar (%q)", kpis[1].DeltaText)
+	}
+	if !kpis[0].HasDelta {
+		t.Fatal("la producción sí está entera en ambos periodos: ahí la comparación vale")
+	}
+
+	// And with both sides whole the chip comes back.
+	back := buildHistKpis("es", PeriodAno, whole, partial, true, solarPrice(), newPalette())
+	if back[1].HasDelta {
+		t.Fatal("el periodo anterior sigue siendo parcial: tampoco por ese lado")
+	}
+	full := totalsFor([]db.DailyRow{
+		{Date: "2025-06-01", ProductionKwh: f64Ptr(10), ConsumptionKwh: f64Ptr(8)},
+		{Date: "2025-06-02", ProductionKwh: f64Ptr(10), ConsumptionKwh: f64Ptr(8)},
+	}, solarPrice())
+	ok := buildHistKpis("es", PeriodAno, full, whole, true, solarPrice(), newPalette())
+	if !ok[1].HasDelta {
+		t.Fatal("dos periodos completos sí se comparan")
+	}
+}
+
+// The day page builds its totals from DayKpis, which are plain float64 with no
+// way to say "unknown", so when #347 and #352 taught the cards to ask whether
+// the data existed this path had no answer and every card it could have shown
+// went to a dash: measured against a local instance, 2026-12-20 printed
+// "Producción —", "Consumo —", "Autoconsumo —" and "Ahorro —" while the same
+// page reported "total 6,9 kWh" and a 2,11 kW peak two cards below. Caught
+// before any of it reached a release.
+func TestTheDayPageKeepsItsFigures(t *testing.T) {
+	row := hsRow("2026-07-14", 6.92, 20.42, 14.5, 0.2)
+	src := histSource{
+		Hist:   []db.DailyRow{row},
+		Prices: solarPrice(),
+		Kpis: func(date string) (solar.DayKpis, bool) {
+			if date != "2026-07-14" {
+				return solar.DayKpis{}, false
+			}
+			k := solar.DayKpis{AutoconsumoPct: 97}
+			k.ProductionKwh, k.ConsumptionKwh = 6.92, 20.42
+			k.GridImportKwh, k.GridExportKwh = 14.5, 0.2
+			return k, true
+		},
+	}
+	hq := histQuery{Period: PeriodDia, Anchor: time.Date(2026, time.July, 14, 12, 0, 0, 0, time.Local)}
+	v := buildHistorico("es", pageProps{Lang: "es"}, newPalette(), hq, src)
+
+	if v.Empty {
+		t.Fatal("el día tiene fila: no está vacío")
+	}
+	for i, label := range []string{"producción", "consumo", "autoconsumo", "ahorro", "CO₂"} {
+		if v.Kpis[i].NoData {
+			t.Errorf("el día tiene las cuatro columnas medidas y %s sale en guion", label)
+		}
+		// One day is one day: nothing to qualify.
+		if v.Kpis[i].Coverage != "" {
+			t.Errorf("%s: un solo día no lleva salvedad de cobertura (%q)", label, v.Kpis[i].Coverage)
+		}
+	}
+
+	// And a day that really is missing a column still says so.
+	gap := hsRow("2026-07-14", 6.92, 0, 0, 0)
+	gap.ConsumptionKwh, gap.GridImportKwh = nil, nil
+	src.Hist = []db.DailyRow{gap}
+	v = buildHistorico("es", pageProps{Lang: "es"}, newPalette(), hq, src)
+	if v.Kpis[0].NoData {
+		t.Error("la producción de ese día sí está medida")
+	}
+	if !v.Kpis[1].NoData || !v.Kpis[3].NoData {
+		t.Error("sin consumo ni importación, el consumo y el ahorro son un guion")
+	}
+}
+
+// The first cut of the rule counted days, and the production database showed
+// what that costs: a 2026 missing the export reading of the 1st of March lost
+// the self-consumption of the whole year over 12,32 kWh out of 8139. The
+// average weighs itself by production, so the gap is weighed the same way.
+// These three cases are the three real years, scaled down.
+func TestASmallGapDoesNotSilenceTheAverage(t *testing.T) {
+	// 2026: one producing day out of the period has no export reading, and it
+	// holds 0,15 % of the production.
+	like2026 := []db.DailyRow{
+		{Date: "2026-03-01", ProductionKwh: f64Ptr(12.32)},
+		{Date: "2026-03-02", ProductionKwh: f64Ptr(8127), GridExportKwh: f64Ptr(3000)},
+	}
+	tot := totalsFor(like2026, solarPrice())
+	if !tot.HasAutoconsumo() {
+		t.Fatalf("el hueco es el %.2f %% de la producción: la media sigue siendo la del periodo",
+			100*(tot.ProductionKwh-tot.AutoconsumoProdKwh)/tot.ProductionKwh)
+	}
+	if tot.Covers(tot.DaysAutoconsumo) {
+		t.Fatal("aun así no cubre todos los días, y la tarjeta tiene que decirlo")
+	}
+	kpis := buildHistKpis("es", PeriodAno, tot, PeriodTotals{}, false, solarPrice(), newPalette())
+	if kpis[2].NoData || kpis[2].Coverage != "1 de 2 días con lectura" {
+		t.Fatalf("cifra con salvedad: NoData=%v salvedad=%q", kpis[2].NoData, kpis[2].Coverage)
+	}
+
+	// 2025: half the production is outside the average.
+	like2025 := []db.DailyRow{
+		{Date: "2025-06-01", ProductionKwh: f64Ptr(1800)},
+		{Date: "2025-06-02", ProductionKwh: f64Ptr(1800), GridExportKwh: f64Ptr(900)},
+	}
+	if totalsFor(like2025, solarPrice()).HasAutoconsumo() {
+		t.Fatal("con la mitad de la producción fuera, la media no es la del periodo")
+	}
+
+	// 2024: the one usable day is a rounding error of the year.
+	like2024 := []db.DailyRow{
+		{Date: "2024-06-01", ProductionKwh: f64Ptr(1), GridExportKwh: f64Ptr(0)},
+		{Date: "2024-06-02", ProductionKwh: f64Ptr(827)},
+	}
+	if totalsFor(like2024, solarPrice()).HasAutoconsumo() {
+		t.Fatal("un día de 352 no es un año, por mucho que su media sea del 100 %")
 	}
 }

@@ -342,6 +342,7 @@
     "backToToday": "返回今天",
     "savings": "节省",
     "savingsDetail": "避免购入 {{importPrice}}/kWh + 上网 {{exportPrice}}/kWh",
+    "coverage": "{{total}} 天中有 {{days}} 天有读数",
     "co2": "减少 CO₂",
     "trees_other": "≈ 相当于种植 {{count}} 棵树",
     "kpisAria": "时段指标",
