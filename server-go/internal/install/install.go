@@ -43,14 +43,20 @@ type Inverter struct {
 }
 
 type BatteryConfig struct {
-	Enabled           bool      `json:"enabled"`
-	PowerID           string    `json:"powerId"`
-	PowerUnit         PowerUnit `json:"powerUnit"`
-	StateID           string    `json:"stateId"`
-	SocID             string    `json:"socId"`
-	CapacityKwh       float64   `json:"capacityKwh"`
-	ChargingStates    []string  `json:"chargingStates"`
-	DischargingStates []string  `json:"dischargingStates"`
+	Enabled   bool      `json:"enabled"`
+	PowerID   string    `json:"powerId"`
+	PowerUnit PowerUnit `json:"powerUnit"`
+	StateID   string    `json:"stateId"`
+	SocID     string    `json:"socId"`
+	// Optional entity IDs that feed the battery detail cards (#341). Empty
+	// means the card is not shown; the value must be readable from Home
+	// Assistant to be displayed, otherwise the card stays hidden.
+	CyclesID          string   `json:"cyclesId"`
+	HealthID          string   `json:"healthId"`
+	TemperatureID     string   `json:"temperatureId"`
+	CapacityKwh       float64  `json:"capacityKwh"`
+	ChargingStates    []string `json:"chargingStates"`
+	DischargingStates []string `json:"dischargingStates"`
 }
 
 type GridConfig struct {
@@ -145,7 +151,8 @@ func (t Topology) BatteryEnabled() bool {
 
 // isEmpty marca una batería extra sin ningún dato: candidata a poda.
 func (b BatteryConfig) isEmpty() bool {
-	return !b.Enabled && b.PowerID == "" && b.StateID == "" && b.SocID == "" && b.CapacityKwh == 0
+	return !b.Enabled && b.PowerID == "" && b.StateID == "" && b.SocID == "" &&
+		b.CyclesID == "" && b.HealthID == "" && b.TemperatureID == "" && b.CapacityKwh == 0
 }
 
 type EntitiesView struct {
@@ -633,6 +640,9 @@ func (s *Store) LiveEntities() []string {
 			add(b.PowerID)
 			add(b.StateID)
 			add(b.SocID)
+			add(b.CyclesID)
+			add(b.HealthID)
+			add(b.TemperatureID)
 		}
 		add(t.Energy.BatChargeID)
 		add(t.Energy.BatDischargeID)

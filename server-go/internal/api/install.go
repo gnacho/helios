@@ -50,6 +50,15 @@ func (s *Server) handleGetInstall(w http.ResponseWriter, r *http.Request) {
 		if b.StateID != "" {
 			rows = append(rows, map[string]any{"role": "battery_state" + suf, "entidad": b.StateID})
 		}
+		if b.CyclesID != "" {
+			rows = append(rows, map[string]any{"role": "battery_cycles" + suf, "entidad": b.CyclesID})
+		}
+		if b.HealthID != "" {
+			rows = append(rows, map[string]any{"role": "battery_health" + suf, "entidad": b.HealthID})
+		}
+		if b.TemperatureID != "" {
+			rows = append(rows, map[string]any{"role": "battery_temperature" + suf, "entidad": b.TemperatureID})
+		}
 	}
 	if t.Grid.Mode == "attrs" && t.Grid.AttrsID != nil {
 		rows = append(rows, map[string]any{"role": "grid_attrs", "entidad": *t.Grid.AttrsID})

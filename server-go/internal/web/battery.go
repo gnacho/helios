@@ -526,14 +526,46 @@ func buildBateriaView(lang string, p pageProps, pal Palette, m dashboardModel, h
 func buildBatStats(lang string, m dashboardModel) []batStat {
 	charged := fmtEnergy(lang, m.Kpis.BatteryChargedKwh)
 	discharged := fmtEnergy(lang, m.Kpis.BatteryDischargedKwh)
-	return []batStat{
+	stats := []batStat{
 		{"arrowDown", T(lang, "bateria.chargedToday"), charged + " kWh"},
 		{"arrowUp", T(lang, "bateria.dischargedToday"), discharged + " kWh"},
-		{"refresh", T(lang, "bateria.cycles"), "312"},
-		{"pulse", T(lang, "bateria.health"), "98 %"},
-		{"thermo", T(lang, "bateria.temperature"), "28 °C"},
-		{"clock", T(lang, "bateria.autonomy"), "~3 h"},
 	}
+	// The optional detail cards come from Home Assistant entities configured in
+	// the topology (#341). They appear only when the entity is configured and
+	// readable: a missing reading hides the card, it never shows a fabricated
+	// constant.
+	if m.Live != nil {
+		if m.Live.Cycles != nil {
+			stats = append(stats, batStat{"refresh", T(lang, "bateria.cycles"), fmtInt(lang, *m.Live.Cycles)})
+		}
+		if m.Live.Health != nil {
+			stats = append(stats, batStat{"pulse", T(lang, "bateria.health"), fmtInt(lang, *m.Live.Health) + " %"})
+		}
+		if m.Live.Temperature != nil {
+			stats = append(stats, batStat{"thermo", T(lang, "bateria.temperature"), formatNumber(lang, *m.Live.Temperature, 1) + " °C"})
+		}
+	}
+	// Autonomy is derived from what is already known: stored energy (capacity by
+	// state of charge) over current consumption. No live consumption means no
+	// estimate, so the card is simply not shown.
+	if h := batteryAutonomyHours(m); h != nil {
+		stats = append(stats, batStat{"clock", T(lang, "bateria.autonomy"), fmtEnergy(lang, *h) + " h"})
+	}
+	return stats
+}
+
+// batteryAutonomyHours estimates how many hours the battery would cover the
+// current consumption. It returns nil when there is no live consumption (or it
+// is zero), no stored energy or no known capacity, so the card stays hidden.
+func batteryAutonomyHours(m dashboardModel) *float64 {
+	if m.Live == nil || m.BatKwh <= 0 || m.Live.Soc <= 0 {
+		return nil
+	}
+	if m.Live.Consumption == nil || *m.Live.Consumption <= 0 {
+		return nil
+	}
+	h := m.Live.Soc / 100 * m.BatKwh / *m.Live.Consumption
+	return &h
 }
 
 // buildBatChip mirrors the stateChip map of Bateria.tsx.

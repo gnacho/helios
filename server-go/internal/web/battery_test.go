@@ -2,9 +2,12 @@ package web
 
 import (
 	"math"
+	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
+	"helios-server/internal/ha"
 	"helios-server/internal/install"
 	"helios-server/internal/solar"
 )
@@ -190,4 +193,177 @@ func TestBatteryCapacityFromTopology(t *testing.T) {
 	if !strings.Contains(g.KwhText, "20") || !strings.Contains(g.KwhText, "20,0") {
 		t.Fatalf("kwhText = %q, esperado 20,0 de 20,0 kWh", g.KwhText)
 	}
+}
+
+func TestBuildBatStatsNoFabricatedValues(t *testing.T) {
+	m := dashboardModel{Kpis: DayKpis{BatteryChargedKwh: 1.2, BatteryDischargedKwh: 0.8}}
+	stats := buildBatStats("es", m)
+	// Sin HA ni entidades configuradas solo quedan las dos tarjetas reales
+	// (cargada/descargada). Nada de ciclos/salud/temperatura/autonomía fabricados.
+	if len(stats) != 2 {
+		t.Fatalf("stats = %d, esperado 2 (cargada/descargada) sin valores fabricados", len(stats))
+	}
+	for _, s := range stats {
+		switch s.Value {
+		case "312", "98 %", "28 °C", "~3 h":
+			t.Fatalf("valor fabricado en /bateria: %q", s.Value)
+		}
+	}
+	if stats[0].Label != "Cargada hoy" || stats[1].Label != "Descargada hoy" {
+		t.Fatalf("labels = %q / %q", stats[0].Label, stats[1].Label)
+	}
+}
+
+func TestBuildBatStatsReadsConfiguredEntities(t *testing.T) {
+	cycles := 412.0
+	health := 97.0
+	temp := 26.5
+	cons := 1.5
+	m := dashboardModel{
+		Kpis:   DayKpis{BatteryChargedKwh: 1.2, BatteryDischargedKwh: 0.8},
+		BatKwh: 10,
+		Live: &solar.LiveData{
+			Cycles:      &cycles,
+			Health:      &health,
+			Temperature: &temp,
+			Soc:         60,
+			Consumption: &cons,
+		},
+	}
+	stats := buildBatStats("es", m)
+	vals := map[string]string{}
+	for _, s := range stats {
+		vals[s.IconKey] = s.Value
+	}
+	if vals["refresh"] != "412" {
+		t.Fatalf("cycles = %q, esperado 412", vals["refresh"])
+	}
+	if vals["pulse"] != "97 %" {
+		t.Fatalf("health = %q, esperado 97 %%", vals["pulse"])
+	}
+	if vals["thermo"] != "26,5 °C" {
+		t.Fatalf("temperature = %q, esperado 26,5 °C", vals["thermo"])
+	}
+	// Autonomía: 60 % * 10 kWh / 1,5 kW = 4 h.
+	if vals["clock"] != "4,0 h" {
+		t.Fatalf("autonomy = %q, esperado 4,0 h", vals["clock"])
+	}
+}
+
+func TestBuildBatStatsHidesUnconfiguredEntities(t *testing.T) {
+	cycles := 312.0
+	health := 99.0
+	m := dashboardModel{
+		Kpis:   DayKpis{},
+		BatKwh: 10,
+		Live: &solar.LiveData{
+			Cycles: &cycles, Health: &health,
+			Soc:         50, // sin consumo: no hay autonomía
+			Consumption: nil,
+		},
+	}
+	stats := buildBatStats("es", m)
+	icons := map[string]bool{}
+	for _, s := range stats {
+		icons[s.IconKey] = true
+	}
+	if !icons["refresh"] || !icons["pulse"] {
+		t.Fatalf("faltan ciclos/salud: %v", icons)
+	}
+	if icons["thermo"] || icons["clock"] {
+		t.Fatalf("temperatura/autonomía no deberían mostrarse: %v", icons)
+	}
+}
+
+func TestBatteryAutonomyHours(t *testing.T) {
+	if h := batteryAutonomyHours(dashboardModel{}); h != nil {
+		t.Fatalf("sin live/consumo: %v", *h)
+	}
+	cons := 2.0
+	if h := batteryAutonomyHours(dashboardModel{BatKwh: 10, Live: &solar.LiveData{Soc: 60, Consumption: &cons}}); h == nil || *h != 3.0 {
+		t.Fatalf("autonomía = %v, esperado 3.0", h)
+	}
+	zero := 0.0
+	if h := batteryAutonomyHours(dashboardModel{BatKwh: 10, Live: &solar.LiveData{Soc: 60, Consumption: &zero}}); h != nil {
+		t.Fatalf("consumo cero debería ocultar autonomía: %v", *h)
+	}
+	if h := batteryAutonomyHours(dashboardModel{Live: &solar.LiveData{Soc: 60, Consumption: &cons}}); h != nil {
+		t.Fatalf("sin capacidad no hay autonomía: %v", *h)
+	}
+}
+
+// fakeHAReader es un Home Assistant de prueba que solo devuelve los estados que
+// se le dan, para comprobar la página de batería de extremo a extremo.
+type fakeHAReader struct {
+	states map[string]ha.EntityState
+}
+
+func (f *fakeHAReader) GetState(id string) (ha.EntityState, bool) {
+	st, ok := f.states[id]
+	return st, ok
+}
+
+func (f *fakeHAReader) IsConnected() bool { return true }
+
+func (f *fakeHAReader) StatisticsDuringPeriod(startTime, endTime string, statisticIDs []string, period string, types []string) (ha.Stats, error) {
+	return nil, nil
+}
+
+// TestBateriaPageShowsConfiguredEntityValues cierra el caso contrario: con las
+// tres entidades configuradas y legibles, las tarjetas aparecen con su valor.
+func TestBateriaPageShowsConfiguredEntityValues(t *testing.T) {
+	u, r, _ := testUI(t)
+	store := install.NewStore()
+	topo := store.Get()
+	topo.Battery.CyclesID = "sensor.bat_cycles"
+	topo.Battery.HealthID = "sensor.bat_soh"
+	topo.Battery.TemperatureID = "sensor.bat_temp"
+	topo.Batteries = []install.BatteryConfig{topo.Battery}
+	store.Set(topo)
+
+	u.Install = store
+	u.Solar = solar.New(store, u.DB)
+	u.HA = &fakeHAReader{states: map[string]ha.EntityState{
+		"sensor.bat_cycles": {State: "412"},
+		"sensor.bat_soh":    {State: "97"},
+		"sensor.bat_temp":   {State: "26.5"},
+	}}
+
+	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
+	req := httptest.NewRequest("GET", "/bateria", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"Ciclos", "412", "Salud", "97 %", "Temperatura", "26,5 °C"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("falta %q en /bateria con entidades configuradas", want)
+		}
+	}
+	if strings.Contains(body, "~3 h") {
+		t.Fatal("no debe aparecer autonomía fabricada (~3 h)")
+	}
+	// Evidencia legible del caso contrario: las tarjetas renderizadas.
+	cards := extractBatStatCards(body)
+	t.Logf("tarjetas de /bateria con entidades configuradas: %v", cards)
+}
+
+// extractBatStatCards extrae las parejas etiqueta=valor de la tarjeta hero de
+// /bateria (misma extracción que la verificación runtime sobre la base real).
+func extractBatStatCards(html string) []string {
+	re := regexp.MustCompile(`text-muted">([^<]+)</span>\s*<span class="ml-auto[^"]*"[^>]*>([^<]+)</span>`)
+	seen := map[string]bool{}
+	var out []string
+	for _, m := range re.FindAllStringSubmatch(html, -1) {
+		label := strings.TrimSpace(m[1])
+		if seen[label] {
+			continue
+		}
+		seen[label] = true
+		out = append(out, label+" = "+strings.TrimSpace(m[2]))
+	}
+	return out
 }

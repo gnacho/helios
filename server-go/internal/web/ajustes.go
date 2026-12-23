@@ -308,6 +308,15 @@ func inverterColor(key string) string {
 
 // descKeyFor ports the ConnectionSection role -> i18n key mapping.
 func descKeyFor(role, name string) string {
+	// A second battery emits battery_power_1 and the exact switch below sent it
+	// to the default, so the extra pack's power entity was described as house
+	// consumption. The suffix only numbers the pack, it does not change what
+	// the entity is.
+	if i := strings.LastIndex(role, "_"); i > 0 && strings.HasPrefix(role, "battery_") {
+		if _, err := strconv.Atoi(role[i+1:]); err == nil {
+			role = role[:i]
+		}
+	}
 	switch role {
 	case "inverter":
 		return "desc_inverter"
@@ -319,6 +328,12 @@ func descKeyFor(role, name string) string {
 		return "desc_solis_bateria_soc"
 	case "battery_state":
 		return "desc_battery_state"
+	case "battery_cycles":
+		return "desc_battery_cycles"
+	case "battery_health":
+		return "desc_battery_health"
+	case "battery_temperature":
+		return "desc_battery_temperature"
 	case "grid_sensor":
 		return "desc_grid_sensor"
 	case "grid_attrs":
@@ -371,6 +386,17 @@ func entityRows(t install.Topology) []entityRowView {
 		}
 		if b.StateID != "" {
 			add("battery_state"+suf, b.StateID, "")
+		}
+		// The detail readings of #341 are read like any other entity, so they
+		// belong in the list that claims to show which entities are read.
+		if b.CyclesID != "" {
+			add("battery_cycles"+suf, b.CyclesID, "")
+		}
+		if b.HealthID != "" {
+			add("battery_health"+suf, b.HealthID, "")
+		}
+		if b.TemperatureID != "" {
+			add("battery_temperature"+suf, b.TemperatureID, "")
 		}
 	}
 	if t.Grid.Mode == "attrs" {
@@ -892,6 +918,9 @@ func (u *UI) handleAjustesTopology(w http.ResponseWriter, r *http.Request) {
 				PowerUnit:         install.PowerUnit(f.Get(p + "powerUnit")),
 				StateID:           f.Get(p + "stateId"),
 				SocID:             f.Get(p + "socId"),
+				CyclesID:          f.Get(p + "cyclesId"),
+				HealthID:          f.Get(p + "healthId"),
+				TemperatureID:     f.Get(p + "temperatureId"),
 				CapacityKwh:       atof(f.Get(p + "capacityKwh")),
 				ChargingStates:    parseCsvForm(f.Get(p + "chargingStates")),
 				DischargingStates: parseCsvForm(f.Get(p + "dischargingStates")),
@@ -904,6 +933,9 @@ func (u *UI) handleAjustesTopology(w http.ResponseWriter, r *http.Request) {
 			PowerUnit:         install.PowerUnit(f.Get("battery.powerUnit")),
 			StateID:           f.Get("battery.stateId"),
 			SocID:             f.Get("battery.socId"),
+			CyclesID:          f.Get("battery.cyclesId"),
+			HealthID:          f.Get("battery.healthId"),
+			TemperatureID:     f.Get("battery.temperatureId"),
 			CapacityKwh:       atof(f.Get("battery.capacityKwh")),
 			ChargingStates:    parseCsvForm(f.Get("battery.chargingStates")),
 			DischargingStates: parseCsvForm(f.Get("battery.dischargingStates")),
