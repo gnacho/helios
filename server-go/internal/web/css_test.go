@@ -336,3 +336,115 @@ func TestNothingPaintsTextWithTheRawBrand(t *testing.T) {
 		}
 	}
 }
+
+// TestEveryTextTierIsReadable is the general version of TestBrandTextIsReadable:
+// the brand ink was measured and fixed in #324, and then the third tier of plain
+// text turned out to be worse, at 2,26 on the light raised surface and 2,92 on
+// the dark one, across 231 uses (#330). A guard that only knows about the brand
+// colour cannot catch that, so this one walks every text token the stylesheet
+// declares against every surface it can sit on.
+func TestEveryTextTierIsReadable(t *testing.T) {
+	css, err := os.ReadFile(filepath.Join("assets", "css", "app.css"))
+	if err != nil {
+		t.Fatalf("hoja fuente: %v", err)
+	}
+	sheet := string(css)
+
+	// Hex tokens, in declaration order: light first, dark second.
+	hexTok := func(name string, nth int) [3]float64 {
+		re := regexp.MustCompile(`--` + name + `:\s*#([0-9A-Fa-f]{6})`)
+		all := re.FindAllStringSubmatch(sheet, -1)
+		if len(all) <= nth {
+			t.Fatalf("--%s: esperaba al menos %d declaraciones, hay %d", name, nth+1, len(all))
+		}
+		var out [3]float64
+		for i := 0; i < 3; i++ {
+			n, convErr := strconv.ParseInt(all[nth][1][i*2:i*2+2], 16, 32)
+			if convErr != nil {
+				t.Fatalf("--%s: %v", name, convErr)
+			}
+			out[i] = float64(n)
+		}
+		return out
+	}
+	rgbTok := func(name string, nth int) [3]float64 {
+		re := regexp.MustCompile(`--` + name + `:\s*(\d+)\s+(\d+)\s+(\d+)`)
+		all := re.FindAllStringSubmatch(sheet, -1)
+		if len(all) <= nth {
+			t.Fatalf("--%s: esperaba al menos %d declaraciones, hay %d", name, nth+1, len(all))
+		}
+		var out [3]float64
+		for i := 0; i < 3; i++ {
+			n, convErr := strconv.Atoi(all[nth][i+1])
+			if convErr != nil {
+				t.Fatalf("--%s: %v", name, convErr)
+			}
+			out[i] = float64(n)
+		}
+		return out
+	}
+
+	for _, c := range []struct {
+		theme    string
+		nth      int
+		surfaces map[string][3]float64
+	}{
+		{"claro", 0, map[string][3]float64{
+			"fondo":              {244, 246, 250},
+			"superficie elevada": {238, 241, 246},
+			"tarjeta":            {255, 255, 255},
+		}},
+		{"oscuro", 1, map[string][3]float64{
+			"fondo":              {8, 13, 26},
+			"tarjeta":            {16, 24, 40},
+			"superficie elevada": {24, 35, 56},
+		}},
+	} {
+		tiers := map[string][3]float64{
+			"texto principal":  hexTok("text", c.nth),
+			"texto secundario": hexTok("text-muted", c.nth),
+			"texto tenue":      hexTok("text-faint", c.nth),
+			// The rgb twins feed the Tailwind utilities and are a tier off from
+			// the hex names: --text-muted-rgb is the dim one, not the secondary.
+			"utilidad secundaria": rgbTok("text-secondary-rgb", c.nth),
+			"utilidad tenue":      rgbTok("text-muted-rgb", c.nth),
+		}
+		for tier, ink := range tiers {
+			for name, s := range c.surfaces {
+				if got := contrastRatio(ink, s); got < 4.5 {
+					t.Errorf("tema %s: el %s rgb(%v) sobre la %s da %.2f de contraste, AA pide 4,5", c.theme, tier, ink, name, got)
+				}
+			}
+		}
+	}
+}
+
+// TestTheDimTierDidNotComeBack: the palette has two text colours, not three.
+// Keeping the token and the utility alive means someone can quietly give
+// text-faint its own tone again and reintroduce #330 without any template
+// changing, so the equality itself is the guard.
+func TestTheDimTierDidNotComeBack(t *testing.T) {
+	css, err := os.ReadFile(filepath.Join("assets", "css", "app.css"))
+	if err != nil {
+		t.Fatalf("hoja fuente: %v", err)
+	}
+	sheet := string(css)
+
+	hexes := func(name string) []string {
+		re := regexp.MustCompile(`--` + name + `:\s*#([0-9A-Fa-f]{6})`)
+		var out []string
+		for _, m := range re.FindAllStringSubmatch(sheet, -1) {
+			out = append(out, strings.ToUpper(m[1]))
+		}
+		return out
+	}
+	muted, faint := hexes("text-muted"), hexes("text-faint")
+	if len(muted) != 2 || len(faint) != 2 {
+		t.Fatalf("esperaba dos declaraciones de cada una, hay %d y %d", len(muted), len(faint))
+	}
+	for i, theme := range []string{"claro", "oscuro"} {
+		if muted[i] != faint[i] {
+			t.Errorf("tema %s: --text-faint (#%s) vuelve a tener tono propio frente a --text-muted (#%s); la paleta tiene DOS niveles de color, el tercero es de tamaño y peso", theme, faint[i], muted[i])
+		}
+	}
+}

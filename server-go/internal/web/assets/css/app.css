@@ -139,7 +139,7 @@
     --border-strong-rgb: 203 213 225;
     --text-primary-rgb: 12 20 37;
     --text-secondary-rgb: 91 107 132;
-    --text-muted-rgb: 148 163 184;
+    --text-muted-rgb: 91 107 132; /* igualado al secundario: ver el bloque de --text-faint */
     --accent-rgb: 245 158 11; /* ámbar marca Helios */
     --brand-ink-rgb: 168 73 10; /* ámbar tostado: 5,36 sobre el fondo, 5,12 sobre la superficie elevada del menú, 5,80 sobre tarjeta */
     --ok-rgb: 16 185 129;
@@ -154,7 +154,7 @@
     --line: #E3E8F0;
     --text: #0C1425;
     --text-muted: #5B6B84;
-    --text-faint: #94A3B8;
+    --text-faint: #5B6B84;
 
     /* Colores semánticos de energía (claro) */
     --c-solar: #F59E0B;
@@ -214,7 +214,7 @@
     --border-strong-rgb: 42 58 82;
     --text-primary-rgb: 233 238 247;
     --text-secondary-rgb: 147 161 184;
-    --text-muted-rgb: 92 107 133;
+    --text-muted-rgb: 147 161 184; /* igualado al secundario: ver el bloque de --text-faint */
     --accent-rgb: 251 191 36;
     --brand-ink-rgb: 251 191 36; /* sobre el fondo oscuro ya da 11,62: el mismo ámbar */
     --ok-rgb: 52 211 153;
@@ -229,7 +229,7 @@
     --line: #1E2B42;
     --text: #E9EEF7;
     --text-muted: #93A1B8;
-    --text-faint: #5C6B85;
+    --text-faint: #93A1B8;
 
     /* Colores semánticos de energía (oscuro) */
     --c-solar: #FBBF24;
@@ -337,6 +337,18 @@
 @utility text-muted {
   color: var(--text-muted);
 }
+/* text-faint was the third tier of text colour and failed AA on both themes:
+   2,26 on the light raised surface and 2,92 on the dark one, measured in a
+   browser over every surface it sits on, across 231 uses (#330). On the light
+   theme there is no tone that clears 4,5 and still reads dimmer than the
+   secondary tier; the first one that does is the secondary tier itself.
+
+   So the palette has two text colours now, not three, on both themes, and the
+   third step of the hierarchy is typographic: these labels are already 10, 11
+   and 12 px against the 14 and 18 px of the text they sit under. The token
+   stays because the SVG charts fill with var(--text-faint), and the utility
+   stays so the 231 call sites keep working; both now resolve to the secondary
+   tone. css_test.go fails if they drift apart again. */
 @utility text-faint {
   color: var(--text-faint);
 }
