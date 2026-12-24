@@ -220,10 +220,10 @@ type ajustesView struct {
 	// Update (admin).
 	UpdateRunning bool
 	// AutoUpdate: the weekly timer may apply releases (Sunday 03:00).
-	AutoUpdate bool
-	UpdateStep    string
-	UpdatePct     int
-	UpdateSteps   []updateStepView
+	AutoUpdate  bool
+	UpdateStep  string
+	UpdatePct   int
+	UpdateSteps []updateStepView
 
 	// Instalación (nombre y ubicación del dispositivo; viven en KV).
 	InstallName     string

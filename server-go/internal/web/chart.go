@@ -32,13 +32,13 @@ type chartGeom struct{ W, H float64 }
 // Per-chart boxes: width = card content width at a 1440px viewport (1440px
 // sidebar + 1160px content), height = the React chart height prop.
 var (
-	geomDashboard = chartGeom{855, 380}  // Dashboard DayChart (col-span-8 card, height 380)
+	geomDashboard = chartGeom{855, 380} // Dashboard DayChart (col-span-8 card, height 380)
 	// geomHubCard is the same day chart on a hub board card: wider and lower,
 	// so a card with the flow beside it does not grow to a screen per site.
 	geomHubCard = chartGeom{1100, 290}
-	geomInvDay    = chartGeom{757, 300}  // InverterDayChart in its col-span-8 card
-	geomCompare   = chartGeom{1160, 340} // CompareChart (height 340)
-	geomBatSoc    = chartGeom{570, 280}  // SocDayChart (height 280)
+	geomInvDay  = chartGeom{757, 300}  // InverterDayChart in its col-span-8 card
+	geomCompare = chartGeom{1160, 340} // CompareChart (height 340)
+	geomBatSoc  = chartGeom{570, 280}  // SocDayChart (height 280)
 )
 
 func (g chartGeom) x(t float64) float64 {
