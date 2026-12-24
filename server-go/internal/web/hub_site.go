@@ -658,6 +658,10 @@ func enableRemoteChargerControls(v *chargerView, lang, base string, live extensi
 	sv.ChipClassExpr = stSig + " == 'charging' ? '" + jsQuote(chgChipChargingCls) + "' : (" + stSig +
 		" == 'connected' ? '" + jsQuote(chgChipConnectedCls) + "' : '" + jsQuote(chgChipIdleCls) + "')"
 	fillChgControls(sv, lang, live.Key, *live.Controls, live, true, base+"/ui/charger/action")
+	// The current power follows the polled state like the button and chip.
+	if len(sv.Stats) > 0 {
+		sv.Stats[0].Signal = "$chg." + live.Key + ".powerText"
+	}
 	if live.TempC != nil {
 		sv.TempKnown = true
 		sv.TempText = fmtInt(lang, math.Round(*live.TempC)) + " °C"

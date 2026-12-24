@@ -103,6 +103,7 @@ func TestHubSiteCargadorControlsForAdmin(t *testing.T) {
 		"$action = 'amp'",
 		"$action = 'schedule'",
 		"@get('/hub/montesol/ui/charger/state')",
+		`data-text="$chg.main.powerText"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("falta %q en la página del cargador del hub", want)
