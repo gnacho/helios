@@ -126,48 +126,48 @@ templ hubCardBody(c hubCardView, lang string) {
 				<p class="truncate text-xs text-faint" title={ c.Error }>{ c.Error }</p>
 			}
 		} else {
-			// A todo lo ancho la tarjeta se parte en dos: las cifras a la
-			// izquierda y la curva a la derecha, que es como se lee de un
-			// vistazo si un sitio produjo lo que gastó.
-			// Las cifras se centran contra la gráfica: alineadas arriba dejaban
-			// medio metro de tarjeta vacío debajo, porque la altura la manda
-			// la curva.
-			<div class="flex flex-col gap-4 lg:flex-row lg:items-center">
-				<div class="space-y-3 lg:w-[300px] lg:shrink-0">
-					if c.HasToday {
-						<div class="grid grid-cols-2 gap-3">
-							@hubMetric(lang, "hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-700 dark:text-emerald-400")
-							@hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand-ink")
-						</div>
-					} else {
-						<p class="text-sm text-muted">{ T(lang, "hub.todayNoData") }</p>
-					}
-					<div class="flex flex-wrap gap-2 text-xs text-muted">
-						if c.HasToday {
-							<span class="rounded-md bg-surface-2 px-2 py-1">
-								{ T(lang, "hub.autoconsumo") } { fmtPct(lang, c.Today.AutoconsumoPct) }
-							</span>
-							<span class="rounded-md bg-surface-2 px-2 py-1">
-								{ T(lang, "hub.grid") } { fmtEnergy(lang, c.Today.GridImportKwh) }
-							</span>
-						}
-						if c.Live != nil {
-							<span class="rounded-md bg-surface-2 px-2 py-1">
-								{ T(lang, "hub.battery") } { fmtInt(lang, c.Live.Soc) }%
-							</span>
-						}
-					</div>
-					<dl class="grid grid-cols-2 gap-3 border-t border-app pt-3 text-sm">
-						<div>
-							<dt class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days7") }</dt>
-							<dd class="font-semibold tabular-nums text-app">{ fmtWindowEnergy(lang, c.D7) }</dd>
-						</div>
-						<div>
-							<dt class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days30") }</dt>
-							<dd class="font-semibold tabular-nums text-app">{ fmtWindowEnergy(lang, c.D30) }</dd>
-						</div>
-					</dl>
+			// Las cifras van en una sola fila encima: en columna se comían el
+			// hueco de la izquierda sin decir qué hace el sitio ahora. Ese
+			// hueco lo ocupa el flujo de energía, el mismo diagrama del panel
+			// de la instalación, junto a la curva del día.
+			// En móvil no caben cuatro en fila: 2x2 antes que tres y una huérfana.
+			<div class="grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:items-end sm:gap-x-8">
+				if c.HasToday {
+					@hubMetric(lang, "hub.production", fmtEnergy(lang, c.Today.ProductionKwh), "text-emerald-700 dark:text-emerald-400")
+					@hubMetric(lang, "hub.consumption", fmtEnergy(lang, c.Today.ConsumptionKwh), "text-brand-ink")
+				} else {
+					<p class="col-span-2 self-center text-sm text-muted">{ T(lang, "hub.todayNoData") }</p>
+				}
+				<div>
+					<p class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days7") }</p>
+					<p class="text-lg font-semibold tabular-nums text-app">{ fmtWindowEnergy(lang, c.D7) }</p>
 				</div>
+				<div>
+					<p class="text-xs uppercase tracking-wide text-faint">{ T(lang, "hub.days30") }</p>
+					<p class="text-lg font-semibold tabular-nums text-app">{ fmtWindowEnergy(lang, c.D30) }</p>
+				</div>
+				<div class="col-span-2 flex flex-wrap gap-2 text-xs text-muted lg:ml-auto">
+					if c.HasToday {
+						<span class="rounded-md bg-surface-2 px-2 py-1">
+							{ T(lang, "hub.autoconsumo") } { fmtPct(lang, c.Today.AutoconsumoPct) }
+						</span>
+						<span class="rounded-md bg-surface-2 px-2 py-1">
+							{ T(lang, "hub.grid") } { fmtEnergy(lang, c.Today.GridImportKwh) }
+						</span>
+					}
+					if c.Live != nil {
+						<span class="rounded-md bg-surface-2 px-2 py-1">
+							{ T(lang, "hub.battery") } { fmtInt(lang, c.Live.Soc) }%
+						</span>
+					}
+				</div>
+			</div>
+			<div class="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+				if c.Live != nil {
+					<div class="lg:w-[300px] lg:shrink-0">
+						@hubFlow(c, lang)
+					</div>
+				}
 				<div class="w-full min-w-0 lg:flex-1">
 					if c.HasDay {
 						@hubDayChart(c, lang)
@@ -202,6 +202,31 @@ templ hubCardBody(c hubCardView, lang string) {
 				<span></span>
 			}
 		</footer>
+}
+
+// hubFlow is the installation's live energy flow, the diagram of its own panel
+// in the same framed box as the day chart beside it. With Home Assistant down
+// at the site it draws the dashes and the offline chip, like the panel does.
+templ hubFlow(c hubCardView, lang string) {
+	<div class="flex h-full flex-col rounded-xl border border-app bg-surface-2/30 p-3">
+		<div class="flex items-center justify-between gap-2">
+			<p class="text-[11px] font-medium uppercase tracking-[0.08em] text-faint">{ T(lang, "dashboard.flowTitle") }</p>
+			if c.FlowView.LiveConnected {
+				<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-700 dark:text-emerald-400">
+					<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+					{ T(lang, "dashboard.live") }
+				</span>
+			} else {
+				<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-700 dark:text-amber-400">
+					<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+					{ T(lang, "dashboard.offline") }
+				</span>
+			}
+		</div>
+		<div class="my-auto pt-1">
+			@flowSVG(c.FlowView, c.Flow)
+		</div>
+	</div>
 }
 
 // hubDayChart is the installation's own day chart, the very same component its

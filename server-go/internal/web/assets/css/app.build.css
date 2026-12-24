@@ -339,6 +339,9 @@
   .order-3 {
     order: 3;
   }
+  .col-span-2 {
+    grid-column: span 2 / span 2;
+  }
   .col-span-3 {
     grid-column: span 3 / span 3;
   }
@@ -979,6 +982,9 @@
   .gap-x-5 {
     column-gap: calc(var(--spacing) * 5);
   }
+  .gap-x-6 {
+    column-gap: calc(var(--spacing) * 6);
+  }
   .gap-y-0\.5 {
     row-gap: calc(var(--spacing) * 0.5);
   }
@@ -993,6 +999,9 @@
   }
   .gap-y-3 {
     row-gap: calc(var(--spacing) * 3);
+  }
+  .self-center {
+    align-self: center;
   }
   .self-start {
     align-self: flex-start;
@@ -2251,6 +2260,9 @@
     .sm\:gap-5 {
       gap: calc(var(--spacing) * 5);
     }
+    .sm\:gap-x-8 {
+      column-gap: calc(var(--spacing) * 8);
+    }
     .sm\:p-4 {
       padding: calc(var(--spacing) * 4);
     }
@@ -2333,6 +2345,9 @@
     .lg\:ml-\[232px\] {
       margin-left: 232px;
     }
+    .lg\:ml-auto {
+      margin-left: auto;
+    }
     .lg\:block {
       display: block;
     }
@@ -2392,9 +2407,6 @@
     }
     .lg\:flex-row {
       flex-direction: row;
-    }
-    .lg\:items-center {
-      align-items: center;
     }
     .lg\:items-stretch {
       align-items: stretch;

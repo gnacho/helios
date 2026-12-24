@@ -5,6 +5,8 @@ import (
 	"math"
 	"time"
 
+	"github.com/a-h/templ"
+
 	"helios-server/internal/solar"
 )
 
@@ -51,6 +53,23 @@ type flowModel struct {
 	BatteryText string
 	GridText    string
 	HomeColor   string
+
+	// UID suffixes the path ids the animated dots follow. Empty on the panel;
+	// the hub board draws one diagram per installation and repeated ids would
+	// make every card resolve its paths against the first one.
+	UID string
+	// Static drops the bindings to the panel's $live signals: the hub board
+	// has none, and a binding to a missing signal would blank the text.
+	Static bool
+}
+
+// liveBind returns the data-text binding for a flow node, or nothing when the
+// diagram is static.
+func (m flowModel) liveBind(expr string) templ.Attributes {
+	if m.Static {
+		return templ.Attributes{}
+	}
+	return templ.Attributes{"data-text": expr}
 }
 
 func buildFlow(lang string, live *solar.LiveData) flowModel {
