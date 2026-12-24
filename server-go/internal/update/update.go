@@ -435,6 +435,41 @@ func statusError(current, latest string, err error) string {
 }
 
 // RequestUpdate escribe el flag que helios-update.sh observa.
+// autoOffName is the file in the data directory that turns the weekly update
+// off. A file and not a database row because the one reading it is
+// helios-update.sh, run by the systemd timer as root, which has no business
+// opening the app's database. No file means on, which is what every instance
+// had before the switch existed.
+const autoOffName = ".auto-update-off"
+
+// AutoEnabled reports whether the weekly timer may apply a release.
+func AutoEnabled(dataDir string) bool {
+	if dataDir == "" {
+		return true
+	}
+	_, err := os.Lstat(filepath.Join(dataDir, autoOffName))
+	return errors.Is(err, os.ErrNotExist)
+}
+
+// SetAuto turns the weekly update on (removes the file) or off (creates it).
+func SetAuto(dataDir string, on bool) error {
+	if dataDir == "" {
+		return errors.New("sin directorio de datos")
+	}
+	path := filepath.Join(dataDir, autoOffName)
+	if on {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
 func RequestUpdate(dataDir string) bool {
 	flag := filepath.Join(dataDir, ".update-requested")
 	if err := os.WriteFile(flag, []byte(time.Now().UTC().Format(time.RFC3339)), 0o644); err != nil {

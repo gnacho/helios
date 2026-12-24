@@ -45,12 +45,15 @@ done
 APP=helios
 REPO=gnacho/helios
 ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
-OPT_DIR=/opt/helios
-STATE_DIR=/opt/helios/data
+# El layout sale del entorno para que el mismo script sirva a una instalación
+# (/opt/helios, helios-go) y a un hub (/opt/helios-hub, helios-hub). Sin
+# variables, las rutas de siempre.
+OPT_DIR="${HELIOS_OPT_DIR:-/opt/helios}"
+STATE_DIR="$OPT_DIR/data"
 MARKER="$OPT_DIR/.release-id"
-ENV_FILE="$OPT_DIR/server/.env"
+ENV_FILE="${HELIOS_ENV_FILE:-$OPT_DIR/server/.env}"
 BIN="$OPT_DIR/server/helios-go"
-SERVICE_NAME=helios-go
+SERVICE_NAME="${HELIOS_SERVICE:-helios-go}"
 # El progreso lo escribe root, así que vive fuera del directorio de datos del
 # servicio: si estuviera dentro, un usuario del servicio podría plantar un
 # symlink y hacer que root escribiera en otra ruta.
@@ -194,6 +197,18 @@ health_port() {
   esac
   printf '%s' "$_port"
 }
+
+# Autoactualizar: una pasada del timer no aplica nada si el administrador lo
+# ha desactivado en la app (fichero .auto-update-off en el directorio de
+# datos). Una petición hecha desde la app (.update-requested) sí se aplica.
+# Sin fichero, activado: así siguen las instalaciones que ya existían.
+REQUESTED=0
+[ -e "$STATE_DIR/.update-requested" ] && REQUESTED=1
+if [ "$CHECK" = "0" ] && [ "$REQUESTED" = "0" ] && [ -e "$STATE_DIR/.auto-update-off" ]; then
+  log "autoactualizar desactivado: no se aplica nada"
+  echo "autoactualizar desactivado"
+  exit 0
+fi
 
 rm -f "$STATE_DIR/.update-requested" 2>/dev/null || true
 

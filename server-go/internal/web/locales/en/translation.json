@@ -483,6 +483,8 @@
       "kofi": "Support the project on Ko-fi",
       "privacy": "100% private · 0% cloud",
       "checkUpdates": "Check for updates",
+      "autoUpdate": "Update automatically",
+      "autoUpdateWhen": "Sundays at 3:00",
       "checking": "Checking…",
       "checkError": "Could not check for updates",
       "upToDate": "You're up to date - v{{version}} is the latest version",

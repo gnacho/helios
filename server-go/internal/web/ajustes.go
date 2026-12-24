@@ -219,6 +219,8 @@ type ajustesView struct {
 
 	// Update (admin).
 	UpdateRunning bool
+	// AutoUpdate: the weekly timer may apply releases (Sunday 03:00).
+	AutoUpdate bool
 	UpdateStep    string
 	UpdatePct     int
 	UpdateSteps   []updateStepView
@@ -700,6 +702,7 @@ func (u *UI) buildAjustes(r *http.Request, userID string) ajustesView {
 	// Update (solo admin): adoptar un update en curso del fichero local de
 	// progreso (barato); el check de versión va on-demand con Datastar.
 	if isAdmin {
+		v.AutoUpdate = update.AutoEnabled(u.DataDir)
 		for _, s := range ajustesSteps {
 			v.UpdateSteps = append(v.UpdateSteps, updateStepView{Key: s, Label: T(lang, "update.step."+s)})
 		}
@@ -1289,6 +1292,26 @@ func (u *UI) handleAjustesPassword(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleAjustesUserCreate registers a user (wrapper of POST /api/auth/register).
+// handleAjustesAutoUpdate turns the weekly automatic update on or off.
+func (u *UI) handleAjustesAutoUpdate(w http.ResponseWriter, r *http.Request) {
+	username, userID, isAdmin := u.currentUserActor(r)
+	if !isAdmin {
+		ajustesRedirectFlag(w, r, "err", "forbidden")
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		ajustesRedirectFlag(w, r, "err", "autoupdate")
+		return
+	}
+	on := r.PostFormValue("enabled") == "1"
+	if err := update.SetAuto(u.DataDir, on); err != nil {
+		ajustesRedirectFlag(w, r, "err", "autoupdate")
+		return
+	}
+	_ = u.DB.Audit(username, userID, "config.change", map[string]any{"keys": []string{"auto_update"}, "enabled": on})
+	ajustesRedirectFlag(w, r, "saved", "autoupdate")
+}
+
 func (u *UI) handleAjustesUserCreate(w http.ResponseWriter, r *http.Request) {
 	username, userID, isAdmin := u.currentUserActor(r)
 	if !isAdmin {

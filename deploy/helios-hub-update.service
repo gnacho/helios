@@ -1,0 +1,15 @@
+[Unit]
+Description=Helios Hub - aplicar actualización (releases estables + checksums)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# El mismo script que una instalación, con el layout del hub. Copia propia en
+# /opt/helios-hub: si el hub convive con una instalación, cada uno actualiza
+# su script sin depender del otro.
+Environment=HELIOS_OPT_DIR=/opt/helios-hub
+Environment=HELIOS_SERVICE=helios-hub
+Environment=HELIOS_ENV_FILE=/opt/helios-hub/server/hub.conf
+ExecStart=/opt/helios-hub/helios-update.sh
+TimeoutStartSec=600

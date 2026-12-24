@@ -1,11 +1,14 @@
 [Unit]
-Description=Helios — comprobar y aplicar actualizaciones (semanal)
+Description=Helios - comprobar y aplicar actualizaciones (domingos 03:00)
 RefuseManualStart=no
 
 [Timer]
-OnCalendar=weekly
+# Domingo a las 03:00, hora local: la hora con menos uso de la app. Sin
+# retraso aleatorio para que sea la hora que dice Ajustes. Persistent=true la
+# recupera al arrancar si la máquina estaba apagada a esa hora. La app puede
+# desactivarlo (fichero .auto-update-off en el directorio de datos).
+OnCalendar=Sun *-*-* 03:00:00
 Persistent=true
-RandomizedDelaySec=4h
 
 [Install]
 WantedBy=timers.target
