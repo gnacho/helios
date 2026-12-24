@@ -33,6 +33,9 @@ type chartGeom struct{ W, H float64 }
 // sidebar + 1160px content), height = the React chart height prop.
 var (
 	geomDashboard = chartGeom{855, 380}  // Dashboard DayChart (col-span-8 card, height 380)
+	// geomHubCard is the same day chart on a hub board card: wider and lower,
+	// so a card with the flow beside it does not grow to a screen per site.
+	geomHubCard = chartGeom{960, 280}
 	geomInvDay    = chartGeom{757, 300}  // InverterDayChart in its col-span-8 card
 	geomCompare   = chartGeom{1160, 340} // CompareChart (height 340)
 	geomBatSoc    = chartGeom{570, 280}  // SocDayChart (height 280)
@@ -96,7 +99,10 @@ type chartTick struct {
 
 // BuildDayChart computes the SVG geometry for the day series.
 func BuildDayChart(lang string, points []solar.DayPoint, nowMin int, invKeys []string, invNames map[string]string) DayChartModel {
-	g := geomDashboard
+	return buildDayChartIn(geomDashboard, lang, points, nowMin, invKeys, invNames)
+}
+
+func buildDayChartIn(g chartGeom, lang string, points []solar.DayPoint, nowMin int, invKeys []string, invNames map[string]string) DayChartModel {
 	m := DayChartModel{Lang: lang, Now: roundStep(nowMin), W: g.W, H: g.H}
 
 	// yMax: max de producción/consumo/inversores +0.3, ceil. El dominio se
