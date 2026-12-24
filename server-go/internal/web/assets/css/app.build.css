@@ -378,6 +378,9 @@
   .mx-auto {
     margin-inline: auto;
   }
+  .my-1 {
+    margin-block: var(--spacing);
+  }
   .my-auto {
     margin-block: auto;
   }
@@ -769,8 +772,8 @@
   .max-w-\[120px\] {
     max-width: 120px;
   }
-  .max-w-\[140px\] {
-    max-width: 140px;
+  .max-w-\[160px\] {
+    max-width: 160px;
   }
   .max-w-\[220px\] {
     max-width: 220px;
@@ -786,6 +789,9 @@
   }
   .max-w-\[1440px\] {
     max-width: 1440px;
+  }
+  .max-w-\[1600px\] {
+    max-width: 1600px;
   }
   .max-w-sm {
     max-width: var(--container-sm);
@@ -2274,6 +2280,12 @@
     }
   }
   @media (width >= 48rem) {
+    .md\:right-0 {
+      right: 0px;
+    }
+    .md\:left-auto {
+      left: auto;
+    }
     .md\:ml-16 {
       margin-left: calc(var(--spacing) * 16);
     }
@@ -2354,8 +2366,8 @@
     .lg\:w-\[46\%\] {
       width: 46%;
     }
-    .lg\:w-\[260px\] {
-      width: 260px;
+    .lg\:w-\[280px\] {
+      width: 280px;
     }
     .lg\:w-auto {
       width: auto;

@@ -31,9 +31,16 @@ templ AjustesPage(v ajustesView) {
 	@shellLayout(v.pageProps) {
 		<div data-signals={ ajustesSignals(v) } class="w-full">
 			<div class="flex flex-col gap-4 lg:gap-5">
+				// Un hub no tiene conexión local ni precios: su página lo dice
+				// para que no parezcan los ajustes de una instalación.
 				<header>
-					<h1 class="font-display text-2xl font-semibold tracking-[-0.01em] text-app">{ T(v.Lang, "ajustes.title") }</h1>
-					<p class="text-sm text-muted">{ T(v.Lang, "ajustes.subtitle") }</p>
+					if v.HubOnly {
+						<h1 class="font-display text-2xl font-semibold tracking-[-0.01em] text-app">{ T(v.Lang, "hub.settingsTitle") }</h1>
+						<p class="text-sm text-muted">{ T(v.Lang, "hub.settingsSubtitle") }</p>
+					} else {
+						<h1 class="font-display text-2xl font-semibold tracking-[-0.01em] text-app">{ T(v.Lang, "ajustes.title") }</h1>
+						<p class="text-sm text-muted">{ T(v.Lang, "ajustes.subtitle") }</p>
+					}
 				</header>
 				@ajustesSavedBanner(v)
 				<div class="flex w-full flex-col gap-5">

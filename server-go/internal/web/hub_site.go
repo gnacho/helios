@@ -390,6 +390,8 @@ type siteSwitchItem struct {
 	// Push marks an installation that reports by pushing: its detail cannot
 	// be read, so the entry warns instead of pretending.
 	Push bool
+	// Board is the global summary entry that opens the list.
+	Board bool
 }
 
 // siteSwitch lists the installations of this hub, each pointing at the same
@@ -400,7 +402,7 @@ func (u *UI) siteSwitch(current hub.Target, sub string) []siteSwitchItem {
 		return nil
 	}
 	targets, err := u.HubSites.Targets()
-	if err != nil || len(targets) < 2 {
+	if err != nil || len(targets) == 0 {
 		return nil
 	}
 	// The relay and the Datastar patches are not pages: the switcher keeps

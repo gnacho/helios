@@ -7,19 +7,9 @@ import "strconv"
 templ HubPage(v hubView) {
 	@shellLayout(v.pageProps) {
 		<div class="w-full space-y-4">
-			<header class="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h1 class="text-xl font-semibold text-app">{ T(v.Lang, "hub.title") }</h1>
-					<p class="text-sm text-muted">{ T(v.Lang, "hub.subtitle") }</p>
-				</div>
-				if v.IsAdmin {
-					<a href="/hub/sites" class="inline-flex items-center gap-2 rounded-lg border border-app bg-surface px-3 py-1.5 text-sm text-app transition-colors hover:bg-surface-2">
-						@iconLayoutGrid("h-4 w-4")
-						{ T(v.Lang, "hub.manage") }
-					</a>
-				}
-			</header>
-
+			// Sin cabecera propia: el desplegable de la barra superior ya dice
+			// "Resumen global" y las instalaciones se gestionan desde el menú
+			// del usuario.
 			if v.Error != "" {
 				<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">{ v.Error }</p>
 			}
@@ -150,7 +140,7 @@ templ hubCardBody(c hubCardView, lang string) {
 			</div>
 			<div class="flex flex-col gap-3 lg:flex-row lg:items-stretch">
 				if c.Live != nil {
-					<div class="lg:w-[260px] lg:shrink-0">
+					<div class="lg:w-[280px] lg:shrink-0">
 						@hubFlow(c, lang)
 					</div>
 				}

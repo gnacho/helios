@@ -90,8 +90,13 @@ func TestHubLoginAndSidebarSayHub(t *testing.T) {
 	if !strings.Contains(board, "<title>Hub de instalaciones · Helios Hub</title>") {
 		t.Fatal("el título del tablero no nombra al hub")
 	}
-	if !strings.Contains(board, "Resumen de instalaciones") {
-		t.Fatal("falta la coletilla propia del hub en la barra lateral")
+	// El tablero va a pantalla completa, sin barra lateral: la marca del hub
+	// la lleva la barra superior.
+	if !strings.Contains(board, `font-semibold text-app">Helios Hub<`) {
+		t.Fatal("la barra superior del tablero no nombra al hub")
+	}
+	if strings.Contains(board, `id="nav-primary"`) {
+		t.Fatal("el tablero del hub no lleva barra lateral")
 	}
 	if strings.Contains(board, ">Monitor Solar<") {
 		t.Fatal("el hub no debe usar la coletilla de la instalación")

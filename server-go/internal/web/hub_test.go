@@ -412,7 +412,7 @@ func TestBoardDrawsTheDayChartOfEachSite(t *testing.T) {
 	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
 
 	// La gráfica del panel, en la geometría apaisada de la tarjeta.
-	if n := strings.Count(body, `viewBox="0 0 960 280"`); n != 2 {
+	if n := strings.Count(body, `viewBox="0 0 1100 290"`); n != 2 {
 		t.Errorf("gráficas del día con la geometría de tarjeta = %d, esperadas 2", n)
 	}
 	// Ni un id repetido: con dos tarjetas, dos degradados distintos.

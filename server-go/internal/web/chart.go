@@ -35,7 +35,7 @@ var (
 	geomDashboard = chartGeom{855, 380}  // Dashboard DayChart (col-span-8 card, height 380)
 	// geomHubCard is the same day chart on a hub board card: wider and lower,
 	// so a card with the flow beside it does not grow to a screen per site.
-	geomHubCard = chartGeom{960, 280}
+	geomHubCard = chartGeom{1100, 290}
 	geomInvDay    = chartGeom{757, 300}  // InverterDayChart in its col-span-8 card
 	geomCompare   = chartGeom{1160, 340} // CompareChart (height 340)
 	geomBatSoc    = chartGeom{570, 280}  // SocDayChart (height 280)

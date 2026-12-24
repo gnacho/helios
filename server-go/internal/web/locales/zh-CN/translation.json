@@ -905,6 +905,8 @@
     "siteOpenRemote": "打开它自己的网站",
     "siteSwitch": "切换安装点",
     "siteBoard": "全局概览",
+    "settingsTitle": "中心设置",
+    "settingsSubtitle": "此中心的站点、用户、外观和更新。",
     "sitePushShort": "推送",
     "siteLastSeen": "最后一次已知读数",
     "siteLastSeenAt": "{{time}}（{{age}}）",

@@ -82,7 +82,9 @@ type pageProps struct {
 	Error   string
 	Next    string
 
-	Username   string
+	Username string
+	// IsAdmin gates the admin-only entries of the shell (the hub's user menu).
+	IsAdmin    bool
 	Collapsed  bool
 	ChargerOn  bool
 	BydOn      bool
@@ -1070,6 +1072,7 @@ func (u *UI) baseProps(r *http.Request, userID, path, lang string) pageProps {
 				p.Lang = normalizeLang(usr.Language)
 			}
 			p.Username = usr.Username
+			p.IsAdmin = usr.Role == "admin"
 		}
 	}
 	if u.Install != nil {
@@ -1095,6 +1098,11 @@ func (u *UI) baseProps(r *http.Request, userID, path, lang string) pageProps {
 		if n, err := u.HubSites.Count(); err == nil && n > 0 {
 			p.HubOn = true
 		}
+	}
+	// A hub always offers the switcher, opening on the global summary; the
+	// installation pages overwrite it with their own entry marked.
+	if p.HubOnly {
+		p.SiteSwitch = u.siteSwitch(hub.Target{}, "")
 	}
 	p.Alerts, p.AlertLevel = u.liveAlerts(userID)
 	p.AlertCount = len(p.Alerts)

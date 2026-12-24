@@ -907,6 +907,8 @@
     "siteOpenRemote": "Open its own site",
     "siteSwitch": "Switch installation",
     "siteBoard": "Global summary",
+    "settingsTitle": "Hub settings",
+    "settingsSubtitle": "Installations, users, appearance and updates of this hub.",
     "sitePushShort": "push",
     "siteLastSeen": "Last known reading",
     "siteLastSeenAt": "At {{time}} ({{age}})",
