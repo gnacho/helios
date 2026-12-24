@@ -116,3 +116,26 @@ func TestChargerStateWithExtensionOff(t *testing.T) {
 		t.Fatalf("unexpected body: %s", got)
 	}
 }
+
+// The state says which controls each charger has, so a hub can draw them: a
+// charger with a switch and an amp entity but no schedule reports exactly that.
+func TestChargerStateReportsControls(t *testing.T) {
+	cfg := chargerConfig(true)
+	cfg.CarCharger.Chargers[0].SwitchID = "switch.cargador"
+	cfg.CarCharger.Chargers[0].AmpID = "number.amperios"
+	store := extensions.NewStore()
+	store.Set(cfg)
+	s := &Server{ExtStore: store, ExtHA: &fakeExtHA{states: map[string]string{"switch.cargador": "on", "number.amperios": "10"}}}
+
+	rec := httptest.NewRecorder()
+	s.handleChargerState(rec, httptest.NewRequest(http.MethodGet, "/api/charger/state", nil))
+	_, chargers := decodeChargerState(t, rec.Body.Bytes())
+	if len(chargers) != 1 || chargers[0].Controls == nil {
+		t.Fatalf("el estado debe traer controls: %s", rec.Body.String())
+	}
+	got := *chargers[0].Controls
+	want := extensions.ChargerControls{Switch: true, Amps: true}
+	if got != want {
+		t.Fatalf("controls = %+v, want %+v", got, want)
+	}
+}

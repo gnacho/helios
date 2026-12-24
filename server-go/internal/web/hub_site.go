@@ -2,8 +2,11 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -563,9 +566,9 @@ func (u *UI) handleHubSiteInvHistorico(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleHubSiteCargador serves GET /hub/{site}/cargador: the charger of an
-// installation, read-only. The hub is a window, never a remote control, so the
-// page carries no action: the charger state, the day curve and the history come
-// from the installation's own API and nothing is ever posted back.
+// installation. The state, the day curve and the history come from the
+// installation's own API. A hub admin also gets the controls, which post to
+// handleHubSiteChargerAction; everyone else sees the read-only page.
 func (u *UI) handleHubSiteCargador(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
@@ -629,8 +632,195 @@ func (u *UI) handleHubSiteCargador(w http.ResponseWriter, r *http.Request) {
 
 	p := u.siteProps(r, userID, t, "/cargador")
 	p.Title = T(lang, "nav.cargador") + " · " + t.Name
+	_, _, isAdmin := u.currentUserActor(r)
 	v := buildChargerReadOnly(lang, p, newPalette(), today, "/hub/"+siteKey(t), charger, state.Chargers, day, chgHist, solarHis, r.URL.Query())
+	// A hub admin drives the charger from here when the installation says
+	// which controls it has (older versions do not, and stay read-only).
+	if isAdmin && charger.Controls != nil {
+		enableRemoteChargerControls(&v, lang, "/hub/"+siteKey(t), charger, state.Chargers)
+	}
 	_ = ChargerPage(v).Render(r.Context(), w)
+}
+
+// enableRemoteChargerControls turns the read-only view into the driveable one:
+// the same controls as the local page, posting to the hub, and $chg signals
+// refreshed by polling the hub, which reads the installation.
+func enableRemoteChargerControls(v *chargerView, lang, base string, live extensions.LiveCharger, all []extensions.LiveCharger) {
+	sv := v.Active
+	if sv == nil {
+		return
+	}
+	v.ReadOnly, v.Remote = false, true
+	sv.ReadOnly, sv.Remote = false, true
+	stSig := "$chg." + live.Key + ".state"
+	sv.ChipStateExpr = stSig
+	sv.ChipTextExpr = "$chg." + live.Key + ".stateText"
+	sv.ChipClassExpr = stSig + " == 'charging' ? '" + jsQuote(chgChipChargingCls) + "' : (" + stSig +
+		" == 'connected' ? '" + jsQuote(chgChipConnectedCls) + "' : '" + jsQuote(chgChipIdleCls) + "')"
+	fillChgControls(sv, lang, live.Key, *live.Controls, live, true, base+"/ui/charger/action")
+	if live.TempC != nil {
+		sv.TempKnown = true
+		sv.TempText = fmtInt(lang, math.Round(*live.TempC)) + " °C"
+	}
+
+	signals := map[string]any{
+		"chg": remoteChargerSignals(lang, all),
+		"ui": map[string]any{"busy": false, "error": "", "charger": live.Key, "action": "", "amps": nil,
+			"pending": "", "pendingAt": 0},
+		"schedTime":  "",
+		"schedHours": 4,
+	}
+	if b, err := json.Marshal(signals); err == nil {
+		v.Signals = string(b)
+	}
+	v.StreamURL = base + "/ui/charger/state"
+}
+
+// remoteChargerSignals is the $chg subtree of an installation's chargers.
+func remoteChargerSignals(lang string, all []extensions.LiveCharger) map[string]any {
+	chg := map[string]any{}
+	for _, c := range all {
+		chg[c.Key] = chgSignalOf(lang, c)
+	}
+	return chg
+}
+
+// freshRemoteChargerState reads the charger state past the cache and stores
+// it, so the pages that follow an action see the new state.
+func (u *UI) freshRemoteChargerState(ctx context.Context, t hub.Target) (hub.RemoteChargerState, error) {
+	hubChargerCache.mu.Lock()
+	delete(hubChargerCache.entries, t.URL)
+	hubChargerCache.mu.Unlock()
+	return u.remoteChargerState(ctx, t)
+}
+
+// handleHubSiteChargerState serves GET /hub/{site}/ui/charger/state: the $chg
+// signals of the installation, polled by the hub charger page.
+func (u *UI) handleHubSiteChargerState(w http.ResponseWriter, r *http.Request) {
+	userID, _ := auth.UserIDFrom(r.Context())
+	lang := u.userLang(userID)
+	key, _ := splitSitePath(r.URL.Path)
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	state, err := u.freshRemoteChargerState(r.Context(), t)
+	gen := datastar.NewSSE(w, r)
+	if err != nil {
+		return
+	}
+	_ = gen.MarshalAndPatchSignals(map[string]any{"chg": remoteChargerSignals(lang, state.Chargers)})
+}
+
+// handleHubSiteChargerAction serves POST /hub/{site}/ui/charger/action: it
+// forwards one charger action to the installation with the site token, then
+// waits (bounded) for the installation to report the new state, like the
+// local route waits for Home Assistant.
+func (u *UI) handleHubSiteChargerAction(w http.ResponseWriter, r *http.Request) {
+	username, userID, isAdmin := u.currentUserActor(r)
+	lang := u.userLang(userID)
+	var body hub.ChargerAction
+	decodeErr := json.NewDecoder(r.Body).Decode(&body)
+	key, _ := splitSitePath(r.URL.Path)
+
+	gen := datastar.NewSSE(w, r)
+	fail := func(msg string) {
+		_ = gen.MarshalAndPatchSignals(map[string]any{"ui": map[string]any{"pending": "", "error": msg}})
+	}
+	if !isAdmin || decodeErr != nil || body.Charger == "" {
+		fail(T(lang, "common.error"))
+		return
+	}
+	t, err := u.resolveHubSite(key)
+	if err != nil {
+		fail(T(lang, "common.error"))
+		return
+	}
+	if u.DB != nil {
+		u.DB.Audit(username, userID, "charger.action", map[string]any{"site": t.Name, "charger": body.Charger, "action": body.Action})
+	}
+
+	err = hub.NewSiteClient(t.URL, t.Token).ChargerAction(r.Context(), body)
+	confirmed := err == nil
+	var state hub.RemoteChargerState
+	if err == nil {
+		state, confirmed = u.waitRemoteCharger(r.Context(), t, body)
+	} else {
+		log.Printf("[hub-chg-action] %s %s %s error=%v", t.Name, body.Charger, body.Action, err)
+		state, _ = u.freshRemoteChargerState(r.Context(), t)
+	}
+
+	patch := map[string]any{"ui": map[string]any{"pending": "", "error": ""}}
+	if len(state.Chargers) > 0 {
+		patch["chg"] = remoteChargerSignals(lang, state.Chargers)
+	}
+	switch {
+	case err != nil:
+		patch["ui"] = map[string]any{"pending": "", "error": remoteChargerActionError(lang, err)}
+	case !confirmed:
+		patch["ui"] = map[string]any{"pending": "", "error": T(lang, "cargador.errorNotConfirmed")}
+	}
+	_ = gen.MarshalAndPatchSignals(patch)
+}
+
+// waitRemoteCharger re-reads the installation until the charger shows the
+// requested state, for at most a few seconds: the installation itself only
+// answers once Home Assistant took the command, not once it applied it.
+func (u *UI) waitRemoteCharger(ctx context.Context, t hub.Target, a hub.ChargerAction) (hub.RemoteChargerState, bool) {
+	deadline := time.Now().Add(remoteChargerWait)
+	for {
+		state, err := u.freshRemoteChargerState(ctx, t)
+		if err == nil {
+			for _, c := range state.Chargers {
+				if c.Key == a.Charger && remoteChargerMatches(c, a) {
+					return state, true
+				}
+			}
+		}
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			return state, false
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+}
+
+// remoteChargerWait bounds waitRemoteCharger.
+var remoteChargerWait = 3 * time.Second
+
+// remoteChargerMatches tells whether the live state reflects the action.
+func remoteChargerMatches(c extensions.LiveCharger, a hub.ChargerAction) bool {
+	switch a.Action {
+	case "on", "off":
+		return c.SwitchOn != nil && *c.SwitchOn == (a.Action == "on")
+	case "amp":
+		return a.Amps == nil || (c.Amps != nil && math.Abs(*c.Amps-*a.Amps) < 0.05)
+	case "schedule":
+		return c.Scheduled
+	case "unschedule":
+		return !c.Scheduled && c.TimerRemainingS == nil
+	}
+	return true
+}
+
+// remoteChargerActionError turns a refused remote action into the same short
+// messages as the local page. A 403 is the token: read-only, or not owned by
+// an admin of the installation.
+func remoteChargerActionError(lang string, err error) string {
+	var ae *hub.ChargerActionError
+	if !errors.As(err, &ae) {
+		return T(lang, "common.error")
+	}
+	if ae.Status == http.StatusForbidden || ae.Status == http.StatusUnauthorized {
+		return T(lang, "cargador.errorHubToken")
+	}
+	for _, known := range []error{extensions.ErrChargerNoSwitch, extensions.ErrChargerNoAmp, extensions.ErrChargerAmps,
+		extensions.ErrChargerDelay, extensions.ErrChargerDuration, extensions.ErrChargerScheduleActive} {
+		if ae.Message == known.Error() {
+			return chargerActionError(lang, known)
+		}
+	}
+	return T(lang, "common.error")
 }
 
 // pickRemoteCharger selects the charger the page shows: the one the tab asks

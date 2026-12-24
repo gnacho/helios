@@ -214,6 +214,7 @@
     "errorNoSwitch": "此充电器未配置开关",
     "errorNoAmp": "此充电器没有电流控制",
     "errorNotConfirmed": "充电器未确认更改：请确认车辆有充电需求",
+    "errorHubToken": "此安装的令牌无法控制充电桩：需要管理员拥有的写入权限令牌。",
     "errorAmps": "电流超出范围 (6-32 A)",
     "errorDelay": "开始时间超出范围 (0-24 小时)",
     "errorDuration": "时长超出范围 (1-12 小时)",

@@ -381,7 +381,7 @@ func TestBuildDurationSelect(t *testing.T) {
 // chgTimedClickExpr must read the three portable pickers and post both values
 // in a single action.
 func TestChgTimedClickExpr(t *testing.T) {
-	expr := chgTimedClickExpr("c2")
+	expr := chgTimedClickExpr("c2", "/ui/charger/action")
 	for _, want := range []string{"$action = 'timed'", "chg-h-c2", "chg-m-c2", "chg-d-c2", "$schedHours", "$schedTime", "@post('/ui/charger/action')"} {
 		if !strings.Contains(expr, want) {
 			t.Fatalf("missing %q in %q", want, expr)

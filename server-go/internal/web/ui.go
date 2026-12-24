@@ -594,6 +594,8 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/hub/{site}/ui/inv-historico", u.handleHubSiteInvHistorico)
 		r.Get("/hub/{site}/cargador", u.handleHubSiteCargador)
 		r.Get("/hub/{site}/cargador/imagen/{key}", u.handleHubSiteCargadorImagen)
+		r.Get("/hub/{site}/ui/charger/state", u.handleHubSiteChargerState)
+		r.Post("/hub/{site}/ui/charger/action", u.handleHubSiteChargerAction)
 
 		// Ajustes form wrappers (PRG): llaman a los mismos servicios en
 		// proceso que los endpoints JSON (ver ajustes.go).
