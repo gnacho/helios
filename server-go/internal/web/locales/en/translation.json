@@ -853,7 +853,7 @@
     "stateOk": "Online",
     "stateStale": "Stale data",
     "stateOffline": "Offline",
-    "totals": "Total of the installations that answer",
+    "totals": "Global summary",
     "missing": "{{n}} not answering",
     "sitesTitle": "Hub installations",
     "sitesSubtitle": "Every installation is independent: its URL, its user and its database.",
@@ -920,7 +920,12 @@
     "siteAgoNow": "less than a minute ago",
     "siteAgoMin": "{{n}} min ago",
     "siteAgoHour": "{{n}} h ago",
-    "siteAgoDay": "{{n}} days ago"
+    "siteAgoDay": "{{n}} days ago",
+    "globalOnline": "{{n}} of {{total}} online",
+    "now": "Now",
+    "autosuficiencia": "Self-sufficiency",
+    "export": "Export",
+    "share": "Today's production by installation"
   },
   "invhistorico": {
     "title": "Per-inverter history",

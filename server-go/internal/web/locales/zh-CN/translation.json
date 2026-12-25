@@ -851,7 +851,7 @@
     "stateOk": "在线",
     "stateStale": "数据过旧",
     "stateOffline": "离线",
-    "totals": "有响应的安装合计",
+    "totals": "全局概览",
     "missing": "{{n}} 无响应",
     "sitesTitle": "中心的安装",
     "sitesSubtitle": "每个安装相互独立：各自的地址、用户和数据库。",
@@ -918,7 +918,12 @@
     "siteAgoNow": "不到一分钟前",
     "siteAgoMin": "{{n}} 分钟前",
     "siteAgoHour": "{{n}} 小时前",
-    "siteAgoDay": "{{n}} 天前"
+    "siteAgoDay": "{{n}} 天前",
+    "globalOnline": "{{n}} / {{total}} 在线",
+    "now": "当前",
+    "autosuficiencia": "自给率",
+    "export": "上网",
+    "share": "今日各安装发电量"
   },
   "invhistorico": {
     "title": "按逆变器查看历史",
