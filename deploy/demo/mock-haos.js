@@ -199,7 +199,7 @@ function dayEnergy(date, uptoH = 24) {
     redExport: round2(exp),
     batCharge: round2(chg),
     batDischarge: round2(dis),
-    solisDeep: round2(solis + fox), // energia_solis_diaria_um = total planta
+    solisDeep: round2(solis),       // energia_solis_diaria_um (tope del Solis en la demo: 35 kWh)
     foxDeep: round2(fox),           // almacen_pinza_energy_produced_b
   }
   if (full) {
