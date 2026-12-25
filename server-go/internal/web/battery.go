@@ -571,6 +571,9 @@ func buildBatStats(lang string, m dashboardModel) []batStat {
 		if m.Live.Temperature != nil {
 			stats = append(stats, batStat{"thermo", T(lang, "bateria.temperature"), formatNumber(lang, *m.Live.Temperature, 1) + " °C"})
 		}
+		if m.Live.Voltage != nil {
+			stats = append(stats, batStat{"gauge", T(lang, "bateria.voltage"), formatNumber(lang, *m.Live.Voltage, 1) + " V"})
+		}
 	}
 	// Autonomy is derived from what is already known: stored energy (capacity by
 	// state of charge) over current consumption. No live consumption means no

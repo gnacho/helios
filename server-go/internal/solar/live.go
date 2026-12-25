@@ -58,6 +58,7 @@ type LiveData struct {
 	Cycles         *float64       `json:"cycles"`
 	Health         *float64       `json:"health"`
 	Temperature    *float64       `json:"temperature"`
+	Voltage        *float64       `json:"voltage"`
 	Grid           *float64       `json:"grid"`
 	Solis          float64        `json:"solis"`
 	Fox            float64        `json:"fox"`
@@ -321,7 +322,7 @@ func (s *Solar) ComputeLive(haReader HAReader) LiveData {
 
 	// Optional battery detail readings (#341): the first enabled battery feeds
 	// the hero card. Nil when unconfigured or unreadable, so the card hides.
-	var batCycles, batHealth, batTemp *float64
+	var batCycles, batHealth, batTemp, batVolt *float64
 	for _, b := range t.BatteryList() {
 		if !b.Enabled {
 			continue
@@ -329,6 +330,7 @@ func (s *Solar) ComputeLive(haReader HAReader) LiveData {
 		batCycles = entityNumIfAvailable(haReader, b.CyclesID, 1)
 		batHealth = entityNumIfAvailable(haReader, b.HealthID, 1)
 		batTemp = entityNumIfAvailable(haReader, b.TemperatureID, 1)
+		batVolt = entityNumIfAvailable(haReader, b.VoltageID, 1)
 		break
 	}
 
@@ -484,6 +486,7 @@ func (s *Solar) ComputeLive(haReader HAReader) LiveData {
 		Cycles:         batCycles,
 		Health:         batHealth,
 		Temperature:    batTemp,
+		Voltage:        batVolt,
 		Grid:           gridPtr,
 		Solis:          Round3(inv0.Kw),
 		Fox:            Round3(inv1.Kw),

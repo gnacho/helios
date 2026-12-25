@@ -368,6 +368,8 @@ func descKeyFor(role, name string) string {
 		return "desc_battery_health"
 	case "battery_temperature":
 		return "desc_battery_temperature"
+	case "battery_voltage":
+		return "desc_battery_voltage"
 	case "grid_sensor":
 		return "desc_grid_sensor"
 	case "grid_attrs":
@@ -431,6 +433,9 @@ func entityRows(t install.Topology) []entityRowView {
 		}
 		if b.TemperatureID != "" {
 			add("battery_temperature"+suf, b.TemperatureID, "")
+		}
+		if b.VoltageID != "" {
+			add("battery_voltage"+suf, b.VoltageID, "")
 		}
 	}
 	if t.Grid.Mode == "attrs" {
@@ -956,6 +961,7 @@ func (u *UI) ApplyTopology(username, userID string, f url.Values) (string, bool)
 				CyclesID:          f.Get(p + "cyclesId"),
 				HealthID:          f.Get(p + "healthId"),
 				TemperatureID:     f.Get(p + "temperatureId"),
+				VoltageID:         f.Get(p + "voltageId"),
 				CapacityKwh:       atof(f.Get(p + "capacityKwh")),
 				ChargingStates:    parseCsvForm(f.Get(p + "chargingStates")),
 				DischargingStates: parseCsvForm(f.Get(p + "dischargingStates")),
@@ -971,6 +977,7 @@ func (u *UI) ApplyTopology(username, userID string, f url.Values) (string, bool)
 			CyclesID:          f.Get("battery.cyclesId"),
 			HealthID:          f.Get("battery.healthId"),
 			TemperatureID:     f.Get("battery.temperatureId"),
+			VoltageID:         f.Get("battery.voltageId"),
 			CapacityKwh:       atof(f.Get("battery.capacityKwh")),
 			ChargingStates:    parseCsvForm(f.Get("battery.chargingStates")),
 			DischargingStates: parseCsvForm(f.Get("battery.dischargingStates")),

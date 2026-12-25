@@ -59,6 +59,9 @@ func (s *Server) handleGetInstall(w http.ResponseWriter, r *http.Request) {
 		if b.TemperatureID != "" {
 			rows = append(rows, map[string]any{"role": "battery_temperature" + suf, "entidad": b.TemperatureID})
 		}
+		if b.VoltageID != "" {
+			rows = append(rows, map[string]any{"role": "battery_voltage" + suf, "entidad": b.VoltageID})
+		}
 	}
 	if t.Grid.Mode == "attrs" && t.Grid.AttrsID != nil {
 		rows = append(rows, map[string]any{"role": "grid_attrs", "entidad": *t.Grid.AttrsID})
