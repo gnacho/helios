@@ -153,6 +153,8 @@ func iconForNav(key string, class string) templ.Component {
 		return iconLayoutGrid(class)
 	case "carSide":
 		return iconCar(class)
+	case "settings":
+		return iconSettings(class)
 	}
 	return iconActivity(class)
 }
@@ -204,6 +206,11 @@ func navEntriesForProps(p pageProps) []navEntry {
 	// at a page that cannot render would be a dead link in the menu.
 	if p.SiteCharger {
 		items = append(items, navEntry{Path: p.SiteBase + "/charger", Key: "nav.cargador", IconKey: "car"})
+	}
+	// Ajustes de la instalación: solo para un admin del hub, que es quien
+	// puede guardar (el POST reenvía el formulario con el token).
+	if p.IsAdmin {
+		items = append(items, navEntry{Path: p.SiteBase + "/settings", Key: "nav.ajustes", IconKey: "settings"})
 	}
 	// No way back to the board here: the site switcher in the top bar opens
 	// with "Global summary", and a second route to it only crowded the menu.

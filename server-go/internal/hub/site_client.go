@@ -173,6 +173,91 @@ func (c *SiteClient) Install(ctx context.Context) (RemoteInstall, error) {
 	}, nil
 }
 
+// RemoteSettings is the full settings payload of an installation, read through
+// GET /api/settings. It carries no secret: the HA connection is a boolean and
+// the extensions hold only entity ids and names.
+type RemoteSettings struct {
+	InstallName     string            `json:"installName"`
+	InstallLocation string            `json:"installLocation"`
+	InstallLat      string            `json:"installLat"`
+	InstallLon      string            `json:"installLon"`
+	PriceImport     float64           `json:"priceImport"`
+	PriceExport     float64           `json:"priceExport"`
+	Co2Factor       float64           `json:"co2Factor"`
+	Topology        install.Topology  `json:"topology"`
+	Extensions      extensions.Config `json:"extensions"`
+	AutoUpdate      bool              `json:"autoUpdate"`
+	ResumenHora     string            `json:"resumenHora"`
+	HAConnected     bool              `json:"haConnected"`
+	Version         string            `json:"version"`
+}
+
+// Settings reads the installation settings in one go.
+func (c *SiteClient) Settings(ctx context.Context) (*RemoteSettings, error) {
+	var out RemoteSettings
+	if err := c.getJSON(ctx, "/api/settings", &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SettingsResult is the answer of POST /api/settings/{section} on an
+// installation: the HTTP status and the flag (saved or error) it returned.
+type SettingsResult struct {
+	Status int
+	OK     bool
+	Flag   string
+}
+
+// PostSettings forwards a settings form (already parsed url.Values) to the
+// installation, preserving the exact fields. The 200/400/401/403/404 status is
+// returned as-is so the hub can tell a read-only token (403) from a section
+// validation error (400) and an old installation without /api/settings (404).
+func (c *SiteClient) PostSettings(ctx context.Context, section string, form url.Values) (*SettingsResult, error) {
+	if c == nil || c.BaseURL == "" {
+		return nil, fmt.Errorf("instalación sin dirección")
+	}
+	client := c.HTTP
+	if client == nil {
+		client = &http.Client{Timeout: siteReadTimeout}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/api/settings/"+section, strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	if c.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	res := &SettingsResult{Status: resp.StatusCode}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSiteBytes))
+	if err != nil {
+		return nil, err
+	}
+	var parsed struct {
+		OK    bool   `json:"ok"`
+		Flag  string `json:"flag"`
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		// Non-JSON answer (proxy error page): keep the status only.
+		return res, nil
+	}
+	res.OK = parsed.OK
+	res.Flag = parsed.Flag
+	if parsed.Error != "" {
+		res.Flag = parsed.Error
+	}
+	return res, nil
+}
+
 // Kpis reads the consolidated figures of one day, already decorated by the
 // installation with its own prices.
 func (c *SiteClient) Kpis(ctx context.Context, date string) (solar.DayKpis, error) {

@@ -294,6 +294,8 @@ func (u *UI) pageHandler(path string) http.HandlerFunc {
 			return u.handleHubSiteInvHistorico
 		case "/charger":
 			return u.handleHubSiteCargador
+		case "/settings":
+			return u.handleHubSiteAjustes
 		}
 		return nil
 	}
@@ -605,6 +607,8 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/hub/{site}/ui/chg", u.handleHubSiteChgPatch)
 		r.Get("/hub/{site}/ui/chg-curve", u.handleHubSiteChgCurve)
 		r.Post("/hub/{site}/charger/charger-image", u.handleHubSiteChargerImageUpload)
+		r.Get("/hub/{site}/settings", u.handleHubSiteAjustes)
+		r.Post("/hub/{site}/settings/{section}", u.handleHubSiteAjustesPost)
 
 		// Ajustes form wrappers (PRG): llaman a los mismos servicios en
 		// proceso que los endpoints JSON (ver ajustes.go).
@@ -1190,6 +1194,13 @@ func (u *UI) installSunNote(lang, location string) string {
 		return ""
 	}
 	sr, ss := u.installSunTimes()
+	return sunNoteText(lang, location, sr, ss)
+}
+
+// sunNoteText renders the "Sol hoy" line from precomputed sunrise/sunset
+// minutes, so the local page and the hub (which computes them from the remote
+// coordinates) share the exact same string.
+func sunNoteText(lang, location string, sr, ss int) string {
 	if location != "" {
 		return T(lang, "ajustes.install.sunTodayAt", map[string]string{
 			"location": location,
