@@ -839,9 +839,13 @@ html.reduce-motion .chg-photo {
 /* Plegado del menú lateral: el ancho lo cambia una señal de cliente, pero las
    etiquetas solo desaparecen cuando llega el parche del servidor, decenas de
    milisegundos después, así que el texto se veía apretujándose dentro de un
-   raíl de 64 px. `sb-fade` lo marca el propio aside cuando la señal ya no
-   coincide con lo que se renderizó: el contenido se desvanece primero y la
-   anchura espera a que haya terminado. */
+   raíl de 64 px. Mientras la señal (data-nav del aside) no coincide con lo
+   que se renderizó (data-sb del <nav> parcheado), el contenido se desvanece y
+   la anchura espera. Va en CSS porque el data-class del aside no se vuelve a
+   renderizar: una clase calculada con el primer render se quedaba puesta tras
+   el primer plegado y el raíl salía en blanco hasta recargar. */
 #nav-primary > * { transition: opacity 90ms linear; }
-#nav-primary.sb-fade { transition-delay: 90ms; }
-#nav-primary.sb-fade > * { opacity: 0; }
+#nav-primary[data-nav="side-rail"]:has(> nav[data-sb="side"]),
+#nav-primary[data-nav="side"]:has(> nav[data-sb="rail"]) { transition-delay: 90ms; }
+#nav-primary[data-nav="side-rail"]:has(> nav[data-sb="side"]) > *,
+#nav-primary[data-nav="side"]:has(> nav[data-sb="rail"]) > * { opacity: 0; }

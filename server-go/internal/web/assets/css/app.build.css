@@ -3172,10 +3172,10 @@ html.reduce-motion .chg-photo {
 #nav-primary > * {
   transition: opacity 90ms linear;
 }
-#nav-primary.sb-fade {
+#nav-primary[data-nav="side-rail"]:has(> nav[data-sb="side"]), #nav-primary[data-nav="side"]:has(> nav[data-sb="rail"]) {
   transition-delay: 90ms;
 }
-#nav-primary.sb-fade > * {
+#nav-primary[data-nav="side-rail"]:has(> nav[data-sb="side"]) > *, #nav-primary[data-nav="side"]:has(> nav[data-sb="rail"]) > * {
   opacity: 0;
 }
 @property --tw-translate-x {

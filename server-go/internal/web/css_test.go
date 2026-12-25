@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"math"
 	"os"
 	"path/filepath"
@@ -188,32 +189,47 @@ func TestNoAppUtilityCollidesWithAThemeToken(t *testing.T) {
 
 // TestTheLabelsFadeBeforeTheMenuFolds: the width is driven by a client signal
 // and the rail markup only arrives with the server patch, tens of milliseconds
-// later. Without a fade keyed on the signal the long labels sit inside a 64px
-// rail for that whole window, which is what "folding does something odd" looked
-// like. The fade has to be keyed on what was rendered, not just on the signal:
-// an aside already rendered as a rail must not fade when the signal agrees.
+// later. Without a fade the long labels sit inside a 64px rail for that whole
+// window. The fade compares the signal (data-nav on the aside) with what was
+// rendered (data-sb on the patched <nav>). It used to be a class computed from
+// the first render in the aside's data-class, which is never re-rendered: after
+// the first fold the class stayed and the rail was blank until a reload.
 func TestTheLabelsFadeBeforeTheMenuFolds(t *testing.T) {
-	if got := sidebarClassExpr(false); !strings.Contains(got, "'sb-fade': $shCollapsed}") {
-		t.Errorf("el menú desplegado debería desvanecerse cuando la señal dice plegado: %s", got)
+	if got := sidebarClassExpr(); strings.Contains(got, "sb-fade") {
+		t.Errorf("el data-class del aside no se re-renderiza: no puede decidir el fundido: %s", got)
 	}
-	if got := sidebarClassExpr(true); !strings.Contains(got, "'sb-fade': !$shCollapsed}") {
-		t.Errorf("el raíl debería desvanecerse solo al desplegarse: %s", got)
+	for _, collapsed := range []bool{false, true} {
+		var b strings.Builder
+		if err := sidebar(pageProps{Lang: "es", Path: "/"}, collapsed).Render(context.Background(), &b); err != nil {
+			t.Fatal(err)
+		}
+		want := `data-sb="side"`
+		if collapsed {
+			want = `data-sb="rail"`
+		}
+		region := b.String()[strings.Index(b.String(), "<!--#nav-primary-->"):]
+		if !strings.Contains(region, want) {
+			t.Errorf("collapsed=%v: la región parcheada debe llevar %s", collapsed, want)
+		}
 	}
 
 	css, err := os.ReadFile(filepath.Join("assets", "css", "app.build.css"))
 	if err != nil {
 		t.Fatalf("no se pudo leer el CSS construido: %v", err)
 	}
-	for _, rule := range []string{"#nav-primary.sb-fade > *", "#nav-primary.sb-fade {"} {
+	for _, rule := range []string{
+		`#nav-primary[data-nav="side-rail"]:has(> nav[data-sb="side"]) > *`,
+		`#nav-primary[data-nav="side"]:has(> nav[data-sb="rail"]) > *`,
+	} {
 		if !strings.Contains(string(css), rule) {
-			t.Errorf("falta %q en el CSS servido: la clase se pone pero no hace nada", rule)
+			t.Errorf("falta %q en el CSS servido", rule)
 		}
 	}
 	// El retardo es lo que pone el texto DELANTE del ancho. Sin él las dos
 	// cosas arrancan a la vez y el texto vuelve a verse encogiendo.
-	i := strings.Index(string(css), "#nav-primary.sb-fade {")
-	if i < 0 || !strings.Contains(string(css)[i:i+120], "transition-delay") {
-		t.Error("el ancho no espera al texto: falta transition-delay en #nav-primary.sb-fade")
+	i := strings.Index(string(css), `#nav-primary[data-nav="side-rail"]:has(> nav[data-sb="side"]),`)
+	if i < 0 || !strings.Contains(string(css)[i:i+200], "transition-delay") {
+		t.Error("el ancho no espera al texto: falta transition-delay en la regla del fundido")
 	}
 }
 

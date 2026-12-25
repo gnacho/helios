@@ -524,3 +524,32 @@ func TestAWindowWithoutDaysIsNotZero(t *testing.T) {
 		t.Errorf("ventana con datos = %q", got)
 	}
 }
+
+// TestBoardTotalsAddTheWindows: the Total block summed the kWh of the 7 and
+// 30 day windows but not their days on record, so fmtWindowEnergy saw a window
+// with no days and printed a dash however much the sites had produced (#372).
+func TestBoardTotalsAddTheWindows(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+	for _, n := range []string{"Casa", "Montesol"} {
+		if _, err := u.HubSites.Create(hub.SaveInput{Name: n, URL: "http://" + strings.ToLower(n), Token: "t", Color: "#0af", Enabled: true}); err != nil {
+			t.Fatalf("create: %v", err)
+		}
+	}
+	u.Board.SetFetch(func(context.Context, *http.Client, string, string) (*hub.Summary, error) {
+		return sampleSummary(), nil
+	})
+	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
+	i := strings.LastIndex(body, ">"+T("es", "hub.totals")+"</h2>")
+	if i < 0 {
+		t.Fatal("no aparece el bloque Total")
+	}
+	totals := body[i:]
+	totals = totals[:strings.Index(totals, "</section>")]
+	for _, want := range []string{fmtEnergy("es", 104.2), fmtEnergy("es", 441)} {
+		if !strings.Contains(totals, want) {
+			t.Errorf("el total debería mostrar %q (suma de las dos instalaciones)", want)
+		}
+	}
+}
