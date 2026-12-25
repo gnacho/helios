@@ -410,6 +410,7 @@
     }
   },
   "ajustes": {
+    "demoFrozen": "This is the shared demo account: its password, profile and tokens cannot be changed.",
     "tokens": {
       "title": "API tokens",
       "descripcion": "Credentials for clients that are not the browser, such as the Android app or a script. They are sent in the Authorization: Bearer header. A read-only token can query data. With write it can switch the charger and act on the car.",
@@ -762,6 +763,7 @@
     "body": "This view is under construction."
   },
   "login": {
+    "demoTitle": "Public demo: sign in with these credentials",
     "title": "Helios",
     "subtitle": "Your home solar monitor",
     "username": "Username",

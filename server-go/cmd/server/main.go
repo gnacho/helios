@@ -77,10 +77,18 @@ func main() {
 		SessionTTL:     cfg.SessionTTL,
 		SessionSecret:  os.Getenv("SESSION_SECRET"),
 		TrustedProxies: trustedProxies,
+		DemoUser:       cfg.DemoUser,
 	}
 
 	if err := ensureBootstrapAdmin(database, a); err != nil {
 		log.Fatalf("bootstrap admin: %v", err)
+	}
+	if cfg.DemoUser != "" {
+		changed, err := a.EnsureDemoUser(cfg.DemoUser, cfg.DemoPass)
+		if err != nil {
+			log.Fatalf("demo user: %v", err)
+		}
+		log.Printf("[helios] modo demo: cuenta %q (reparada: %v)", cfg.DemoUser, changed)
 	}
 
 	store := install.NewStore()
@@ -194,6 +202,7 @@ func main() {
 	ui.HubSites = srv.Hub
 	ui.Board = srv.Board
 	ui.HubMode = cfg.IsHub()
+	ui.DemoUser, ui.DemoPass = cfg.DemoUser, cfg.DemoPass
 	if update.MisplacedHubMarker(cfg.IsHub(), update.Marker) {
 		log.Printf("[hub] RELEASE_MARKER sin definir: se lee %s, el marker de una instalación, así que la versión informada puede ser la de otro despliegue", update.Marker)
 	}

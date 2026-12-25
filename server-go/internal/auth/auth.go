@@ -26,6 +26,8 @@ type Auth struct {
 	SessionTTL     time.Duration
 	SessionSecret  string // if empty, read from kv
 	TrustedProxies []*net.IPNet
+	// DemoUser is the shared public-demo account (#415); empty = no demo.
+	DemoUser string
 }
 
 type PublicUser struct {

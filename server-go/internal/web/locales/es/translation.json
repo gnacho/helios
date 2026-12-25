@@ -410,6 +410,7 @@
     }
   },
   "ajustes": {
+    "demoFrozen": "Es la cuenta compartida de la demo: no se puede cambiar su contraseña, su perfil ni sus tokens.",
     "tokens": {
       "title": "Tokens de API",
       "descripcion": "Credenciales para clientes que no son el navegador, como la app de Android o un script. Se envían en la cabecera Authorization: Bearer. Un token de solo lectura sirve para consultar datos. Con escritura puede encender el cargador y actuar sobre el coche.",
@@ -762,6 +763,7 @@
     "body": "Esta vista está en construcción."
   },
   "login": {
+    "demoTitle": "Demo pública: entra con estas credenciales",
     "title": "Helios",
     "subtitle": "Monitor solar de tu casa",
     "username": "Usuario",
