@@ -163,6 +163,10 @@ func (s *Server) handleChargerAction(w http.ResponseWriter, r *http.Request) {
 		Charger string   `json:"charger"`
 		Action  string   `json:"action"`
 		Amps    *float64 `json:"amps"`
+		// Programación (schedule y timed): hora HH:MM y duración en horas,
+		// los mismos campos que la ruta de acciones del panel.
+		Time  string   `json:"schedTime"`
+		Hours *float64 `json:"schedHours"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, 400, map[string]any{"error": "body inválido"})
@@ -188,10 +192,31 @@ func (s *Server) handleChargerAction(w http.ResponseWriter, r *http.Request) {
 	}
 	s.DB.Audit(username, userID, "charger.action", detail)
 
-	amps, err := extensions.ApplyAction(s.ExtHA, *charger, body.Action, body.Amps)
+	var amps float64
+	var err error
+	hours := 0.0
+	if body.Hours != nil {
+		hours = *body.Hours
+	}
+	switch body.Action {
+	case "schedule":
+		err = extensions.ApplySchedule(s.ExtHA, *charger, body.Time, hours)
+	case "timed":
+		err = extensions.ApplyTimed(s.ExtHA, *charger, body.Time, hours)
+	case "unschedule":
+		err = extensions.ClearSchedule(s.ExtHA, *charger)
+	default:
+		amps, err = extensions.ApplyAction(s.ExtHA, *charger, body.Action, body.Amps)
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, extensions.ErrChargerAction),
+			errors.Is(err, extensions.ErrChargerDelay),
+			errors.Is(err, extensions.ErrChargerDuration),
+			errors.Is(err, extensions.ErrChargerNoSchedule),
+			errors.Is(err, extensions.ErrChargerScheduleTime),
+			errors.Is(err, extensions.ErrChargerScheduleHours),
+			errors.Is(err, extensions.ErrChargerScheduleActive),
 			errors.Is(err, extensions.ErrChargerNoSwitch),
 			errors.Is(err, extensions.ErrChargerNoAmp),
 			errors.Is(err, extensions.ErrChargerAmps):

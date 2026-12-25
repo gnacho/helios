@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -273,7 +274,7 @@ func invJSON(m map[string]float64) *string {
 
 // RemoteChargerState is the answer of GET /api/charger/state of one
 // installation: whether its charger is active and the live state of each
-// charger. The state itself is read-only: the hub never acts on a charger.
+// charger.
 type RemoteChargerState struct {
 	Active   bool
 	Chargers []extensions.LiveCharger
@@ -288,6 +289,66 @@ func (c *SiteClient) ChargerState(ctx context.Context) (RemoteChargerState, erro
 		return RemoteChargerState{}, err
 	}
 	return out, nil
+}
+
+// ChargerAction is the body of POST /api/charger/action on an installation.
+type ChargerAction struct {
+	Charger string   `json:"charger"`
+	Action  string   `json:"action"`
+	Amps    *float64 `json:"amps,omitempty"`
+	Time    string   `json:"schedTime,omitempty"`
+	Hours   *float64 `json:"schedHours,omitempty"`
+}
+
+// ChargerActionError is a refused action: the HTTP status and the message the
+// installation gave (its validation errors are the extensions errors).
+type ChargerActionError struct {
+	Status  int
+	Message string
+}
+
+func (e *ChargerActionError) Error() string {
+	return fmt.Sprintf("acción rechazada (HTTP %d): %s", e.Status, e.Message)
+}
+
+// ChargerAction sends one action to a charger of the installation. It needs a
+// token with write scope whose owner is an admin there; anything else comes
+// back as a *ChargerActionError with status 403.
+func (c *SiteClient) ChargerAction(ctx context.Context, a ChargerAction) error {
+	if c == nil || c.BaseURL == "" {
+		return fmt.Errorf("instalación sin dirección")
+	}
+	payload, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	client := c.HTTP
+	if client == nil {
+		client = &http.Client{Timeout: siteReadTimeout}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/api/charger/action", bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	if c.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusOK {
+		return nil
+	}
+	var out struct {
+		Error string `json:"error"`
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	_ = json.Unmarshal(body, &out)
+	return &ChargerActionError{Status: resp.StatusCode, Message: out.Error}
 }
 
 // ChargerImage fetches the picture of one charger and returns the raw response

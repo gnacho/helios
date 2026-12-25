@@ -173,6 +173,9 @@ type chgSingleView struct {
 	// ReadOnly hides every control: a hub shows a remote installation, and
 	// the hub is a window, never a remote control.
 	ReadOnly bool
+	// Remote is the hub view of a charger the hub may drive: controls and
+	// $chg signals, but no local endpoint (stream, curve, swaps).
+	Remote bool
 
 	HasImage   bool
 	ImageURL   string
@@ -266,6 +269,9 @@ type chargerView struct {
 	// ReadOnly is the hub view of a remote installation: no stream, no
 	// signals, no controls, only the figures.
 	ReadOnly bool
+	// Remote is the hub view of a charger the hub may drive: controls and
+	// $chg signals, but no local endpoint (stream, curve, swaps).
+	Remote bool
 }
 
 // chargerSignals builds the $chg subtree for every charger: server-formatted
@@ -920,26 +926,26 @@ func buildDurationSelect(key string, duration *float64) chgSelectView {
 
 // chgTimedClickExpr posts both hardware scheduling values at once: the clock
 // time of the start pickers and the duration picker.
-func chgTimedClickExpr(key string) string {
+func chgTimedClickExpr(key, actionURL string) string {
 	hid, mid, did := "chg-h-"+key, "chg-m-"+key, "chg-d-"+key
 	return "$charger = '" + key + "'; $action = 'timed'; " +
 		"$schedTime = (function(){var h = parseInt(document.getElementById('" + hid + "').value, 10); " +
 		"var m = parseInt(document.getElementById('" + mid + "').value, 10); " +
 		"return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;})(); " +
 		"$schedHours = parseInt(document.getElementById('" + did + "').value, 10); " +
-		"$ui.error = ''; @post('/ui/charger/action')"
+		"$ui.error = ''; @post('" + actionURL + "')"
 }
 
 // chgSchedClickExpr arms a software schedule: reads the two time selects plus
 // the duration select and posts them with the schedule action.
-func chgSchedClickExpr(key string) string {
+func chgSchedClickExpr(key, actionURL string) string {
 	hid, mid, did := "chg-sh-"+key, "chg-sm-"+key, "chg-sd-"+key
 	return "$charger = '" + key + "'; $action = 'schedule'; " +
 		"$schedTime = (function(){var h = parseInt(document.getElementById('" + hid + "').value, 10); " +
 		"var m = parseInt(document.getElementById('" + mid + "').value, 10); " +
 		"return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;})(); " +
 		"$schedHours = parseInt(document.getElementById('" + did + "').value, 10); " +
-		"$ui.error = ''; @post('/ui/charger/action')"
+		"$ui.error = ''; @post('" + actionURL + "')"
 }
 
 // buildSchedStartSelects renders the start time pickers from the HA
@@ -1008,53 +1014,17 @@ func currentOr(hasLive bool, v *float64) *float64 {
 	return v
 }
 
-// buildChgSingle builds one charger panel: hero, live stats, today curve and
-// history. The page paints every charger so the mobile track can show the
-// neighbour while the finger drags.
-func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today time.Time, charger *extensions.Charger) *chgSingleView {
-	sv := &chgSingleView{
-		Key:  charger.Key,
-		Name: charger.Name,
-		Lang: lang,
-		Pal:  pal,
-	}
-	var live extensions.LiveCharger
-	hasLive := false
-	if u.ExtHA != nil {
-		live = extensions.ComputeOneChargerLive(u.ExtHA, *charger)
-		hasLive = true
-	}
-
-	state := "idle"
-	if hasLive {
-		if live.Charging {
-			state = "charging"
-		} else if live.Connected {
-			state = "connected"
-		}
-	}
-	sv.Chip = chgChipFor(lang, state)
-	sv.Chip.Text = chgStateText(lang, state, live)
-	// Chip reactivo: la señal $chg.KEY.state manda en texto, color e icono
-	// (el render del servidor es solo el valor inicial).
-	stSig := "$chg." + charger.Key + ".state"
-	sv.ChipStateExpr = stSig
-	sv.ChipTextExpr = "$chg." + charger.Key + ".stateText"
-	sv.ChipClassExpr = stSig + " == 'charging' ? '" + jsQuote(chgChipChargingCls) + "' : (" + stSig +
-		" == 'connected' ? '" + jsQuote(chgChipConnectedCls) + "' : '" + jsQuote(chgChipIdleCls) + "')"
-	if charger.ImageURL != "" {
-		sv.HasImage = true
-		sv.ImageURL = charger.ImageURL
-	}
-
-	key := charger.Key
+// fillChgControls sets the power button, the amperage chips and the schedule
+// row of one charger panel. The local page and the hub share it: ctl says
+// which controls the charger has and actionURL is where the buttons post.
+func fillChgControls(sv *chgSingleView, lang, key string, ctl extensions.ChargerControls, live extensions.LiveCharger, hasLive bool, actionURL string) {
 	sw := "$chg." + key + ".switchOn"
 	sv.PressedExpr = sw + " ? 'true' : 'false'"
 	// Feedback inmediato: al pulsar se marca el estado pedido ($ui.pending) y el
 	// boton se pinta como "Encendiendo/Apagando" hasta que HA confirma. Si el
 	// estado no llega (o falla), el intervalo del boton limpia pending.
 	sv.PowerClick = "$charger = '" + key + "'; $action = " + sw + " ? 'off' : 'on'; $ui.error = ''; " +
-		"$ui.pending = $action; $ui.pendingAt = Date.now(); @post('/ui/charger/action')"
+		"$ui.pending = $action; $ui.pendingAt = Date.now(); @post('" + actionURL + "')"
 	sv.LabelExpr = sw + " ? '" + jsQuote(T(lang, "cargador.powerOff")) + "' : '" + jsQuote(T(lang, "cargador.powerOn")) + "'"
 	sv.TitleExpr = sv.LabelExpr
 	sv.ClassExpr = sw + " ? '" + chgPowerOnClass + "' : '" + chgPowerOffClass + "'"
@@ -1074,7 +1044,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 	}
 
 	// Amperaje (solo con entidad de corriente configurada).
-	if charger.AmpID != "" {
+	if ctl.Amps {
 		sv.HasAmps = true
 		sv.AmpsLabel = T(lang, "cargador.amps")
 		sv.AmpsAria = T(lang, "cargador.ampsAria")
@@ -1137,7 +1107,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 		sort.Float64s(opts)
 		ampClassOn := "inline-flex h-9 min-w-10 items-center justify-center rounded-xl border border-brand bg-brand/10 px-3 text-sm font-semibold tabular-nums text-brand-ink transition-colors disabled:opacity-50"
 		ampClassOff := "inline-flex h-9 min-w-10 items-center justify-center rounded-xl border border-app bg-surface px-3 text-sm font-semibold tabular-nums text-muted transition-colors hover:bg-surface-2 hover:text-app disabled:opacity-50"
-		ampsSignal := "$chg." + charger.Key + ".amps"
+		ampsSignal := "$chg." + key + ".amps"
 		for _, a := range opts {
 			active := hasLive && live.Amps != nil && *live.Amps == a
 			ampsText := strconv.FormatFloat(a, 'f', -1, 64)
@@ -1145,7 +1115,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 				AmpsText:  ampsText,
 				Active:    active,
 				Aria:      map[bool]string{true: "true", false: "false"}[active],
-				ClickExpr: "$charger = '" + charger.Key + "'; $action = 'amp'; $amps = " + ampsText + "; $ui.error = ''; @post('/ui/charger/action')",
+				ClickExpr: "$charger = '" + key + "'; $action = 'amp'; $amps = " + ampsText + "; $ui.error = ''; @post('" + actionURL + "')",
 				AriaExpr:  "(" + ampsSignal + " == " + ampsText + ") ? 'true' : 'false'",
 				ClassExpr: "(" + ampsSignal + " == " + ampsText + ") ? '" + ampClassOn + "' : '" + ampClassOff + "'",
 			})
@@ -1161,17 +1131,17 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 	// Las expresiones van en ambas ramas: con la programación armada (o la
 	// carga programada en marcha) el formulario se oculta y aparece el estado
 	// con el botón Detener, todo en vivo vía $chg.KEY.
-	schedSig := "$chg." + charger.Key
+	schedSig := "$chg." + key
 	sv.ScheduleShowExpr = schedSig + ".scheduleText != ''"
 	sv.ScheduleTextExpr = schedSig + ".scheduleText"
 	sv.ScheduleFormExpr = "!(" + schedSig + ".scheduleArmed) && !(" + schedSig + ".scheduleText != '')"
-	if charger.DelayID != "" && charger.DurationID != "" {
+	if ctl.Timed {
 		sv.HasSchedule = true
 		sv.ScheduleLabel = T(lang, "cargador.schedule")
-		sv.ScheduleHour, sv.ScheduleMinute = buildStartSelects(charger.Key, nil, time.Now())
-		sv.ScheduleDur = buildDurationSelect(charger.Key, nil)
-		sv.ScheduleClick = chgTimedClickExpr(charger.Key)
-	} else if charger.ScheduleStartID != "" && charger.ScheduleDurationID != "" && charger.ScheduleArmID != "" {
+		sv.ScheduleHour, sv.ScheduleMinute = buildStartSelects(key, nil, time.Now())
+		sv.ScheduleDur = buildDurationSelect(key, nil)
+		sv.ScheduleClick = chgTimedClickExpr(key, actionURL)
+	} else if ctl.Schedule {
 		sv.HasSchedule = true
 		sv.ScheduleLabel = T(lang, "cargador.schedule")
 		var start string
@@ -1188,11 +1158,53 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 			// prevista de fin si la carga programada ya está en marcha.
 			sv.ScheduleText = chgScheduleText(lang, live)
 		}
-		sv.ScheduleHour, sv.ScheduleMinute = buildSchedStartSelects(charger.Key, start, time.Now())
-		sv.ScheduleDur = buildSchedDurSelect(charger.Key, hours)
-		sv.ScheduleClick = chgSchedClickExpr(charger.Key)
-		sv.ScheduleCancel = "$charger = '" + charger.Key + "'; $action = 'unschedule'; $ui.error = ''; @post('/ui/charger/action')"
+		sv.ScheduleHour, sv.ScheduleMinute = buildSchedStartSelects(key, start, time.Now())
+		sv.ScheduleDur = buildSchedDurSelect(key, hours)
+		sv.ScheduleClick = chgSchedClickExpr(key, actionURL)
+		sv.ScheduleCancel = "$charger = '" + key + "'; $action = 'unschedule'; $ui.error = ''; @post('" + actionURL + "')"
 	}
+}
+
+// buildChgSingle builds one charger panel: hero, live stats, today curve and
+// history. The page paints every charger so the mobile track can show the
+// neighbour while the finger drags.
+func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today time.Time, charger *extensions.Charger) *chgSingleView {
+	sv := &chgSingleView{
+		Key:  charger.Key,
+		Name: charger.Name,
+		Lang: lang,
+		Pal:  pal,
+	}
+	var live extensions.LiveCharger
+	hasLive := false
+	if u.ExtHA != nil {
+		live = extensions.ComputeOneChargerLive(u.ExtHA, *charger)
+		hasLive = true
+	}
+
+	state := "idle"
+	if hasLive {
+		if live.Charging {
+			state = "charging"
+		} else if live.Connected {
+			state = "connected"
+		}
+	}
+	sv.Chip = chgChipFor(lang, state)
+	sv.Chip.Text = chgStateText(lang, state, live)
+	// Chip reactivo: la señal $chg.KEY.state manda en texto, color e icono
+	// (el render del servidor es solo el valor inicial).
+	stSig := "$chg." + charger.Key + ".state"
+	sv.ChipStateExpr = stSig
+	sv.ChipTextExpr = "$chg." + charger.Key + ".stateText"
+	sv.ChipClassExpr = stSig + " == 'charging' ? '" + jsQuote(chgChipChargingCls) + "' : (" + stSig +
+		" == 'connected' ? '" + jsQuote(chgChipConnectedCls) + "' : '" + jsQuote(chgChipIdleCls) + "')"
+	if charger.ImageURL != "" {
+		sv.HasImage = true
+		sv.ImageURL = charger.ImageURL
+	}
+
+	fillChgControls(sv, lang, charger.Key, *extensions.ControlsOf(*charger), live, hasLive, "/ui/charger/action")
 
 	if hasLive && live.TempC != nil {
 		sv.TempKnown = true

@@ -214,6 +214,7 @@
     "errorNoSwitch": "Este cargador no tiene interruptor configurado",
     "errorNoAmp": "Este cargador no tiene control de amperaje",
     "errorNotConfirmed": "El cargador no ha confirmado el cambio: comprueba que el vehículo tenga demanda de carga",
+    "errorHubToken": "El token de esta instalación no permite manejar el cargador: hace falta uno con permiso de escritura de un administrador.",
     "errorAmps": "Amperaje fuera de rango (6-32 A)",
     "errorDelay": "Hora de inicio fuera de rango (0-24 h)",
     "errorDuration": "Duración fuera de rango (1-12 h)",

@@ -214,6 +214,7 @@
     "errorNoSwitch": "This charger has no switch configured",
     "errorNoAmp": "This charger has no current control",
     "errorNotConfirmed": "The charger did not confirm the change: check that the vehicle has charging demand",
+    "errorHubToken": "This installation's token cannot drive the charger: it needs write scope and an admin owner.",
     "errorAmps": "Current out of range (6-32 A)",
     "errorDelay": "Start time out of range (0-24 h)",
     "errorDuration": "Duration out of range (1-12 h)",

@@ -970,7 +970,8 @@ func TestHubSiteCargador(t *testing.T) {
 	}
 }
 
-// The hub charger page has no write controls: the hub is a window, so the
+// An installation that does not report its charger controls (a version older
+// than the hub control) keeps the read-only page, even for a hub admin: the
 // action endpoint, the image upload, the amps and the power button are absent.
 func TestHubSiteCargadorReadOnly(t *testing.T) {
 	u := hubTestUI(t)
@@ -987,9 +988,8 @@ func TestHubSiteCargadorReadOnly(t *testing.T) {
 	}
 
 	body := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador").Body.String()
-	// The page is a window, never a remote control. charger/action is the post
-	// the local page sends to act and charger-image the photo upload: neither
-	// may exist here, whatever the role of the viewer.
+	// charger/action is the post that drives the charger and charger-image the
+	// photo upload: without controls in the state neither may exist here.
 	for _, want := range []string{"charger/action", "charger-image"} {
 		if strings.Contains(body, want) {
 			t.Fatalf("la página de solo lectura contiene un control de escritura: %q", want)

@@ -59,6 +59,29 @@ type LiveCharger struct {
 	// TimerRemainingS son los segundos que le quedan al timer HA de la carga
 	// programada (solo mientras está active): da la hora prevista de fin.
 	TimerRemainingS *int `json:"timerRemainingS,omitempty"`
+	// Controls says which actions the charger accepts, so a hub can draw the
+	// same controls as the local page. Absent in versions that predate it,
+	// and the hub keeps the read-only page for those.
+	Controls *ChargerControls `json:"controls,omitempty"`
+}
+
+// ChargerControls lists the actions a charger is configured for.
+type ChargerControls struct {
+	Switch   bool `json:"switch"`
+	Amps     bool `json:"amps"`
+	Timed    bool `json:"timed"`
+	Schedule bool `json:"schedule"`
+}
+
+// ControlsOf derives the controls from the configured entities, with the
+// same conditions the local page uses to draw each one.
+func ControlsOf(c Charger) *ChargerControls {
+	return &ChargerControls{
+		Switch:   c.SwitchID != "",
+		Amps:     c.AmpID != "",
+		Timed:    c.DelayID != "" && c.DurationID != "",
+		Schedule: c.ScheduleStartID != "" && c.ScheduleDurationID != "" && c.ScheduleArmID != "",
+	}
 }
 
 // timerRemainingSeconds lee cuántos segundos le quedan a un timer helper de
@@ -236,6 +259,7 @@ func ComputeOneChargerLive(h HA, c Charger) LiveCharger {
 		DeviceOffline: deviceOffline,
 
 		ScheduleHours: entityNumOrUndefined(h, c.ScheduleDurationID),
+		Controls:      ControlsOf(c),
 	}
 	if c.ScheduleArmID != "" {
 		if st, ok := h.GetState(c.ScheduleArmID); ok && st.State == "on" {
