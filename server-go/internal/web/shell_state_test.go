@@ -302,3 +302,39 @@ func TestHubSidebarToggleStillPatches(t *testing.T) {
 		}
 	}
 }
+
+// TestShellPatchNeedsASession: /sidebar y /theme viven fuera del grupo
+// autenticado (la pantalla de login también cambia de tema) y, en modo patch,
+// renderizaban la página de next sin mirar la sesión: una petición sin cookie
+// se llevaba el contenido entero. Con sesión, el render no tenía usuario y el
+// chip perdía el nombre tras plegar el menú (#396).
+func TestShellPatchNeedsASession(t *testing.T) {
+	_, r, _ := testUI(t)
+	for _, path := range []string{"/sidebar?next=%2Fhistory", "/theme?theme=dark&next=%2Fhistory"} {
+		req := httptest.NewRequest("POST", path, nil)
+		req.Header.Set("Datastar-Request", "true")
+		req.Header.Set("Accept", "text/event-stream")
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("%s sin sesión: status = %d, esperado 204", path, rec.Code)
+		}
+		if body := rec.Body.String(); body != "" {
+			t.Fatalf("%s sin sesión devolvió contenido: %s", path, firstBytes(body))
+		}
+		if len(rec.Result().Cookies()) == 0 {
+			t.Fatalf("%s sin sesión dejó de guardar la cookie", path)
+		}
+	}
+
+	cookie := doLoginAs(t, r, "nacho", "password1")
+	for _, path := range []string{"/sidebar?next=%2Fhistory", "/theme?theme=dark&next=%2Fhistory"} {
+		rec := shellPost(t, r, cookie, path)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s con sesión: status = %d", path, rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), ">nacho<") {
+			t.Fatalf("%s: el patch se renderizó sin usuario (falta el nombre en el chip)", path)
+		}
+	}
+}
