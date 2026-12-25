@@ -457,6 +457,12 @@
       display: none;
     }
   }
+  .line-clamp-2 {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .block {
     display: block;
   }
@@ -601,6 +607,9 @@
   .h-auto {
     height: auto;
   }
+  .h-dvh {
+    height: 100dvh;
+  }
   .h-full {
     height: 100%;
   }
@@ -621,6 +630,9 @@
   }
   .min-h-dvh {
     min-height: 100dvh;
+  }
+  .w-0 {
+    width: 0px;
   }
   .w-1 {
     width: var(--spacing);
@@ -736,9 +748,6 @@
   .w-\[200px\] {
     width: 200px;
   }
-  .w-\[232px\] {
-    width: 232px;
-  }
   .w-\[233px\] {
     width: 233px;
   }
@@ -751,6 +760,9 @@
   .w-\[calc\(100\%-1\.5rem\)\] {
     width: calc(100% - 1.5rem);
   }
+  .w-\[var\(--sb-w\,max-content\)\] {
+    width: var(--sb-w,max-content);
+  }
   .w-auto {
     width: auto;
   }
@@ -759,6 +771,9 @@
   }
   .w-full {
     width: 100%;
+  }
+  .w-max {
+    width: max-content;
   }
   .w-px {
     width: 1px;
@@ -778,6 +793,9 @@
   .max-w-\[220px\] {
     max-width: 220px;
   }
+  .max-w-\[280px\] {
+    max-width: 280px;
+  }
   .max-w-\[300px\] {
     max-width: 300px;
   }
@@ -792,6 +810,9 @@
   }
   .max-w-\[1600px\] {
     max-width: 1600px;
+  }
+  .max-w-\[min\(320px\,calc\(100vw-2rem\)\)\] {
+    max-width: min(320px, calc(100vw - 2rem));
   }
   .max-w-sm {
     max-width: var(--container-sm);
@@ -811,9 +832,6 @@
   .min-w-\[92px\] {
     min-width: 92px;
   }
-  .min-w-\[220px\] {
-    min-width: 220px;
-  }
   .min-w-\[320px\] {
     min-width: 320px;
   }
@@ -822,6 +840,12 @@
   }
   .min-w-\[480px\] {
     min-width: 480px;
+  }
+  .min-w-\[max\(100\%\,9\.5rem\)\] {
+    min-width: max(100%, 9.5rem);
+  }
+  .min-w-full {
+    min-width: 100%;
   }
   .flex-1 {
     flex: 1;
@@ -1806,11 +1830,6 @@
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
-  .transition-\[margin-left\] {
-    transition-property: margin-left;
-    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-    transition-duration: var(--tw-duration, var(--default-transition-duration));
-  }
   .transition-\[width\] {
     transition-property: width;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
@@ -1896,6 +1915,17 @@
   @media (hover: hover) {
     .group-hover\:block:is(:where(.group):hover *) {
       display: block;
+    }
+    .group-hover\:bg-brand\/20:is(:where(.group):hover *) {
+      background-color: color-mix(in srgb, rgb(var(--accent-rgb)) 20%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .group-hover\:bg-brand\/20:is(:where(.group):hover *) {
+        background-color: color-mix(in oklab, var(--color-brand) 20%, transparent);
+      }
+    }
+    .group-hover\:text-brand-ink:is(:where(.group):hover *) {
+      color: var(--color-brand-ink);
     }
     .group-hover\:underline:is(:where(.group):hover *) {
       text-decoration-line: underline;
@@ -2058,6 +2088,14 @@
     }
     .hover\:bg-app:hover {
       background-color: var(--bg);
+    }
+    .hover\:bg-brand\/8:hover {
+      background-color: color-mix(in srgb, rgb(var(--accent-rgb)) 8%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-brand\/8:hover {
+        background-color: color-mix(in oklab, var(--color-brand) 8%, transparent);
+      }
     }
     .hover\:bg-brand\/15:hover {
       background-color: color-mix(in srgb, rgb(var(--accent-rgb)) 15%, transparent);
@@ -2342,17 +2380,29 @@
     .lg\:col-span-8 {
       grid-column: span 8 / span 8;
     }
+    .lg\:col-start-1 {
+      grid-column-start: 1;
+    }
+    .lg\:col-start-2 {
+      grid-column-start: 2;
+    }
+    .lg\:row-span-2 {
+      grid-row: span 2 / span 2;
+    }
+    .lg\:row-start-1 {
+      grid-row-start: 1;
+    }
+    .lg\:row-start-2 {
+      grid-row-start: 2;
+    }
     .lg\:mx-0 {
       margin-inline: 0px;
     }
     .lg\:mt-5 {
       margin-top: calc(var(--spacing) * 5);
     }
-    .lg\:ml-16 {
-      margin-left: calc(var(--spacing) * 16);
-    }
-    .lg\:ml-\[232px\] {
-      margin-left: 232px;
+    .lg\:ml-0 {
+      margin-left: 0px;
     }
     .lg\:block {
       display: block;
@@ -2410,6 +2460,12 @@
     }
     .lg\:grid-cols-12 {
       grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .lg\:grid-cols-\[auto_minmax\(0\,1fr\)\] {
+      grid-template-columns: auto minmax(0,1fr);
+    }
+    .lg\:grid-rows-\[auto_1fr\] {
+      grid-template-rows: auto 1fr;
     }
     .lg\:flex-row {
       flex-direction: row;

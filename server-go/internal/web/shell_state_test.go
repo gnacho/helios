@@ -199,7 +199,7 @@ func TestSidebarAsideFollowsTheSignal(t *testing.T) {
 	if i := strings.Index(aside, ">"); i > 0 {
 		aside = aside[:i]
 	}
-	for _, want := range []string{"w-[232px]", "data-class", "w-16"} {
+	for _, want := range []string{"w-[var(--sb-w,max-content)]", "data-class", "w-16"} {
 		if !strings.Contains(aside, want) {
 			t.Fatalf("la etiqueta del aside no lleva %q: %s", want, aside)
 		}

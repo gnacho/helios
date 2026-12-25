@@ -32,13 +32,6 @@ func shellSignals(p pageProps) string {
 	return string(raw)
 }
 
-// railClassExpr keeps the rail margin of <main> and the topbar in sync with the
-// signal. The patched regions are inner HTML, so the class of the element that
-// holds the margin can only change from the client.
-func railClassExpr() string {
-	return "{'lg:ml-16': $shCollapsed, 'lg:ml-[232px]': !$shCollapsed}"
-}
-
 // sidebarToggleExpr flips the signal and asks the server to repaint the aside.
 func sidebarToggleExpr() string {
 	return "$shCollapsed = !$shCollapsed; @post('/sidebar?next=' + encodeURIComponent(location.pathname))"
@@ -156,7 +149,7 @@ func setCookieOn(r *http.Request, name, value string) {
 
 // sidebarClassExpr keeps the aside itself in sync with the signal. The patched
 // region is its inner HTML, so without this the rail content would land inside
-// a 232px box while <main> had already slid to 64px: the menu covered the page
+// the expanded box while <main> had already slid to 64px: the menu covered the page
 // until the next reload (measured in the browser).
 // The fade while the rail markup is on its way is not here: this attribute
 // is never re-rendered (only the inner region is patched), so an expression
@@ -164,7 +157,7 @@ func setCookieOn(r *http.Request, name, value string) {
 // rail blank until a reload. The CSS compares data-nav with the data-sb mark of
 // the patched <nav> instead.
 func sidebarClassExpr() string {
-	return "{'w-16': $shCollapsed, 'items-center': $shCollapsed, 'py-3': $shCollapsed, 'w-[232px]': !$shCollapsed}"
+	return "{'w-16': $shCollapsed, 'items-center': $shCollapsed, 'py-3': $shCollapsed, 'w-[var(--sb-w,max-content)]': !$shCollapsed, 'max-w-[280px]': !$shCollapsed}"
 }
 
 // sidebarNavAttrExpr keeps data-nav right. The view transition of the active
