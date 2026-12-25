@@ -5,6 +5,51 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.12.0] - 2026-12-25
+
+El hub deja de ser una página metida en el panel de una instalación y pasa a
+tener su propio marco, desde el que también se maneja el cargador de cada
+casa. Y la app aprende a actualizarse sola una vez por semana.
+
+### Added
+
+- **El hub ocupa toda la pantalla.** Fuera de una instalación ya no hay menú
+  lateral: arriba quedan el logo, el desplegable de instalaciones (con
+  "Resumen global" el primero), las alertas y el menú del usuario, que lleva
+  Instalaciones, los ajustes del hub y cerrar sesión. Dentro de una
+  instalación el menú lateral ya no repite las entradas del hub.
+- **Tarjetas del tablero más compactas.** Una sola línea de cabecera, las
+  cuatro cifras en fila y el flujo de energía en vivo junto a la gráfica del
+  día, que gana anchura y pierde altura.
+- **Actualizar automáticamente.** Nuevo interruptor en Ajustes >
+  Administración, activado por defecto. Comprueba los domingos a las 3:00 y,
+  si el equipo estaba apagado a esa hora, lo hace al arrancar. Con el
+  interruptor apagado la app sigue avisando de las versiones nuevas y el botón
+  de aplicar sigue funcionando. El mismo script sirve ahora para el hub, con
+  sus propias units (`helios-hub-update.*`).
+- **El cargador se maneja desde el hub.** Un administrador del hub ve en la
+  página del cargador de cada instalación el botón de encendido, los amperios
+  y la programación, igual que en el panel local. Hace falta que la
+  instalación tenga esta versión y que el token que el hub guarda de ella
+  tenga permiso de escritura y sea de un administrador. Si falta algo, la
+  página sigue en solo lectura o explica qué falla.
+
+### Fixed
+
+- **El menú lateral plegado se quedaba en blanco** hasta recargar la página.
+  El fundido que esconde las etiquetas mientras el menú se pliega no se
+  retiraba nunca después del primer uso.
+- **Los totales de 7 y 30 días del tablero salían siempre con guion**, aunque
+  las instalaciones tuvieran datos de esos días.
+- **La pantalla de novedades salía vacía.** Las releases se publicaban sin
+  texto, así que el recuadro que cuenta qué trae una versión antes de
+  instalarla estaba siempre en blanco. Ahora cada release lleva su sección de
+  este changelog.
+- **Un balance de energía incompleto se guardaba como consumo medido.** Al
+  reconstruir el histórico, un día con algún término configurado (red,
+  batería) sin lectura daba consumo igual a producción. Ahora ese día se queda
+  sin consumo derivado y, si hay contadores de consumo, mandan ellos.
+
 ## [1.11.0] - 2026-12-23
 
 Una versión entera dedicada a lo mismo: **la app rellenaba los huecos con el
