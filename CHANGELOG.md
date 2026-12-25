@@ -5,6 +5,34 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.13.2] - 2026-12-25
+
+Las instalaciones con un inversor que no es el de la instalación de
+referencia ya no heredan sus placas ni sus kWp, los recuadros de Ajustes
+recuperan el color y el icono es el nuevo.
+
+### Fixed
+
+- **Placas y kWp propios en cada instalación.** Si un inversor se guardaba
+  sin kWp, la app rellenaba los huecos con el inversor de la instalación de
+  referencia que ocupaba la misma posición: salían 4,4 kWp y 10 placas de
+  440 W, y el rendimiento por kWp se calculaba con ese dato. También podía
+  heredar su tope diario de producción, sus correcciones de energía y su
+  sensor de estado. Ahora cada inversor solo toma de la base lo que es suyo:
+  sin kWp configurados, Ajustes muestra 0 en vez de un dato ajeno.
+  Revisa la potencia de tus placas en Ajustes > Editar topología.
+- **Placas de dos tipos.** El campo de placas acepta varios grupos:
+  "14 × 450 W + 10 × 550 W" cuenta 24 placas.
+- **Los recuadros de "Tu instalación" ya no salen con borde negro.** Cada
+  inversor lleva el color que tiene en las gráficas y el total, verde. El
+  color de un inversor que no es Solis ni Fox pasa de verde a azul, para no
+  confundirse con el autoconsumo.
+- **El icono nuevo en todas partes.** Pestaña, iPhone, app instalada y web.
+  Con el tema oscuro ya no aparece sobre fondo negro. La app instalada
+  descarga el icono nuevo en vez de seguir con el guardado.
+- La entrada del menú que eliges llega desde el lado de la que dejas, igual
+  que la barra de color.
+
 ## [1.13.1] - 2026-12-25
 
 Versión de seguridad: plegar el menú o cambiar el tema podía devolver el
