@@ -318,6 +318,7 @@ func TestBateriaPageShowsConfiguredEntityValues(t *testing.T) {
 	topo.Battery.CyclesID = "sensor.bat_cycles"
 	topo.Battery.HealthID = "sensor.bat_soh"
 	topo.Battery.TemperatureID = "sensor.bat_temp"
+	topo.Battery.VoltageID = "sensor.bat_volt"
 	topo.Batteries = []install.BatteryConfig{topo.Battery}
 	store.Set(topo)
 
@@ -327,6 +328,7 @@ func TestBateriaPageShowsConfiguredEntityValues(t *testing.T) {
 		"sensor.bat_cycles": {State: "412"},
 		"sensor.bat_soh":    {State: "97"},
 		"sensor.bat_temp":   {State: "26.5"},
+		"sensor.bat_volt":   {State: "52.3"},
 	}}
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
@@ -338,7 +340,7 @@ func TestBateriaPageShowsConfiguredEntityValues(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"Ciclos", "412", "Salud", "97 %", "Temperatura", "26,5 °C"} {
+	for _, want := range []string{"Ciclos", "412", "Salud", "97 %", "Temperatura", "26,5 °C", "Tensión", "52,3 V"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("falta %q en /battery con entidades configuradas", want)
 		}
@@ -421,5 +423,30 @@ func TestLiveSocPtrNeedsConnection(t *testing.T) {
 	}
 	if z := liveSocPtr(&solar.LiveData{Connected: true, Soc: 0}); z == nil || *z != 0 {
 		t.Fatalf("conectado con 0 %%: es una lectura de batería vacía, got=%v", z)
+	}
+}
+
+// Without a voltage sensor the card is not there: no made-up reading (#408).
+func TestBateriaPageHidesVoltageWithoutSensor(t *testing.T) {
+	u, r, _ := testUI(t)
+	store := install.NewStore()
+	topo := store.Get()
+	topo.Battery.VoltageID = ""
+	topo.Batteries = []install.BatteryConfig{topo.Battery}
+	store.Set(topo)
+	u.Install = store
+	u.Solar = solar.New(store, u.DB)
+	u.HA = &fakeHAReader{states: map[string]ha.EntityState{"sensor.bat_volt": {State: "52.3"}}}
+
+	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
+	req := httptest.NewRequest("GET", "/battery", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "Tensión") {
+		t.Fatal("la tarjeta de tensión aparece sin sensor configurado")
 	}
 }

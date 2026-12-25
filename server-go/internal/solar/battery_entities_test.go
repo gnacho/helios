@@ -61,3 +61,26 @@ func TestComputeLiveBatteryDetailHidden(t *testing.T) {
 		t.Fatalf("estado unavailable debe ocultar la salud: %v", *live.Health)
 	}
 }
+
+// The pack voltage reads like the other detail entities and stays nil
+// without a sensor (#408).
+func TestComputeLiveBatteryVoltage(t *testing.T) {
+	f := newFake()
+	f.set("sensor.solis_bateria_soc", "75")
+	f.set("sensor.bat_volt", "52.3")
+	s := batteryWithDetails("", "", "")
+	if live := s.ComputeLive(f); live.Voltage != nil {
+		t.Fatalf("voltage = %v sin sensor, esperado nil", *live.Voltage)
+	}
+	topo := s.Store.Get()
+	topo.Batteries[0].VoltageID = "sensor.bat_volt"
+	topo.Battery = topo.Batteries[0]
+	s.Store.Set(topo)
+	if live := s.ComputeLive(f); live.Voltage == nil || *live.Voltage != 52.3 {
+		t.Fatalf("voltage = %v, esperado 52.3", live.Voltage)
+	}
+	f.set("sensor.bat_volt", "unavailable")
+	if live := s.ComputeLive(f); live.Voltage != nil {
+		t.Fatalf("voltage = %v con la entidad caída, esperado nil", *live.Voltage)
+	}
+}

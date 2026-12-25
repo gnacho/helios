@@ -618,6 +618,7 @@ templ topologyEditor(v ajustesView) {
 							@ajField(T(v.Lang, "ajustes.topology.cyclesId"), "bat."+strconv.Itoa(i)+".cyclesId", bat.CyclesID, "sensor.battery_cycles")
 							@ajField(T(v.Lang, "ajustes.topology.healthId"), "bat."+strconv.Itoa(i)+".healthId", bat.HealthID, "sensor.battery_soh")
 							@ajField(T(v.Lang, "ajustes.topology.temperatureId"), "bat."+strconv.Itoa(i)+".temperatureId", bat.TemperatureID, "sensor.battery_temperature")
+							@ajField(T(v.Lang, "ajustes.topology.voltageId"), "bat."+strconv.Itoa(i)+".voltageId", bat.VoltageID, "sensor.battery_voltage")
 							@ajField(T(v.Lang, "ajustes.topology.chargingStates"), "bat."+strconv.Itoa(i)+".chargingStates", csvJoin(bat.ChargingStates), "Cargando, charging")
 							@ajField(T(v.Lang, "ajustes.topology.dischargingStates"), "bat."+strconv.Itoa(i)+".dischargingStates", csvJoin(bat.DischargingStates), "Descargando, discharging")
 						</div>

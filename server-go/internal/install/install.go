@@ -51,9 +51,11 @@ type BatteryConfig struct {
 	// Optional entity IDs that feed the battery detail cards (#341). Empty
 	// means the card is not shown; the value must be readable from Home
 	// Assistant to be displayed, otherwise the card stays hidden.
-	CyclesID          string   `json:"cyclesId"`
-	HealthID          string   `json:"healthId"`
-	TemperatureID     string   `json:"temperatureId"`
+	CyclesID      string `json:"cyclesId"`
+	HealthID      string `json:"healthId"`
+	TemperatureID string `json:"temperatureId"`
+	// VoltageID: pack voltage, a quick check of how the bank is wired (#408).
+	VoltageID         string   `json:"voltageId"`
 	CapacityKwh       float64  `json:"capacityKwh"`
 	ChargingStates    []string `json:"chargingStates"`
 	DischargingStates []string `json:"dischargingStates"`
@@ -152,7 +154,7 @@ func (t Topology) BatteryEnabled() bool {
 // isEmpty marca una batería extra sin ningún dato: candidata a poda.
 func (b BatteryConfig) isEmpty() bool {
 	return !b.Enabled && b.PowerID == "" && b.StateID == "" && b.SocID == "" &&
-		b.CyclesID == "" && b.HealthID == "" && b.TemperatureID == "" && b.CapacityKwh == 0
+		b.CyclesID == "" && b.HealthID == "" && b.TemperatureID == "" && b.VoltageID == "" && b.CapacityKwh == 0
 }
 
 type EntitiesView struct {
@@ -678,6 +680,7 @@ func (s *Store) LiveEntities() []string {
 			add(b.CyclesID)
 			add(b.HealthID)
 			add(b.TemperatureID)
+			add(b.VoltageID)
 		}
 		add(t.Energy.BatChargeID)
 		add(t.Energy.BatDischargeID)

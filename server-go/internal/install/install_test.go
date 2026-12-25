@@ -280,7 +280,7 @@ func TestBatteryConfigLoadsWithoutNewFields(t *testing.T) {
 	if b.PowerID != "sensor.bat_potencia" || b.SocID != "sensor.bat_soc" {
 		t.Fatalf("campos legacy: %+v", b)
 	}
-	if b.CyclesID != "" || b.HealthID != "" || b.TemperatureID != "" {
+	if b.CyclesID != "" || b.HealthID != "" || b.TemperatureID != "" || b.VoltageID != "" {
 		t.Fatalf("los campos nuevos deben quedar vacíos en configs antiguas: %+v", b)
 	}
 }
@@ -293,6 +293,7 @@ func TestLiveEntitiesSubscribesBatteryDetailIDs(t *testing.T) {
 	topo.Batteries = []BatteryConfig{{
 		Enabled: true, PowerID: "sensor.bat_potencia", StateID: "sensor.bat_state", SocID: "sensor.bat_soc",
 		CyclesID: "sensor.bat_cycles", HealthID: "sensor.bat_soh", TemperatureID: "sensor.bat_temp",
+		VoltageID: "sensor.bat_volt",
 	}}
 	topo.Battery = topo.Batteries[0]
 	s.Set(topo)
@@ -301,7 +302,7 @@ func TestLiveEntitiesSubscribesBatteryDetailIDs(t *testing.T) {
 	for _, id := range s.LiveEntities() {
 		set[id] = true
 	}
-	for _, want := range []string{"sensor.bat_cycles", "sensor.bat_soh", "sensor.bat_temp"} {
+	for _, want := range []string{"sensor.bat_cycles", "sensor.bat_soh", "sensor.bat_temp", "sensor.bat_volt"} {
 		if !set[want] {
 			t.Fatalf("falta %s en liveEntities", want)
 		}
