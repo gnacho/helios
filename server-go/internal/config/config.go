@@ -38,6 +38,12 @@ type Config struct {
 	VAPIDPublicKey  string
 	VAPIDPrivateKey string
 	VAPIDSubject    string
+
+	// DemoUser / DemoPass turn on demo mode (#415): the login page shows
+	// these credentials and that account cannot change itself. Both must be
+	// set; empty means a normal installation.
+	DemoUser string
+	DemoPass string
 }
 
 func envList(key string) []string {
@@ -120,6 +126,7 @@ func Load() (*Config, error) {
 	if pushEvery < 15*time.Second {
 		pushEvery = 15 * time.Second
 	}
+	demoUser, demoPass := demoCredentials(mode)
 
 	return &Config{
 		Port:      port,
@@ -145,7 +152,21 @@ func Load() (*Config, error) {
 		VAPIDPublicKey:  os.Getenv("VAPID_PUBLIC_KEY"),
 		VAPIDPrivateKey: os.Getenv("VAPID_PRIVATE_KEY"),
 		VAPIDSubject:    os.Getenv("VAPID_SUBJECT"),
+
+		DemoUser: demoUser,
+		DemoPass: demoPass,
 	}, nil
+}
+
+// demoCredentials reads HELIOS_DEMO_USER / HELIOS_DEMO_PASS. Demo mode needs
+// both, and never applies to a hub.
+func demoCredentials(mode string) (string, string) {
+	user := strings.TrimSpace(os.Getenv("HELIOS_DEMO_USER"))
+	pass := os.Getenv("HELIOS_DEMO_PASS")
+	if user == "" || pass == "" || mode == "hub" {
+		return "", ""
+	}
+	return user, pass
 }
 
 // IsHub reports whether this instance is the aggregated hub instead of an

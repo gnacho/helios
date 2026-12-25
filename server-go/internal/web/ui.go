@@ -82,6 +82,9 @@ type pageProps struct {
 	Title   string
 	Error   string
 	Next    string
+	// DemoUser / DemoPass prefill the login form on a public demo (#415).
+	DemoUser string
+	DemoPass string
 
 	Username string
 	// IsAdmin gates the admin-only entries of the shell (the hub's user menu).
@@ -187,9 +190,13 @@ type UI struct {
 	Board    *hub.Board
 	// HubMode hides every installation page: the instance only aggregates.
 	HubMode bool
-	DataDir string
-	Push    *push.Service
-	assets  http.Handler
+	// DemoUser / DemoPass: public demo credentials shown on the login page
+	// (#415). Empty on a normal installation.
+	DemoUser string
+	DemoPass string
+	DataDir  string
+	Push     *push.Service
+	assets   http.Handler
 }
 
 func New(a *auth.Auth, database *db.DB, sol *solar.Solar, ha solar.HAReader, installStore *install.Store, extStore *extensions.Store, ext *extensions.Ext, extHA extensions.HA, prices solar.PriceConfig, hub *sse.Hub) *UI {
@@ -618,10 +625,10 @@ func (u *UI) mount(r chi.Router) {
 		r.Post("/settings/push-pref", u.handleAjustesPushPref)
 		r.Post("/settings/auto-update", u.handleAjustesAutoUpdate)
 		r.Post("/settings/summary-time", u.handleAjustesResumenHora)
-		r.Post("/settings/profile", u.handleAjustesProfile)
-		r.Post("/settings/tokens", u.handleAjustesTokenCreate)
-		r.Post("/settings/tokens/{id}/delete", u.handleAjustesTokenRevoke)
-		r.Post("/settings/password", u.handleAjustesPassword)
+		r.With(u.Auth.DemoFrozen).Post("/settings/profile", u.handleAjustesProfile)
+		r.With(u.Auth.DemoFrozen).Post("/settings/tokens", u.handleAjustesTokenCreate)
+		r.With(u.Auth.DemoFrozen).Post("/settings/tokens/{id}/delete", u.handleAjustesTokenRevoke)
+		r.With(u.Auth.DemoFrozen).Post("/settings/password", u.handleAjustesPassword)
 		r.Post("/settings/users", u.handleAjustesUserCreate)
 		r.Post("/settings/users/{id}", u.handleAjustesUserSave)
 		r.Post("/settings/users/{id}/delete", u.handleAjustesUserDelete)
@@ -870,6 +877,7 @@ func (u *UI) renderLogin(w http.ResponseWriter, r *http.Request, lr loginRender)
 	// the hub and not the installation app.
 	p.Title = p.BrandName()
 	p.Next = safeNext(r.URL.Query().Get("next"))
+	p.DemoUser, p.DemoPass = u.DemoUser, u.DemoPass
 	if r.Method == http.MethodPost {
 		_ = r.ParseForm()
 		p.Next = safeNext(r.PostFormValue("next"))

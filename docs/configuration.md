@@ -32,6 +32,7 @@ accepts it too, which is what this document describes.
 | `SESSION_SECRET` | empty | Secret used to sign session cookies. If it changes, every open session is invalidated. |
 | `TRUSTED_PROXIES` | empty | Comma-separated IPs or CIDR ranges of reverse proxies. Empty means `X-Forwarded-For` is ignored and the direct peer address is used. Behind a proxy, set it to the proxy address so login rate limiting sees the real client IP. The proxy must also preserve the original `Host` header: mutating browser requests are rejected when `Origin` or `Referer` points to a different host. |
 | `AUTH_USER` / `AUTH_PASS` | empty | Only used to create the first admin account on an empty database. Ignored once a user exists. |
+| `HELIOS_DEMO_USER` / `HELIOS_DEMO_PASS` | empty | Public demo mode, only for a demo site. Both must be set, and a `hub` ignores them. The sign-in page shows and prefills these credentials. At every start the account is created or repaired: role `user` and this password. That account cannot change its password, profile, avatar or API tokens. Never set them on a real installation. |
 | `PRICE_IMPORT_EUR` | `0.15` | Default price per kWh imported from the grid, used when no tariff is configured in the app. |
 | `PRICE_EXPORT_EUR` | `0.08` | Default price per kWh exported. |
 | `CO2_KG_PER_KWH` | `0.25` | Conversion factor for the CO₂ avoided figure. |

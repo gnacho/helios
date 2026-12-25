@@ -172,6 +172,8 @@ func ajustesSavedText(lang, flag string) string {
 
 func ajustesErrText(lang, flag string) string {
 	switch flag {
+	case "demo":
+		return T(lang, "ajustes.demoFrozen")
 	case "forbidden":
 		return T(lang, "common.error")
 	case "topology":

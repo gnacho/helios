@@ -10,6 +10,15 @@ templ LoginPage(p pageProps) {
 					<h1 class="font-display text-xl font-semibold tracking-[-0.01em] text-app">{ p.BrandName() }</h1>
 					<p class="text-sm text-muted">{ p.LoginSubtitle() }</p>
 				</div>
+				if p.DemoUser != "" {
+					<div role="note" class="mb-4 rounded-lg border border-app bg-surface px-3 py-2 text-center text-[13px] text-muted">
+						<p class="font-medium text-app">{ T(p.Lang, "login.demoTitle") }</p>
+						<p>
+							{ T(p.Lang, "login.username") }: <code class="font-mono text-app">{ p.DemoUser }</code>
+							· { T(p.Lang, "login.password") }: <code class="font-mono text-app">{ p.DemoPass }</code>
+						</p>
+					</div>
+				}
 				<form method="post" action="/login" class="flex flex-col gap-4">
 					<input type="hidden" name="next" value={ p.Next }/>
 					<div>
@@ -20,6 +29,7 @@ templ LoginPage(p pageProps) {
 								id="login-user"
 								name="username"
 								autocomplete="username"
+								value={ p.DemoUser }
 								autofocus
 								required
 								class="h-10 w-full rounded-lg border border-app bg-surface pl-9 pr-3 text-sm text-app placeholder:text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -35,6 +45,7 @@ templ LoginPage(p pageProps) {
 								name="password"
 								type="password"
 								autocomplete="current-password"
+								value={ p.DemoPass }
 								required
 								class="h-10 w-full rounded-lg border border-app bg-surface pl-9 pr-3 text-sm text-app placeholder:text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 							/>

@@ -408,6 +408,7 @@
     }
   },
   "ajustes": {
+    "demoFrozen": "这是共享的演示账户：无法更改其密码、个人资料或令牌。",
     "tokens": {
       "title": "API 令牌",
       "descripcion": "供浏览器之外的客户端使用的凭据，例如 Android 应用或脚本。通过 Authorization: Bearer 请求头发送。只读令牌可以查询数据，写入令牌还可以开关充电器并控制车辆。",
@@ -760,6 +761,7 @@
     "body": "此页面正在建设中。"
   },
   "login": {
+    "demoTitle": "公开演示：请使用以下凭据登录",
     "title": "Helios",
     "subtitle": "您的家庭太阳能监控",
     "username": "用户名",
