@@ -5,6 +5,46 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.13.0] - 2026-12-25
+
+Cada instalación se configura entera desde el hub, el cargador del hub hace
+lo mismo que el de casa y las direcciones de la app pasan a inglés.
+
+### Added
+
+- **Ajustes de la instalación desde el hub.** Dentro de una instalación, un
+  administrador del hub tiene una entrada "Ajustes" en el menú con las mismas
+  secciones que la propia instalación: datos y ubicación, sensores,
+  extensiones, precios, actualización automática y hora del resumen. El
+  nombre es el mismo en los dos sitios: al cambiarlo desde el hub se guarda en
+  la instalación y en el hub. La instalación necesita esta versión y un token
+  con permiso de escritura de un administrador. Si le falta algo, la página
+  dice qué. Desde el hub no se toca la conexión con Home Assistant ni se
+  aplican actualizaciones.
+- **El cargador del hub, igual que el local.** Cambia de pestaña y de periodo
+  sin recargar la página, refresca la curva del día cada minuto y deja subir
+  la foto del cargador.
+- **Resumen global con tarjetas.** La tarjeta de totales del hub se llama
+  ahora "Resumen global" y enseña la potencia del momento, la producción con
+  su autoconsumo, el consumo con su autosuficiencia, la red con el vertido,
+  los totales de 7 y 30 días y una barra con lo que ha producido hoy cada
+  instalación. Autoconsumo y autosuficiencia se ponderan con las cifras de
+  cada instalación.
+
+### Changed
+
+- **El menú del usuario del hub solo abre Ajustes.** Instalaciones y cerrar
+  sesión están dentro de Ajustes, y la sección Instalaciones solo la ven los
+  administradores.
+- **El idioma por defecto es el inglés.** Afecta a las instalaciones nuevas y
+  a los usuarios sin idioma elegido. Los usuarios que ya existen conservan el
+  suyo. Para cambiar el idioma por defecto existe la variable
+  `HELIOS_DEFAULT_LANG` (`en`, `es` o `zh-CN`).
+- **Las direcciones de las páginas están en inglés:** `/battery`, `/history`,
+  `/inverters`, `/charger`, `/car` y `/settings`, también dentro del hub. Las
+  antiguas en castellano redirigen a las nuevas, así que los marcadores, la
+  app instalada y los enlaces de las notificaciones siguen funcionando.
+
 ## [1.12.0] - 2026-12-25
 
 El hub deja de ser una página metida en el panel de una instalación y pasa a
