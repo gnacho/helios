@@ -244,9 +244,9 @@ func TestBuildBatStatsReadsConfiguredEntities(t *testing.T) {
 	if vals["thermo"] != "26,5 °C" {
 		t.Fatalf("temperature = %q, esperado 26,5 °C", vals["thermo"])
 	}
-	// Autonomía: 60 % * 10 kWh / 1,5 kW = 4 h.
-	if vals["clock"] != "4,0 h" {
-		t.Fatalf("autonomy = %q, esperado 4,0 h", vals["clock"])
+	// Autonomía: (60 % - 20 % de reserva) * 10 kWh / 1,5 kW = 2,7 h (#410).
+	if vals["clock"] != "2,7 h" {
+		t.Fatalf("autonomy = %q, esperado 2,7 h", vals["clock"])
 	}
 }
 
@@ -280,8 +280,14 @@ func TestBatteryAutonomyHours(t *testing.T) {
 		t.Fatalf("sin live/consumo: %v", *h)
 	}
 	cons := 2.0
-	if h := batteryAutonomyHours(dashboardModel{BatKwh: 10, Live: &solar.LiveData{Soc: 60, Consumption: &cons}}); h == nil || *h != 3.0 {
-		t.Fatalf("autonomía = %v, esperado 3.0", h)
+	if h := batteryAutonomyHours(dashboardModel{BatKwh: 10, Live: &solar.LiveData{Soc: 60, Consumption: &cons}}); h == nil || math.Abs(*h-2.0) > 1e-9 {
+		t.Fatalf("autonomía = %v, esperado 2.0 (60 %% - 20 %% de reserva de 10 kWh a 2 kW)", h)
+	}
+	// At or under the reserve nothing is delivered: no card (#410).
+	for _, soc := range []float64{14, BatteryReservePct} {
+		if h := batteryAutonomyHours(dashboardModel{BatKwh: 5.12, Live: &solar.LiveData{Soc: soc, Consumption: &cons}}); h != nil {
+			t.Fatalf("SOC %v %% en reserva: autonomía %v, esperado oculta", soc, *h)
+		}
 	}
 	zero := 0.0
 	if h := batteryAutonomyHours(dashboardModel{BatKwh: 10, Live: &solar.LiveData{Soc: 60, Consumption: &zero}}); h != nil {

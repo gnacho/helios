@@ -586,15 +586,16 @@ func buildBatStats(lang string, m dashboardModel) []batStat {
 
 // batteryAutonomyHours estimates how many hours the battery would cover the
 // current consumption. It returns nil when there is no live consumption (or it
-// is zero), no stored energy or no known capacity, so the card stays hidden.
+// is zero), no known capacity or no energy above the reserve, so the card
+// stays hidden. The energy under the reserve is never delivered (#410).
 func batteryAutonomyHours(m dashboardModel) *float64 {
-	if m.Live == nil || m.BatKwh <= 0 || m.Live.Soc <= 0 {
+	if m.Live == nil || m.BatKwh <= 0 || m.Live.Soc <= BatteryReservePct {
 		return nil
 	}
 	if m.Live.Consumption == nil || *m.Live.Consumption <= 0 {
 		return nil
 	}
-	h := m.Live.Soc / 100 * m.BatKwh / *m.Live.Consumption
+	h := (m.Live.Soc - BatteryReservePct) / 100 * m.BatKwh / *m.Live.Consumption
 	return &h
 }
 
