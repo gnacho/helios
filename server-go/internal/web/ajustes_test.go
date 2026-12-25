@@ -657,3 +657,33 @@ func TestEntityRowsListsTheBatteryDetailEntities(t *testing.T) {
 		}
 	}
 }
+
+// The auto-update switch writes the file the weekly timer reads, and only an
+// admin may flip it.
+func TestAjustesAutoUpdateSwitch(t *testing.T) {
+	u, r := ajustesTestUI(t)
+	u.DataDir = t.TempDir()
+	off := filepath.Join(u.DataDir, ".auto-update-off")
+
+	admin := doLoginAs(t, r, "nacho", "password1")
+	if body := ajustesGet(t, r, admin).Body.String(); !strings.Contains(body, `action="/ajustes/auto-update"`) || !strings.Contains(body, `name="enabled" value="0"`) {
+		t.Fatal("el interruptor debe salir activado por defecto")
+	}
+	ajustesPostForm(t, r, admin, "/ajustes/auto-update", url.Values{"enabled": {"0"}})
+	if _, err := os.Stat(off); err != nil {
+		t.Fatalf("desactivar debe crear %s: %v", off, err)
+	}
+	if body := ajustesGet(t, r, admin).Body.String(); !strings.Contains(body, `name="enabled" value="1"`) {
+		t.Fatal("tras desactivarlo el interruptor debe ofrecer activarlo")
+	}
+	ajustesPostForm(t, r, admin, "/ajustes/auto-update", url.Values{"enabled": {"1"}})
+	if _, err := os.Stat(off); !os.IsNotExist(err) {
+		t.Fatal("activar debe borrar el fichero")
+	}
+
+	user := doLoginAs(t, r, "pepe", "password2")
+	ajustesPostForm(t, r, user, "/ajustes/auto-update", url.Values{"enabled": {"0"}})
+	if _, err := os.Stat(off); err == nil {
+		t.Fatal("un usuario sin rol admin no puede desactivarlo")
+	}
+}

@@ -31,9 +31,16 @@ templ AjustesPage(v ajustesView) {
 	@shellLayout(v.pageProps) {
 		<div data-signals={ ajustesSignals(v) } class="w-full">
 			<div class="flex flex-col gap-4 lg:gap-5">
+				// Un hub no tiene conexión local ni precios: su página lo dice
+				// para que no parezcan los ajustes de una instalación.
 				<header>
-					<h1 class="font-display text-2xl font-semibold tracking-[-0.01em] text-app">{ T(v.Lang, "ajustes.title") }</h1>
-					<p class="text-sm text-muted">{ T(v.Lang, "ajustes.subtitle") }</p>
+					if v.HubOnly {
+						<h1 class="font-display text-2xl font-semibold tracking-[-0.01em] text-app">{ T(v.Lang, "hub.settingsTitle") }</h1>
+						<p class="text-sm text-muted">{ T(v.Lang, "hub.settingsSubtitle") }</p>
+					} else {
+						<h1 class="font-display text-2xl font-semibold tracking-[-0.01em] text-app">{ T(v.Lang, "ajustes.title") }</h1>
+						<p class="text-sm text-muted">{ T(v.Lang, "ajustes.subtitle") }</p>
+					}
 				</header>
 				@ajustesSavedBanner(v)
 				<div class="flex w-full flex-col gap-5">
@@ -127,7 +134,7 @@ func ajustesSavedText(lang, flag string) string {
 		return T(lang, "ajustes.security.changed")
 	case "users":
 		return T(lang, "admin.users.createdToast", map[string]string{"username": ""})
-	case "pushpref":
+	case "pushpref", "autoupdate":
 		return T(lang, "ajustes.profile.saved")
 	case "prices", "install":
 		return T(lang, "ajustes.profile.saved")
@@ -149,7 +156,7 @@ func ajustesErrText(lang, flag string) string {
 		return T(lang, "ajustes.topology.invalidKey")
 	case "profile":
 		return T(lang, "ajustes.profile.profileError")
-	case "users", "prices":
+	case "users", "prices", "autoupdate":
 		return T(lang, "common.error")
 	case "form", "invalid", "name", "scopes", "limit", "missing":
 		return T(lang, "ajustes.tokens.error")
@@ -1143,6 +1150,24 @@ templ ajustesAdmin(v ajustesView) {
 					{ T(v.Lang, "ajustes.about.updateNow") }
 				</button>
 			</div>
+			// Autoactualizar: el timer semanal (domingo 03:00) lee el fichero
+			// que crea o borra este formulario. Activado por defecto.
+			<form method="post" action="/ajustes/auto-update" class="flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-3">
+				if v.AutoUpdate {
+					<input type="hidden" name="enabled" value="0"/>
+				} else {
+					<input type="hidden" name="enabled" value="1"/>
+				}
+				<span class="flex flex-col leading-tight">
+					<span class="text-[13px] font-medium text-app">{ T(v.Lang, "ajustes.about.autoUpdate") }</span>
+					<span class="text-[10px] text-faint">{ T(v.Lang, "ajustes.about.autoUpdateWhen") }</span>
+				</span>
+				<button type="submit" role="switch" aria-checked={ boolStr(v.AutoUpdate) } aria-label={ T(v.Lang, "ajustes.about.autoUpdate") } class="group inline-flex">
+					<span class={ "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors", templ.KV("border-brand bg-brand", v.AutoUpdate), templ.KV("border-app bg-surface-2", !v.AutoUpdate) }>
+						<span class={ "absolute left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform", templ.KV("translate-x-4", v.AutoUpdate) }></span>
+					</span>
+				</button>
+			</form>
 			<details class="group">
 				<summary class="inline-flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-app bg-surface px-3 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app group-open:border-brand group-open:bg-brand/10 group-open:text-brand-ink">
 					@iconUserPlus("h-4 w-4")

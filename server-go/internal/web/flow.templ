@@ -42,11 +42,11 @@ templ flowSVG(d dashboardView, f flowModel) {
 					for _, k := range []int{0, 1, 2, 3} {
 						<circle r="3" fill={ e.Var }>
 							<animateMotion dur="1.6s" begin={ fmt.Sprintf("%.2fs", -float64(k)*0.4) } repeatCount="indefinite">
-								<mpath href={ "#flow-" + e.ID }></mpath>
+								<mpath href={ "#flow-" + e.ID + f.UID }></mpath>
 							</animateMotion>
 						</circle>
 					}
-					<path id={ "flow-" + e.ID } d={ e.Path } fill="none" stroke="none"></path>
+					<path id={ "flow-" + e.ID + f.UID } d={ e.Path } fill="none" stroke="none"></path>
 				</g>
 			} else {
 				<g opacity="0.4">
@@ -108,7 +108,7 @@ templ flowNodeBattery(d dashboardView, f flowModel) {
 			</div>
 		</foreignObject>
 		<text x={ r2(flowBatX) } y={ r2(flowBatY + 50) } text-anchor="middle" style="fill: var(--text-faint); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em;">{ T(d.Lang, "common.battery") }</text>
-		<text data-text="$live.batteryText" x={ r2(flowBatX) } y={ r2(flowBatY + 64) } text-anchor="middle" style="fill: var(--text); font-size: 12.5px; font-weight: 600;">{ f.BatteryText }</text>
+		<text { f.liveBind("$live.batteryText")... } x={ r2(flowBatX) } y={ r2(flowBatY + 64) } text-anchor="middle" style="fill: var(--text); font-size: 12.5px; font-weight: 600;">{ f.BatteryText }</text>
 	</g>
 }
 
@@ -125,7 +125,7 @@ templ flowNodeGrid(d dashboardView, f flowModel) {
 			</div>
 		</foreignObject>
 		<text x={ r2(flowGridX) } y={ r2(flowGridY + 50) } text-anchor="middle" style="fill: var(--text-faint); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em;">{ T(d.Lang, "common.grid") }</text>
-		<text data-text="$live.gridText" x={ r2(flowGridX) } y={ r2(flowGridY + 64) } text-anchor="middle" style="fill: var(--text); font-size: 12.5px; font-weight: 600;">{ f.GridText }</text>
+		<text { f.liveBind("$live.gridText")... } x={ r2(flowGridX) } y={ r2(flowGridY + 64) } text-anchor="middle" style="fill: var(--text); font-size: 12.5px; font-weight: 600;">{ f.GridText }</text>
 	</g>
 }
 

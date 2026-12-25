@@ -44,6 +44,43 @@ type hubCardView struct {
 	Day        DayChartModel
 	HasDay     bool
 	LastUpdate string
+
+	// Flow is the installation's live energy flow, the diagram its own
+	// panel draws; FlowView carries the node texts that diagram reads.
+	Flow     flowModel
+	FlowView dashboardView
+}
+
+// hubFlowLive turns the live block of a summary into the reading the flow
+// diagram expects. A site whose Home Assistant is down reports zeros, which
+// must not be drawn as a measured standstill, so it gets no reading at all.
+func hubFlowLive(l *hub.Live) *solar.LiveData {
+	if l == nil || !l.HaOnline {
+		return nil
+	}
+	return &solar.LiveData{
+		Production:   l.ProductionKw,
+		Consumption:  l.ConsumptionKw,
+		Grid:         l.GridKw,
+		BatteryPower: l.BatteryKw,
+		Soc:          l.Soc,
+		Connected:    true,
+	}
+}
+
+// buildHubFlow builds the flow of one card. uid keeps its path ids apart from
+// the other cards on the board.
+func buildHubFlow(lang, uid string, l *hub.Live) (flowModel, dashboardView) {
+	live := hubFlowLive(l)
+	f := buildFlow(lang, live)
+	f.UID = uid
+	f.Static = true
+	d := dashboardView{pageProps: pageProps{Lang: lang}, LiveConnected: live != nil}
+	if live != nil {
+		d.ProductionText = fmtKwVal(lang, live.Production)
+		d.ConsumptionText = fmtKw(lang, live.Consumption)
+	}
+	return f, d
 }
 
 // hubDayTTL is how long the day series of an installation is reused. The series
@@ -291,6 +328,7 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 				card.Name = c.Summary.Site.Name
 			}
 			card.Live = c.Summary.Live
+			card.Flow, card.FlowView = buildHubFlow(lang, "-"+c.Target.ID, c.Summary.Live)
 			card.D7 = c.Summary.WindowFor("7")
 			card.D30 = c.Summary.WindowFor("30")
 			card.Spark = buildHubSpark(card.D7)
@@ -299,7 +337,7 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 			// start switched off anyway, so what is shown here is exactly
 			// its default reading.
 			if pts := days[c.Target.ID]; len(pts) > 0 {
-				card.Day = BuildDayChart(lang, pts, nowMinLocal(), nil, nil)
+				card.Day = buildDayChartIn(geomHubCard, lang, pts, nowMinLocal(), nil, nil)
 				card.Day.UID = "-" + c.Target.ID
 				card.HasDay = true
 			}

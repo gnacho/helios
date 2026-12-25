@@ -332,7 +332,9 @@ func TestNavEntriesForSiteView(t *testing.T) {
 	for _, it := range items {
 		paths = append(paths, it.Path)
 	}
-	want := []string{"/hub/montesol", "/hub/montesol/inversores", "/hub/montesol/bateria", "/hub/montesol/historico", "/hub"}
+	// Sin entrada al tablero: el selector de la barra superior abre con el
+	// resumen global.
+	want := []string{"/hub/montesol", "/hub/montesol/inversores", "/hub/montesol/bateria", "/hub/montesol/historico"}
 	if strings.Join(paths, ",") != strings.Join(want, ",") {
 		t.Fatalf("menú del sitio: %v", paths)
 	}
@@ -658,7 +660,8 @@ func TestHubSiteSwitcher(t *testing.T) {
 		t.Fatal("el selector no se pinta")
 	}
 
-	// A single installation needs no switcher.
+	// A single installation still gets it: it is the way back to the global
+	// summary, now that the side menu has no board entry.
 	u2 := hubTestUI(t)
 	u2.HubMode = true
 	r2 := hubRouter(u2)
@@ -666,8 +669,9 @@ func TestHubSiteSwitcher(t *testing.T) {
 	if _, err := u2.HubSites.Create(hub.SaveInput{Name: "Montesol", URL: site.URL, Token: "t", Enabled: true}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if strings.Contains(ajustesGetPath(t, r2, cookie2, "/hub/montesol").Body.String(), "Cambiar de instalación") {
-		t.Fatal("con una sola instalación no hay nada que elegir")
+	one := ajustesGetPath(t, r2, cookie2, "/hub/montesol").Body.String()
+	if !strings.Contains(one, "Cambiar de instalación") || !strings.Contains(one, `href="/hub"`) {
+		t.Fatal("con una sola instalación el selector sigue siendo el camino al resumen global")
 	}
 }
 
@@ -768,7 +772,7 @@ func TestHubSiteFrameTravelsWithThePage(t *testing.T) {
 	}
 
 	// And the patch itself proves it: going to the hub's own settings from an
-	// installation must repaint a head without any switcher.
+	// installation must repaint a head whose switcher no longer names it.
 	rec := ajustesGetPath(t, r, cookie, "/ui/nav?path=/ajustes")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("parche de navegación: status %d", rec.Code)
@@ -777,8 +781,8 @@ func TestHubSiteFrameTravelsWithThePage(t *testing.T) {
 	if !strings.Contains(patch, "selector #page-head") {
 		t.Fatal("el parche de navegación debe traer page-head")
 	}
-	if strings.Contains(patch, "Cambiar de instalación") {
-		t.Fatal("en los ajustes del hub no puede quedar el selector de la instalación anterior")
+	if strings.Contains(patch, `aria-current="page"`) || !strings.Contains(patch, "Resumen global") {
+		t.Fatal("en los ajustes del hub el selector no puede seguir marcando la instalación anterior")
 	}
 	// Going the other way it must appear.
 	patch = ajustesGetPath(t, r, cookie, "/ui/nav?path=/hub/montesol").Body.String()
@@ -826,7 +830,8 @@ func TestHubNavPatchRefusesLocalPages(t *testing.T) {
 	}
 	// And the logo goes to the global board, not to a dashboard that is not there.
 	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
-	if !strings.Contains(body, `href="/hub" data-on:click__prevent`) {
+	// Con carga completa: el tablero tiene otro marco que la instalación.
+	if !strings.Contains(body, `<a href="/hub" aria-label=`) || strings.Contains(body, `href="/" `) {
 		t.Fatal("el logo del hub debe llevar al resumen global")
 	}
 }

@@ -411,9 +411,9 @@ func TestBoardDrawsTheDayChartOfEachSite(t *testing.T) {
 
 	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
 
-	// La misma geometría que la gráfica del panel de la instalación.
-	if n := strings.Count(body, `viewBox="0 0 855 380"`); n != 2 {
-		t.Errorf("gráficas del día con la geometría del panel = %d, esperadas 2", n)
+	// La gráfica del panel, en la geometría apaisada de la tarjeta.
+	if n := strings.Count(body, `viewBox="0 0 1100 290"`); n != 2 {
+		t.Errorf("gráficas del día con la geometría de tarjeta = %d, esperadas 2", n)
 	}
 	// Ni un id repetido: con dos tarjetas, dos degradados distintos.
 	ids := regexp.MustCompile(`id="(grad-prod[^"]*)"`).FindAllStringSubmatch(body, -1)
@@ -435,6 +435,73 @@ func TestBoardDrawsTheDayChartOfEachSite(t *testing.T) {
 		if !strings.Contains(body, `fill="url(#`+m[1]+`)"`) {
 			t.Errorf("ninguna curva usa el degradado %q", m[1])
 		}
+	}
+}
+
+// TestBoardDrawsTheLiveFlowOfEachSite: every card carries its installation's
+// energy flow, the panel's own diagram, fed from the live block of its summary
+// (#370). Two traps: the dots follow paths by id, so two sites with the same
+// flow active must not share one; and the panel binds the battery and grid
+// texts to $live signals the board does not have.
+func TestBoardDrawsTheLiveFlowOfEachSite(t *testing.T) {
+	u := hubTestUI(t)
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	fake := func(name, live string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if strings.HasPrefix(req.URL.Path, "/api/solar/day") {
+				http.NotFound(w, req)
+				return
+			}
+			fmt.Fprintf(w, `{"contract":1,"site":{"name":%q,"version":"1.11.0"},"today":{"date":%q,"production_kwh":9,"consumption_kwh":7},"live":%s,"windows":{}}`, name, solar.TodayStr(), live)
+		}))
+	}
+	// Casa exporta y carga la batería; Montesol también exporta, así que las
+	// dos tienen activos fv-home y fv-grid; Ciudadela tiene HA caído.
+	a := fake("Casa", `{"production_kw":4.2,"consumption_kw":1.1,"grid_kw":-2,"battery_kw":1.1,"soc":80,"ha_online":true}`)
+	b := fake("Montesol", `{"production_kw":2,"consumption_kw":1,"grid_kw":-1,"battery_kw":0,"soc":55,"ha_online":true}`)
+	c := fake("Ciudadela", `{"production_kw":0,"consumption_kw":0,"grid_kw":0,"battery_kw":0,"soc":0,"ha_online":false}`)
+	defer a.Close()
+	defer b.Close()
+	defer c.Close()
+	for _, s := range []struct{ name, url string }{{"Casa", a.URL}, {"Montesol", b.URL}, {"Ciudadela", c.URL}} {
+		if _, err := u.HubSites.Create(hub.SaveInput{Name: s.name, URL: s.url, Token: "t", Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
+
+	if n := strings.Count(body, `viewBox="0 0 340 345"`); n != 3 {
+		t.Errorf("diagramas de flujo con la geometría del panel = %d, esperados 3", n)
+	}
+	if strings.Contains(body, "$live.") {
+		t.Error("el tablero enlaza textos a señales $live que no existen en el hub")
+	}
+	// Casa: fv-home, fv-battery, fv-grid. Montesol: fv-home, fv-grid.
+	ids := regexp.MustCompile(`<path id="(flow-[^"]+)"`).FindAllStringSubmatch(body, -1)
+	if len(ids) != 5 {
+		t.Fatalf("trayectos animados = %d, esperados 5", len(ids))
+	}
+	seen := map[string]bool{}
+	for _, m := range ids {
+		if seen[m[1]] {
+			t.Errorf("id %q repetido: los puntos de una tarjeta seguirían el trayecto de otra", m[1])
+		}
+		seen[m[1]] = true
+		if !strings.Contains(body, `href="#`+m[1]+`"`) {
+			t.Errorf("ningún punto sigue el trayecto %q", m[1])
+		}
+	}
+	// El nodo FV de Casa con su lectura, como en su panel.
+	if want := flowValueText(fmtKwVal("es", 4.2), "kW"); !strings.Contains(body, want) {
+		t.Errorf("falta la producción en vivo de Casa (%q)", want)
+	}
+	// HA caído: el diagrama dice que no hay lectura, no pinta un cero medido.
+	if !strings.Contains(body, T("es", "dashboard.offline")) {
+		t.Error("la instalación con HA caído no marca el flujo como sin conexión")
 	}
 }
 

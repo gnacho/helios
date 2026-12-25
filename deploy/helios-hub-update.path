@@ -1,0 +1,10 @@
+[Unit]
+Description=Helios Hub - aplicar actualización on-demand (flag en el dir de datos)
+
+[Path]
+# El botón Aplicar de los ajustes del hub escribe este flag.
+PathExists=/opt/helios-hub/data/.update-requested
+Unit=helios-hub-update.service
+
+[Install]
+WantedBy=multi-user.target
