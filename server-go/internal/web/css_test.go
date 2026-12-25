@@ -724,3 +724,27 @@ func TestActiveEntryComesInFromThePreviousOne(t *testing.T) {
 		}
 	}
 }
+
+// One favicon for both schemes: the dark-scheme link showed a black tile
+// (#405). The service worker caches root files without a versioned URL, so a
+// new icon needs a cache bump to reach installed apps.
+func TestSingleFaviconAndFreshCache(t *testing.T) {
+	tpl, err := os.ReadFile("layout.templ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(tpl), `prefers-color-scheme: dark)"/>`) && strings.Contains(string(tpl), "helios-icon-dark.svg") {
+		t.Fatal("layout.templ vuelve a enlazar el favicon oscuro")
+	}
+	svg, err := os.ReadFile(filepath.Join("assets", "root", "favicon.svg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(svg), `fill="#FFF7ED"`) || !strings.Contains(string(svg), `id="cut"`) {
+		t.Fatal("favicon.svg no es el icono vigente (baldosa crema, rayo recortado)")
+	}
+	sw, _ := os.ReadFile(filepath.Join("assets", "root", "sw.js"))
+	if strings.Contains(string(sw), `"helios-assets-v1"`) {
+		t.Fatal("sw.js sigue con la caché de iconos antigua")
+	}
+}
