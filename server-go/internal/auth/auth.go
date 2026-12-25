@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"helios-server/internal/lang"
 	"net"
 	"net/http"
 	"net/url"
@@ -311,7 +312,7 @@ func (a *Auth) RegisterUser(username, password, language, role string) (*db.User
 		return nil, err
 	}
 	if language == "" {
-		language = "es"
+		language = lang.Default
 	}
 	if role == "" {
 		role = "user"
