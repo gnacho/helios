@@ -316,6 +316,11 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 			v.TotalsD7.ConsumptionKwh += card.D7.ConsumptionKwh
 			v.TotalsD30.ProductionKwh += card.D30.ProductionKwh
 			v.TotalsD30.ConsumptionKwh += card.D30.ConsumptionKwh
+			// Without the days the sum is a window "with no data" and the
+			// Total block printed a dash (#372). The total covers as many days
+			// as the site that has the most.
+			v.TotalsD7.DaysWithData = max(v.TotalsD7.DaysWithData, card.D7.DaysWithData)
+			v.TotalsD30.DaysWithData = max(v.TotalsD30.DaysWithData, card.D30.DaysWithData)
 		}
 		if !c.FetchedAt.IsZero() {
 			card.LastUpdate = c.FetchedAt.Format("15:04")
