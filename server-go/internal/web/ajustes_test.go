@@ -687,3 +687,44 @@ func TestAjustesAutoUpdateSwitch(t *testing.T) {
 		t.Fatal("un usuario sin rol admin no puede desactivarlo")
 	}
 }
+
+// Mixed arrays: "14 × 450 W + 10 × 550 W" is 24 panels (#403).
+func TestParsePanelGroupsMixed(t *testing.T) {
+	g := parsePanelGroups("14 × 450 W + 10 × 550 W")
+	if len(g) != 2 || g[0] != (panelGroup{14, 450}) || g[1] != (panelGroup{10, 550}) {
+		t.Fatalf("groups = %+v", g)
+	}
+	if p, w := parsePanelsStr("14 x 450W + 10x550 W"); p != 24 || w != 0 {
+		t.Fatalf("parsePanelsStr mixto = %d, %d (esperado 24, 0)", p, w)
+	}
+	if got := panelsText("es", g); got != "24 placas · 14 × 450 W + 10 × 550 W" {
+		t.Fatalf("panelsText = %q", got)
+	}
+	if got := panelsText("es", parsePanelGroups("10 × 440 W")); got != "10 placas × 440 W" {
+		t.Fatalf("panelsText simple = %q", got)
+	}
+}
+
+// Settings cards take the inverter's chart colour and the total its own green,
+// never the undefined var(--brand) that rendered black (#402).
+func TestInstallCardsColours(t *testing.T) {
+	cards := buildInstallCards("es", install.Topology{Inverters: []install.Inverter{{Key: "deye", Kwp: 11.8}, {Key: "solis"}}})
+	if cards[0].Color != "var(--c-inv0)" || cards[1].Color != "var(--c-solis)" || cards[2].Color != "var(--c-total)" {
+		t.Fatalf("colores = %q %q %q", cards[0].Color, cards[1].Color, cards[2].Color)
+	}
+	css, err := os.ReadFile(filepath.Join("assets", "css", "app.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"--c-total:", "--ct-total:"} {
+		if !strings.Contains(string(css), v) {
+			t.Fatalf("app.css no define %s", v)
+		}
+	}
+	for _, f := range []string{"ajustes.templ", "hub.templ", "ajustes.go"} {
+		b, _ := os.ReadFile(f)
+		if strings.Contains(string(b), "var(--brand)") {
+			t.Fatalf("%s usa var(--brand), que no existe", f)
+		}
+	}
+}

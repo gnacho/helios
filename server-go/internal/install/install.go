@@ -449,6 +449,16 @@ func Normalize(cfg TopologyInput, base Topology) Topology {
 			var b Inverter
 			if i < len(base.Inverters) {
 				b = base.Inverters[i]
+				// The base inverter at the same index only describes this one
+				// when it is the same inverter. Otherwise its name, model,
+				// panels, kWp, battery, daily cap and energy corrections belong
+				// to the reference install and must not leak in (#403). Units
+				// stay: they only fill a saved config that left them out.
+				if b.Key != inv.Key {
+					b.Name, b.Model, b.Panels = "", "", ""
+					b.Kwp, b.TempC, b.BatteryKwh, b.EnergyCap = 0, 0, 0, 0
+					b.GlitchOffsets = nil
+				}
 			}
 			if validInverterKey(inv.Key) {
 				b.Key = inv.Key

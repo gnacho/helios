@@ -440,7 +440,7 @@ func pushEnvSnippet(hubURL, token string) string {
 // siteColor falls back to the brand colour when the installation has none.
 func siteColor(c string) string {
 	if c == "" {
-		return "var(--brand)"
+		return "var(--color-brand)"
 	}
 	return c
 }

@@ -24,7 +24,8 @@ func newPalette() Palette {
 	}
 }
 
-// InverterColor mirrors inverterColor(): solis/fox keep their semantic color,
+// InverterColor gives every inverter one colour for charts and Settings cards:
+// solis/fox keep their semantic color,
 // extra inverters cycle through the --c-invN variables by index.
 func InverterColor(key string, p Palette, index int) string {
 	switch key {
