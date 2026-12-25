@@ -639,6 +639,12 @@ func (u *UI) handleHubSiteCargador(w http.ResponseWriter, r *http.Request) {
 	if isAdmin && charger.Controls != nil {
 		enableRemoteChargerControls(&v, lang, "/hub/"+siteKey(t), charger, state.Chargers)
 	}
+	switch r.URL.Query().Get("imgerr") {
+	case "1":
+		v.ImgErr = true
+	case "token":
+		v.ImgErrToken = true
+	}
 	_ = ChargerPage(v).Render(r.Context(), w)
 }
 
@@ -652,6 +658,8 @@ func enableRemoteChargerControls(v *chargerView, lang, base string, live extensi
 	}
 	v.ReadOnly, v.Remote = false, true
 	sv.ReadOnly, sv.Remote = false, true
+	// Only reached for a hub admin: the photo upload goes with the controls.
+	v.IsAdmin = true
 	stSig := "$chg." + live.Key + ".state"
 	sv.ChipStateExpr = stSig
 	sv.ChipTextExpr = "$chg." + live.Key + ".stateText"
@@ -854,6 +862,7 @@ func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time
 		state = "connected"
 	}
 	sv := &chgSingleView{
+		Base:     base,
 		Key:      live.Key,
 		Name:     live.Name,
 		Lang:     lang,

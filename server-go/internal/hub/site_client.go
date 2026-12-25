@@ -351,6 +351,47 @@ func (c *SiteClient) ChargerAction(ctx context.Context, a ChargerAction) error {
 	return &ChargerActionError{Status: resp.StatusCode, Message: out.Error}
 }
 
+// PutChargerImage stores the picture of one charger at the installation
+// (#386). The data URL is the one the hub already cropped and capped, the same
+// the installation's own page would store. A 401/403 (token without write
+// scope, or not an admin's) comes back as a ChargerActionError.
+func (c *SiteClient) PutChargerImage(ctx context.Context, key, dataURL string) error {
+	if c == nil || c.BaseURL == "" {
+		return fmt.Errorf("instalación sin dirección")
+	}
+	payload, err := json.Marshal(map[string]string{"image": dataURL})
+	if err != nil {
+		return err
+	}
+	client := c.HTTP
+	if client == nil {
+		client = &http.Client{Timeout: siteReadTimeout}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.BaseURL+"/api/charger/image/"+url.PathEscape(key), bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	if c.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusOK {
+		return nil
+	}
+	var out struct {
+		Error string `json:"error"`
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	_ = json.Unmarshal(body, &out)
+	return &ChargerActionError{Status: resp.StatusCode, Message: out.Error}
+}
+
 // ChargerImage fetches the picture of one charger and returns the raw response
 // so the caller can stream its body straight through: the hub never buffers a
 // picture in memory. It forwards the browser's If-None-Match, so the

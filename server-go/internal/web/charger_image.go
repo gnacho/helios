@@ -8,6 +8,7 @@ package web
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"image"
 	"image/jpeg" // encode photos; decoding is implied by the import
 	"image/png"
@@ -107,37 +108,8 @@ func (u *UI) handleChargerImageUpload(w http.ResponseWriter, r *http.Request) {
 	// back to the first charger).
 	back := "/charger?tab=" + url.QueryEscape(key)
 	fail := back + "&imgerr=1"
-	f, _, err := r.FormFile("image")
+	dataURL, err := chargerImageFromForm(r)
 	if err != nil {
-		http.Redirect(w, r, fail, http.StatusSeeOther)
-		return
-	}
-	defer f.Close()
-
-	raw, err := io.ReadAll(io.LimitReader(f, chargerImageMaxBytes+1))
-	if err != nil || len(raw) > chargerImageMaxBytes {
-		log.Printf("[charger-image] fichero demasiado grande o ilegible")
-		http.Redirect(w, r, fail, http.StatusSeeOther)
-		return
-	}
-	if !imageSizeOK(raw) {
-		log.Printf("[charger-image] imagen con demasiados pixeles, descartada")
-		http.Redirect(w, r, fail, http.StatusSeeOther)
-		return
-	}
-	src, _, err := image.Decode(bytes.NewReader(raw))
-	if err != nil {
-		log.Printf("[charger-image] decode %v", err)
-		http.Redirect(w, r, fail, http.StatusSeeOther)
-		return
-	}
-	// Photos exported with a lot of empty canvas (transparent padding, or a
-	// plain white background) looked small inside the card: crop the border
-	// first so the car uses the full height, then cap the height.
-	dst := resizeToHeight(trimEmptyMargins(src), chargerImageMaxHeight)
-	dataURL, err := encodeForStore(dst)
-	if err != nil {
-		log.Printf("[charger-image] encode %v", err)
 		http.Redirect(w, r, fail, http.StatusSeeOther)
 		return
 	}
@@ -150,6 +122,46 @@ func (u *UI) handleChargerImageUpload(w http.ResponseWriter, r *http.Request) {
 		u.DB.Audit(username, userID, "charger.image", map[string]string{"charger": key})
 	}
 	http.Redirect(w, r, back, http.StatusSeeOther)
+}
+
+// errChargerImage is any picture the upload cannot use: missing, too big, too
+// many pixels or not an image. The details go to the log.
+var errChargerImage = errors.New("imagen de cargador no válida")
+
+// chargerImageFromForm reads the picture of a parsed multipart form and turns
+// it into the data URL the extension store keeps: the empty border cropped and
+// the height capped. The local page and the hub (#386) share it.
+func chargerImageFromForm(r *http.Request) (string, error) {
+	f, _, err := r.FormFile("image")
+	if err != nil {
+		return "", errChargerImage
+	}
+	defer f.Close()
+
+	raw, err := io.ReadAll(io.LimitReader(f, chargerImageMaxBytes+1))
+	if err != nil || len(raw) > chargerImageMaxBytes {
+		log.Printf("[charger-image] fichero demasiado grande o ilegible")
+		return "", errChargerImage
+	}
+	if !imageSizeOK(raw) {
+		log.Printf("[charger-image] imagen con demasiados pixeles, descartada")
+		return "", errChargerImage
+	}
+	src, _, err := image.Decode(bytes.NewReader(raw))
+	if err != nil {
+		log.Printf("[charger-image] decode %v", err)
+		return "", errChargerImage
+	}
+	// Photos exported with a lot of empty canvas (transparent padding, or a
+	// plain white background) looked small inside the card: crop the border
+	// first so the car uses the full height, then cap the height.
+	dst := resizeToHeight(trimEmptyMargins(src), chargerImageMaxHeight)
+	dataURL, err := encodeForStore(dst)
+	if err != nil {
+		log.Printf("[charger-image] encode %v", err)
+		return "", errChargerImage
+	}
+	return dataURL, nil
 }
 
 // bgTolerance is how far a pixel may stray from the border colour and still

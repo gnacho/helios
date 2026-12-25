@@ -23,6 +23,7 @@ type controlSite struct {
 	mu      sync.Mutex
 	on      bool
 	actions []hub.ChargerAction
+	images  []string
 	auth    []string
 	status  int
 }
@@ -65,6 +66,22 @@ func (cs *controlSite) server(t *testing.T) *httptest.Server {
 		}
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	})
+	mux.HandleFunc("PUT /api/charger/image/{key}", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Image string `json:"image"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		cs.mu.Lock()
+		defer cs.mu.Unlock()
+		cs.images = append(cs.images, r.PathValue("key")+"|"+body.Image)
+		cs.auth = append(cs.auth, r.Header.Get("Authorization"))
+		if cs.status != 0 {
+			w.WriteHeader(cs.status)
+			_, _ = w.Write([]byte(`{"error":"el token no tiene permiso de escritura"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	})
 	return httptest.NewServer(mux)
 }
 
@@ -104,20 +121,27 @@ func TestHubSiteCargadorControlsForAdmin(t *testing.T) {
 		"$action = 'schedule'",
 		"@get('/hub/montesol/ui/charger/state')",
 		`data-text="$chg.main.powerText"`,
+		// #386: the curve refreshes, the panel swaps and the photo uploads
+		// through the hub too.
+		"@get('/hub/montesol/ui/chg-curve?key=main')",
+		"@get('/hub/montesol/ui/chg?",
+		`action="/hub/montesol/charger/charger-image"`,
+		`type="file"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("falta %q en la página del cargador del hub", want)
 		}
 	}
-	for _, leak := range []string{"@post('/ui/charger/action')", "/ui/chg-curve", "charger-image", `type="file"`} {
+	for _, leak := range []string{"@post('/ui/charger/action')", "@get('/ui/chg-curve", "@get('/ui/chg?", `action="/charger/charger-image"`} {
 		if strings.Contains(body, leak) {
 			t.Fatalf("la página del hub usa una ruta local: %q", leak)
 		}
 	}
 
 	user := doLoginAs(t, r, "pepe", "password2")
-	if body := ajustesGetPath(t, r, user, "/hub/montesol/charger").Body.String(); strings.Contains(body, "charger/action") {
-		t.Fatal("un usuario sin rol admin no debe ver los controles")
+	body = ajustesGetPath(t, r, user, "/hub/montesol/charger").Body.String()
+	if strings.Contains(body, "charger/action") || strings.Contains(body, `type="file"`) {
+		t.Fatal("un usuario sin rol admin no debe ver los controles ni la subida de la foto")
 	}
 }
 
