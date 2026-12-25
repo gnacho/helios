@@ -73,7 +73,7 @@ func TestCollapsingTheMenuIsAnimated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hoja compilada: %v", err)
 	}
-	for _, want := range []string{`.transition-\[width\]`, `.transition-\[margin-left\]`} {
+	for _, want := range []string{`.transition-\[width\]`, `.w-\[var\(--sb-w\,max-content\)\]`} {
 		if !strings.Contains(string(css), want) {
 			t.Fatalf("falta la regla %s: el plegado vuelve a saltar", want)
 		}
@@ -84,12 +84,13 @@ func TestCollapsingTheMenuIsAnimated(t *testing.T) {
 		t.Fatalf("layout: %v", err)
 	}
 	body := string(layout)
-	// The aside animates its width; the content and the top bar follow it by
-	// the left margin, and the three have to move together.
+	// The aside animates its width between 64px and the measured --sb-w
+	// (#395); the content and the top bar sit in the next grid column, so they
+	// follow it without a margin of their own. sidebar.js writes --sb-w.
 	for _, want := range []string{
-		`bg-surface transition-[width] duration-200 ease-out lg:flex`,
-		`pt-4 transition-[margin-left] duration-200 ease-out md:ml-16`,
-		`backdrop-blur-[16px] transition-[margin-left] duration-200 ease-out md:flex`,
+		`bg-surface transition-[width] duration-200 ease-out lg:col-start-1`,
+		`lg:grid-cols-[auto_minmax(0,1fr)]`,
+		`/assets/js/sidebar.js`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("layout.templ ya no lleva %q", want)

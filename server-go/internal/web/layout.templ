@@ -41,6 +41,7 @@ templ head(p pageProps) {
 	<link rel="stylesheet" href={ templ.URL("/assets/css/app.build.css?v=" + p.AssetVer) }/>
 	<script src={ templ.URL("/assets/js/gestures.js?v=" + p.AssetVer) } defer></script>
 	<script src={ templ.URL("/assets/js/select.js?v=" + p.AssetVer) } defer></script>
+	<script src={ templ.URL("/assets/js/sidebar.js?v=" + p.AssetVer) } defer></script>
 	<script>
 		// Theme init (Tailwind's documented 3-way pattern): the server renders
 		// the class for pinned themes; this only resolves "auto" (no cookie).
@@ -207,13 +208,35 @@ func navEntriesForProps(p pageProps) []navEntry {
 	if p.SiteCharger {
 		items = append(items, navEntry{Path: p.SiteBase + "/charger", Key: "nav.cargador", IconKey: "car"})
 	}
-	// Ajustes de la instalación: solo para un admin del hub, que es quien
-	// puede guardar (el POST reenvía el formulario con el token).
-	if p.IsAdmin {
-		items = append(items, navEntry{Path: p.SiteBase + "/settings", Key: "nav.ajustes", IconKey: "settings"})
-	}
+	// The installation settings are not in this list: they sit at the bottom
+	// of the sidebar, next to the collapse toggle, as on a plain installation
+	// (#395). See sideSettingsPath and bottomNavEntries.
 	// No way back to the board here: the site switcher in the top bar opens
 	// with "Global summary", and a second route to it only crowded the menu.
+	return items
+}
+
+// sideSettingsPath is where the Settings button at the bottom of the sidebar
+// goes. On an installation of the hub it opens that installation's settings,
+// only for a hub admin (the POST forwards the form with the token); for anyone
+// else there is no button. The hub settings live behind the user chip.
+func sideSettingsPath(p pageProps) string {
+	if p.SiteBase == "" {
+		return "/settings"
+	}
+	if p.IsAdmin {
+		return p.SiteBase + "/settings"
+	}
+	return ""
+}
+
+// bottomNavEntries: below md there is no sidebar, so the installation
+// settings of a hub page go back into the bottom row.
+func bottomNavEntries(p pageProps) []navEntry {
+	items := navEntriesForProps(p)
+	if p.SiteBase != "" && p.IsAdmin {
+		items = append(items, navEntry{Path: p.SiteBase + "/settings", Key: "nav.ajustes", IconKey: "settings"})
+	}
 	return items
 }
 
@@ -234,9 +257,10 @@ func hubFullWidth(p pageProps) bool {
 	return p.HubOnly && p.SiteBase == ""
 }
 
-// hubSettingsInMenu: on a hub-only instance the settings live behind the user
-// menu, never in the side navigation, so they cannot be mistaken for the
-// settings of the installation being read.
+// hubSettingsInMenu: on a hub-only instance the hub settings live behind the
+// user chip, never in the side navigation, so they cannot be mistaken for the
+// settings of the installation being read (that one is at the bottom of the
+// sidebar).
 func hubSettingsInMenu(p pageProps) bool {
 	return p.HubOnly
 }
@@ -271,8 +295,13 @@ templ hubShellLayout(p pageProps) {
 	}
 }
 
+// sideShellLayout: from lg up the page is a two column grid, the sidebar in
+// the first one sized to its own content (labels change width with the
+// language) and the topbar and the page in the second. No margin has to
+// mirror the sidebar width, so collapsing it just shrinks the column (#395).
 templ sideShellLayout(p pageProps) {
 	@Layout(p) {
+		<div class="flex-1 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
 		if p.Collapsed {
 			@sidebar(p, true)
 		} else {
@@ -281,7 +310,7 @@ templ sideShellLayout(p pageProps) {
 		@rail(p)
 		@topbarDesktop(p)
 		@headerMobile(p)
-		<main id="page" class={ "w-auto max-w-[1440px] px-4 pb-24 pt-4 transition-[margin-left] duration-200 ease-out md:ml-16 md:px-6 md:pb-6 md:pt-6", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) } data-class={ railClassExpr() }>
+		<main id="page" class="w-auto max-w-[1440px] px-4 pb-24 pt-4 md:ml-16 md:px-6 md:pb-6 md:pt-6 lg:col-start-2 lg:row-start-2 lg:ml-0">
 			<!--#page-->
 			{ children... }
 			<div class="hidden lg:block">
@@ -289,18 +318,19 @@ templ sideShellLayout(p pageProps) {
 			</div>
 			<!--/#page-->
 		</main>
+		</div>
 		@bottomNav(p)
 	}
 }
 
-// sidebar: 232px expanded or 64px collapsed rail (≥lg only).
+// sidebar: as wide as its content when expanded, 64px collapsed rail (≥lg only).
 templ sidebar(p pageProps, collapsed bool) {
 	<aside
 		data-nav={ pickStr(collapsed, "side-rail", "side") }
 		data-attr:data-nav={ sidebarNavAttrExpr() }
 		id="nav-primary"
-		class={ "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-app bg-surface transition-[width] duration-200 ease-out lg:flex",
-			templ.KV("w-16 items-center py-3", collapsed), templ.KV("w-[232px]", !collapsed) }
+		class={ "sticky top-0 z-40 hidden h-dvh flex-col self-start border-r border-app bg-surface transition-[width] duration-200 ease-out lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex",
+			templ.KV("w-16 items-center py-3", collapsed), templ.KV("w-[var(--sb-w,max-content)] max-w-[280px]", !collapsed) }
 		data-class={ sidebarClassExpr() }
 	>
 		<!--#nav-primary-->
@@ -312,9 +342,7 @@ templ sidebar(p pageProps, collapsed bool) {
 				}
 			</nav>
 			<div class="flex flex-col items-center gap-2">
-				if !hubSettingsInMenu(p) {
-					@settingsIconLink(p, "bg-brand/15 text-brand-ink", "border border-app bg-surface text-muted hover:text-app")
-				}
+				@settingsIconLink(p, "bg-brand/15 text-brand-ink", "border border-app bg-surface text-muted hover:text-app")
 				@sidebarToggle(p, true)
 			</div>
 		} else {
@@ -326,14 +354,7 @@ templ sidebar(p pageProps, collapsed bool) {
 			</nav>
 			<div class="border-t border-app p-3">
 				<div class="flex items-center gap-2">
-					if hubSettingsInMenu(p) {
-						<span class="flex-1"></span>
-					} else {
-					<a href="/settings" data-on:click__prevent={ navPatchExpr("/settings") } class={ "flex h-9 flex-1 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors", templ.KV("bg-brand/15 text-brand-ink", navIsActive(p.Path, "/settings")), templ.KV("bg-brand/8 text-brand-ink hover:bg-brand/15", !navIsActive(p.Path, "/settings")) }>
-						@iconSettings("h-[18px] w-[18px]")
-						{ T(p.Lang, "nav.ajustes") }
-					</a>
-					}
+					@sideSettingsLink(p)
 					@sidebarToggle(p, false)
 				</div>
 			</div>
@@ -346,7 +367,7 @@ templ navSideLink(p pageProps, item navEntry) {
 	{{ label := navLabel(p, item.Key) }}
 	<a href={ templ.URL(item.Path) } data-on:click__prevent={ navPatchExpr(item.Path) } aria-label={ label } class={ "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150", templ.KV("bg-surface-2 text-brand-ink", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)), templ.KV("nav-in-down", navItemActive(p.Path, item) && p.NavDir == "down"), templ.KV("nav-in-up", navItemActive(p.Path, item) && p.NavDir == "up") }>
 		@iconForNav(item.IconKey, "h-[18px] w-[18px] shrink-0")
-		<span class="flex-1">{ label }</span>
+		<span class="flex-1 whitespace-nowrap pr-3">{ label }</span>
 		if navItemActive(p.Path, item) {
 			<span class="vt-accent bg-brand-gradient absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full" style={ navShiftStyle(p) }></span>
 		}
@@ -361,10 +382,27 @@ templ iconNavLink(p pageProps, item navEntry) {
 	</a>
 }
 
+// sideSettingsLink is the Settings button at the bottom of the sidebar, next
+// to the collapse toggle (#395). Without a target it keeps the row's layout.
+templ sideSettingsLink(p pageProps) {
+	{{ path := sideSettingsPath(p) }}
+	if path == "" {
+		<span class="flex-1"></span>
+	} else {
+		<a href={ templ.URL(path) } data-on:click__prevent={ navPatchExpr(path) } class={ "flex h-9 flex-1 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-colors", templ.KV("bg-brand/15 text-brand-ink", navIsActive(p.Path, path)), templ.KV("bg-brand/8 text-brand-ink hover:bg-brand/15", !navIsActive(p.Path, path)) }>
+			@iconSettings("h-[18px] w-[18px] shrink-0")
+			{ T(p.Lang, "nav.ajustes") }
+		</a>
+	}
+}
+
 templ settingsIconLink(p pageProps, activeClass string, idleClass string) {
-	<a href="/settings" data-on:click__prevent={ navPatchExpr("/settings") } aria-label={ T(p.Lang, "nav.ajustes") } class={ "flex h-9 w-9 items-center justify-center rounded-lg transition-colors", templ.KV(activeClass, navIsActive(p.Path, "/settings")), templ.KV(idleClass, !navIsActive(p.Path, "/settings")) }>
-		@iconSettings("h-4 w-4")
-	</a>
+	{{ path := sideSettingsPath(p) }}
+	if path != "" {
+		<a href={ templ.URL(path) } data-on:click__prevent={ navPatchExpr(path) } aria-label={ T(p.Lang, "nav.ajustes") } title={ T(p.Lang, "nav.ajustes") } class={ "flex h-9 w-9 items-center justify-center rounded-lg transition-colors", templ.KV(activeClass, navIsActive(p.Path, path)), templ.KV(idleClass, !navIsActive(p.Path, path)) }>
+			@iconSettings("h-4 w-4")
+		</a>
+	}
 }
 
 // sidebarToggle flips the helios_sidebar cookie. The form keeps working
@@ -397,9 +435,7 @@ templ rail(p pageProps) {
 			}
 		</nav>
 		<div class="flex flex-col items-center gap-2">
-			if !hubSettingsInMenu(p) {
-				@settingsIconLink(p, "bg-brand/15 text-brand-ink", "border border-app bg-surface text-muted hover:text-app")
-			}
+			@settingsIconLink(p, "bg-brand/15 text-brand-ink", "border border-app bg-surface text-muted hover:text-app")
 		</div>
 		<!--/#nav-rail-->
 	</aside>
@@ -408,7 +444,7 @@ templ rail(p pageProps) {
 // topbarDesktop: title + date on the left, user on the right (md+).
 templ topbarDesktop(p pageProps) {
 	if hubFullWidth(p) {
-		<header class="sticky top-0 z-30 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] md:flex">
+		<header class="sticky top-0 z-40 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] md:flex">
 			<div class="flex min-w-0 items-center gap-3" id="page-head">
 				<!--#page-head-->
 				<a href={ templ.SafeURL(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80">
@@ -430,7 +466,7 @@ templ topbarDesktop(p pageProps) {
 }
 
 templ topbarSide(p pageProps) {
-	<header class={ "sticky top-0 z-30 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] transition-[margin-left] duration-200 ease-out md:flex md:ml-16", templ.KV("lg:ml-16", p.Collapsed), templ.KV("lg:ml-[232px]", !p.Collapsed) } data-class={ railClassExpr() }>
+	<header class="sticky top-0 z-40 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] md:ml-16 md:flex lg:col-start-2 lg:row-start-1 lg:ml-0">
 		<div class="flex min-w-0 items-center gap-3" id="page-head">
 			<!--#page-head-->
 			<div class="min-w-0">
@@ -452,7 +488,7 @@ templ topbarSide(p pageProps) {
 // gives way to the installation being read: on a narrow screen, which site you
 // are looking at matters more than whose software it is.
 templ headerMobile(p pageProps) {
-	<header id="header-mobile" class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-app bg-app/85 px-4 backdrop-blur-[16px] md:hidden [view-transition-name:helios-header]">
+	<header id="header-mobile" class="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-app bg-app/85 px-4 backdrop-blur-[16px] md:hidden [view-transition-name:helios-header]">
 		<!--#header-mobile-->
 		<div class="flex min-w-0 items-center gap-2">
 			// En el hub el logo lleva al tablero, que tiene otro marco: carga
@@ -542,7 +578,7 @@ templ bottomNav(p pageProps) {
 	<nav data-nav="bottom" id="nav-bottom" class="fixed bottom-0 left-0 right-0 z-50 border-t border-app bg-surface/85 pb-safe backdrop-blur-[16px] md:hidden [view-transition-name:helios-nav]" aria-label={ T(p.Lang, "nav.dashboard") }>
 		<!--#nav-bottom-->
 		<div class="flex h-16 overflow-x-auto no-scrollbar">
-			for _, item := range navEntriesForProps(p) {
+			for _, item := range bottomNavEntries(p) {
 				@bottomNavItem(p, item)
 			}
 		</div>
@@ -599,34 +635,37 @@ templ userChip(p pageProps) {
 // patch: it is also reached from inside an installation, whose frame is not
 // the hub's (#381).
 templ hubUserChip(p pageProps) {
-	<a href="/settings" aria-label={ T(p.Lang, "hub.settingsTitle") } title={ T(p.Lang, "hub.settingsTitle") } class="flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-2.5 transition-colors hover:text-app">
-		<span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand/12 text-brand-ink">
+	<a href="/settings" aria-label={ T(p.Lang, "hub.settingsTitle") } title={ T(p.Lang, "hub.settingsTitle") } class="group flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-2.5 transition-colors hover:border-brand/40 hover:bg-brand/8">
+		<span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand/12 text-brand-ink transition-colors group-hover:bg-brand/20">
 			@iconUser("h-3.5 w-3.5")
 		</span>
 		if p.Username != "" {
-			<span class="hidden max-w-[120px] truncate text-[13px] font-semibold text-app sm:inline">{ p.Username }</span>
+			<span class="hidden max-w-[120px] truncate text-[13px] font-semibold text-app transition-colors group-hover:text-brand-ink sm:inline">{ p.Username }</span>
 		}
 	</a>
 }
 
 templ userChipLink(p pageProps) {
-	<a href="/settings" data-on:click__prevent={ navPatchExpr("/settings") } aria-label={ T(p.Lang, "nav.ajustes") } title={ T(p.Lang, "nav.ajustes") } class="flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-2.5 transition-colors hover:text-app">
-		<span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand/12 text-brand-ink">
+	<a href="/settings" data-on:click__prevent={ navPatchExpr("/settings") } aria-label={ T(p.Lang, "nav.ajustes") } title={ T(p.Lang, "nav.ajustes") } class="group flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-2.5 transition-colors hover:border-brand/40 hover:bg-brand/8">
+		<span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand/12 text-brand-ink transition-colors group-hover:bg-brand/20">
 			@iconUser("h-3.5 w-3.5")
 		</span>
 		if p.Username != "" {
-			<span class="hidden max-w-[120px] truncate text-[13px] font-semibold text-app sm:inline">{ p.Username }</span>
+			<span class="hidden max-w-[120px] truncate text-[13px] font-semibold text-app transition-colors group-hover:text-brand-ink sm:inline">{ p.Username }</span>
 		}
 	</a>
 }
 
+// logo: the tagline is w-0 min-w-full, so it takes the width the menu labels
+// give the aside and never widens it; it wraps to a second line instead of
+// being cut (#395).
 templ logo(p pageProps, collapsed bool) {
 	<a href={ templ.SafeURL(brandHref(p)) } data-on:click__prevent={ logoNavExpr(p) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class={ "flex h-16 shrink-0 items-center gap-2.5 rounded-xl px-4 transition-opacity hover:opacity-80", templ.KV("justify-center px-0", collapsed) }>
 		@brandLogo("helios-logo-side", "h-9 w-9 shrink-0")
 		if !collapsed {
-			<div class="min-w-0">
-				<p class="font-display text-lg font-semibold leading-tight tracking-tight text-app">{ p.BrandName() }</p>
-				<p class="truncate text-[11px] font-medium text-faint">{ p.Tagline() }</p>
+			<div class="min-w-0 flex-1">
+				<p class="whitespace-nowrap font-display text-lg font-semibold leading-tight tracking-tight text-app">{ p.BrandName() }</p>
+				<p class="line-clamp-2 w-0 min-w-full text-[11px] font-medium leading-tight text-faint">{ p.Tagline() }</p>
 			</div>
 		}
 	</a>
