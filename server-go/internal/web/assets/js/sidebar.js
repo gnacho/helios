@@ -1,6 +1,7 @@
 // sidebar.js - static helper (no app logic): keeps the expanded sidebar as
-// wide as its content and its fold animated (#395, #309), and slides the
-// accent bar of the active entry from the entry you left.
+// wide as its content and its fold animated (#395, #309), slides the accent
+// bar of the active entry from the entry you left, and lets the active entry
+// of every menu (sidebar, rail, bottom row) come in from that side (#399).
 //
 // The aside is width: var(--sb-w, max-content). Without this script it is
 // already sized to its labels, which change with the language; the fold just
@@ -98,12 +99,66 @@
     );
   }
 
+  // ── Active entry ────────────────────────────────────────────────────
+  // Same reason as the bar: the server cannot tell where you came from, so
+  // each menu remembers the index of its active entry and the new one gets
+  // nav-in-down / nav-in-up (keyframes in app.css) for one run.
+  function menuLinks(box) {
+    var nav = box.tagName === "NAV" ? box : box.querySelector("nav");
+    return nav ? Array.prototype.slice.call(nav.querySelectorAll("a")) : [];
+  }
+
+  function trackEntry(box) {
+    var links = menuLinks(box);
+    var el = null;
+    var cur = -1;
+    for (var i = 0; i < links.length; i++) {
+      if (links[i].classList.contains("vt-slide")) { el = links[i]; cur = i; break; }
+    }
+    if (!el || el === box._heliosActive) {
+      return;
+    }
+    var store = "helios-entry:" + box.id + ":" + key;
+    var prev = box._heliosIndex;
+    if (prev === undefined) {
+      try {
+        var saved = sessionStorage.getItem(store);
+        prev = saved === null ? undefined : parseInt(saved, 10);
+      } catch (e) { prev = undefined; }
+    }
+    box._heliosActive = el;
+    box._heliosIndex = cur;
+    try { sessionStorage.setItem(store, String(cur)); } catch (e) { /* private mode */ }
+    if (prev === undefined || prev === cur || reducedMotion()) {
+      return;
+    }
+    var cls = cur > prev ? "nav-in-down" : "nav-in-up";
+    el.classList.add(cls);
+    el.addEventListener("animationend", function done() {
+      el.classList.remove(cls);
+      el.removeEventListener("animationend", done);
+    });
+  }
+
+  function watchMenu(box) {
+    trackEntry(box);
+    new MutationObserver(function () {
+      // Before the next paint, or the entry flashes at rest first.
+      trackEntry(box);
+    }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  }
+
   function init() {
+    ["nav-rail", "nav-bottom"].forEach(function (id) {
+      var box = document.getElementById(id);
+      if (box) { watchMenu(box); }
+    });
     var a = aside();
     if (!a) {
       return;
     }
     trackAccent(a);
+    trackEntry(a);
     if (!expandedMarkup(a)) {
       var saved = 0;
       try { saved = parseInt(localStorage.getItem(key) || "0", 10); } catch (e) { saved = 0; }
@@ -118,6 +173,7 @@
     new MutationObserver(function () {
       // Before the next paint, or the new bar flashes at its final place.
       trackAccent(a);
+      trackEntry(a);
       if (queued) { return; }
       queued = true;
       requestAnimationFrame(function () { queued = false; measure(); });

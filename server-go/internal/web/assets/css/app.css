@@ -567,8 +567,8 @@ html.reduce-motion::view-transition-new(*) {
   }
 }
 
-/* El item activo entra desde la dirección del menú de donde venimos (fallback
- * sin view transitions: funciona en cualquier navegador). */
+/* El item activo entra desde la dirección del menú de donde venimos. La clase
+ * la pone y la quita sidebar.js (#399). */
 .nav-in-down {
   animation: nav-item-down 0.24s cubic-bezier(0.25, 1, 0.5, 1) both;
 }
@@ -607,24 +607,9 @@ html.reduce-motion::view-transition-new(*) {
     view-transition-name: nav-accent;
   }
 }
-/* Fallback sin view transitions: la barra de acento se desliza desde la
- * posición del menú anterior (--nav-shift lo pone el servidor). */
-.vt-accent {
-  animation: accent-slide 0.3s cubic-bezier(0.25, 1, 0.5, 1) both;
-}
-/* Tailwind v4 usa la propiedad `translate` (no `transform`) para
- * -translate-y-1/2: animar `transform` se sumaba y dejaba la barra 10 px
- * alta. Se anima la misma propiedad para quedar centrada con las letras. */
-@keyframes accent-slide {
-  from {
-    translate: 0 calc(-50% + var(--nav-shift, 0px));
-    opacity: 0.2;
-  }
-  to {
-    translate: 0 -50%;
-    opacity: 1;
-  }
-}
+/* La barra de acento y la entrada del ítem activo las anima sidebar.js:
+ * la navegación es un patch sin Referer y el servidor no sabía de dónde
+ * venías (#399). */
 .vt-slide-tab {
   view-transition-name: tab-active;
 }

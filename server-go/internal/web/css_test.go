@@ -700,3 +700,27 @@ func TestAccentBarSlidesBetweenEntries(t *testing.T) {
 		}
 	}
 }
+
+// The active entry comes in from the side of the entry you left. The server
+// guessed the direction from the Referer, which the patch request does not
+// carry, so it never ran; sidebar.js does it for every menu now (#399).
+func TestActiveEntryComesInFromThePreviousOne(t *testing.T) {
+	js, err := os.ReadFile(filepath.Join("assets", "js", "sidebar.js"))
+	if err != nil {
+		t.Fatalf("sidebar.js: %v", err)
+	}
+	for _, want := range []string{"nav-in-down", "nav-in-up", `"nav-rail"`, `"nav-bottom"`, "trackEntry(a)"} {
+		if !strings.Contains(string(js), want) {
+			t.Fatalf("sidebar.js ya no lleva %q: el ítem activo vuelve a entrar sin animación", want)
+		}
+	}
+	css, err := os.ReadFile(filepath.Join("assets", "css", "app.css"))
+	if err != nil {
+		t.Fatalf("app.css: %v", err)
+	}
+	for _, want := range []string{".nav-in-down", ".nav-in-up", "@keyframes nav-item-down"} {
+		if !strings.Contains(string(css), want) {
+			t.Fatalf("app.css ya no lleva %q", want)
+		}
+	}
+}
