@@ -22,6 +22,7 @@ accepts it too, which is what this document describes.
 | `HAOS_TOKEN` | empty | Long-lived access token, generated in HAOS under Profile → Security → Long-lived access tokens. Required. |
 | `HAOS_ALLOW_INSECURE` | `0` | Set to `1` only for a lab setup, to accept cleartext `http://` or `ws://` towards a non-loopback host. |
 | `HELIOS_DATA_DIR` | `~/.local/share/helios` | Where the database lives. `DATA_DIR` is still accepted for compatibility with the old Node deployment. |
+| `HELIOS_DEFAULT_LANG` | `en` | Language of the sign-in page and of users created without one (`en`, `es` or `zh-CN`). Users keep the language they have saved. |
 | `HELIOS_DB_PATH` | `<data dir>/helios.db` | Full path to the SQLite file, when you want it somewhere else. |
 | `PORT` | `8080` | HTTP port. |
 | `HELIOS_MODE` | `installation` | `installation` behaves as always. `hub` turns the instance into an aggregator: the landing page is the board `/hub` and the installation pages are not served. |

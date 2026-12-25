@@ -1,6 +1,10 @@
 package db
 
-import "database/sql"
+import (
+	"database/sql"
+
+	langpkg "helios-server/internal/lang"
+)
 
 type PushSub struct {
 	ID       string
@@ -32,7 +36,7 @@ func (d *DB) UserLanguage(userID string) (string, error) {
 	var lang string
 	err := d.db.QueryRow(`SELECT language FROM users WHERE id = ?`, userID).Scan(&lang)
 	if err == sql.ErrNoRows {
-		return "es", nil
+		return langpkg.Default, nil
 	}
 	return lang, err
 }

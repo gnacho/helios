@@ -581,45 +581,25 @@ templ bottomNavItemInner(item navEntry, active bool, label string) {
 // userChip: avatar + username, links to Ajustes (webapp-shell canon).
 templ userChip(p pageProps) {
 	if hubSettingsInMenu(p) {
-		@hubUserMenu(p)
+		@hubUserChip(p)
 	} else {
 		@userChipLink(p)
 	}
 }
 
-// hubUserMenu holds everything that belongs to the hub itself: its
-// installations, its settings (users, appearance, version and updates) and the
-// session. Kept apart from the installation pages on purpose.
-templ hubUserMenu(p pageProps) {
-	<details class="group relative">
-		<summary class="flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-app bg-surface px-2.5 transition-colors hover:text-app" aria-label={ T(p.Lang, "nav.ajustes") } title={ T(p.Lang, "nav.ajustes") }>
-			<span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand/12 text-brand-ink">
-				@iconUser("h-3.5 w-3.5")
-			</span>
-			if p.Username != "" {
-				<span class="hidden max-w-[120px] truncate text-[13px] font-semibold text-app sm:inline">{ p.Username }</span>
-			}
-			@iconChevronDown("h-3.5 w-3.5 shrink-0 text-faint transition-transform group-open:rotate-180")
-		</summary>
-		<div class="absolute right-0 z-50 mt-1 min-w-[220px] overflow-hidden rounded-xl border border-app bg-surface py-1 shadow-lg">
-			if p.IsAdmin {
-				<a href="/hub/sites" class="flex items-center gap-2 px-3 py-2 text-[13px] text-app transition-colors hover:bg-app">
-					@iconLayoutGrid("h-4 w-4 shrink-0 text-muted")
-					{ T(p.Lang, "hub.manage") }
-				</a>
-			}
-			<a href="/settings" class="flex items-center gap-2 px-3 py-2 text-[13px] text-app transition-colors hover:bg-app">
-				@iconSettings("h-4 w-4 shrink-0 text-muted")
-				{ T(p.Lang, "hub.settingsTitle") }
-			</a>
-			<form method="post" action="/logout" class="border-t border-app">
-				<button type="submit" class="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-rose-700 transition-colors hover:bg-app dark:text-rose-400">
-					@iconLogOut("h-4 w-4 shrink-0")
-					{ T(p.Lang, "common.logout") }
-				</button>
-			</form>
-		</div>
-	</details>
+// hubUserChip opens the hub settings, which hold the installations, the
+// users, the appearance, the updates and the logout. A plain link and not a
+// patch: it is also reached from inside an installation, whose frame is not
+// the hub's (#381).
+templ hubUserChip(p pageProps) {
+	<a href="/settings" aria-label={ T(p.Lang, "hub.settingsTitle") } title={ T(p.Lang, "hub.settingsTitle") } class="flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-2.5 transition-colors hover:text-app">
+		<span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand/12 text-brand-ink">
+			@iconUser("h-3.5 w-3.5")
+		</span>
+		if p.Username != "" {
+			<span class="hidden max-w-[120px] truncate text-[13px] font-semibold text-app sm:inline">{ p.Username }</span>
+		}
+	</a>
 }
 
 templ userChipLink(p pageProps) {
