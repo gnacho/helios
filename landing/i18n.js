@@ -1,3 +1,4 @@
+"use strict";
 /* Helios web — i18n ES/EN (patrón Cloudless) */
 const I18N = {
     es: {

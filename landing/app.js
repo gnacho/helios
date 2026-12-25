@@ -1,3 +1,4 @@
+"use strict";
 /* ============================================================
    Helios web — app.js
    Cielo procedural (scroll = un día completo), gráficas en vivo,
