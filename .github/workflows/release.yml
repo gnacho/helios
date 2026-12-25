@@ -33,11 +33,11 @@ jobs:
             runs-on: ubuntu-24.04-arm
     runs-on: ${{ matrix.runs-on }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server-go/go.mod
           cache-dependency-path: server-go/go.sum
@@ -66,7 +66,11 @@ jobs:
           # El tag llega por entorno para que un nombre de ref no inyecte shell.
           REF="$GITHUB_REF_NAME"
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            printf '%s' "$REF" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || {
+            # Here-string en vez de un pipe: con pipefail el codigo de salida de
+            # grep -q depende de una carrera (grep cierra el pipe y printf puede
+            # morir con SIGPIPE). Sin pipe no hay carrera que pueda aparecer el
+            # dia que alguien anada set -o pipefail aqui.
+            grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$REF" || {
               echo "ERROR: el tag '$REF' no tiene el formato vX.Y.Z" >&2
               exit 1
             }
@@ -82,7 +86,7 @@ jobs:
         run: ls -la helios_*
 
       - name: Sube artifacts (binario por arch)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: helios-${{ matrix.arch }}
           # Globs: upload-artifact no expande variables de shell en `path`.
@@ -98,12 +102,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Descarga artifacts de ambas arquitecturas
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: helios-*
           merge-multiple: true
@@ -126,7 +130,7 @@ jobs:
           wc -l < "$RUNNER_TEMP/notes.md"
 
       - name: Publica en la release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           body_path: ${{ runner.temp }}/notes.md
           files: |

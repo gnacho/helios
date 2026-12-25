@@ -1,0 +1,61 @@
+version: 2
+
+updates:
+  # The larger half of #419: 22 direct Go dependencies with nothing watching
+  # them. Security updates work without this file, but they only fire on a
+  # published advisory - everything merely out of date was invisible.
+  - package-ecosystem: gomod
+    directory: /server-go
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      minor-and-patch:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /landing
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      landing:
+        patterns:
+          - '*'
+
+  - package-ecosystem: npm
+    directory: /deploy/demo
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      demo:
+        patterns:
+          - '*'
+
+  # The class no advisory can reach: an action on a deprecated runtime never
+  # produces one, which is how six SHA pins in release.yml sat on node20
+  # without anyone being able to tell. Dependabot updates SHA pins too, and
+  # keeps the "# vX.Y.Z" comment current, which is the point of adding them.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore(ci)
+    groups:
+      actions:
+        patterns:
+          - '*'
