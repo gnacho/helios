@@ -90,6 +90,15 @@ func isPatchRequest(r *http.Request) bool {
 // already stored and patches the chrome regions. Without overriding the cookie
 // the re-render would paint the state the user just left behind.
 func (u *UI) patchShellWithCookie(w http.ResponseWriter, r *http.Request, path, name, value string) {
+	// These endpoints live outside the authenticated group because the login
+	// page switches theme too. Rendering a page is only for a session: without
+	// one the cookie is already stored, so answer with no patch at all (#396).
+	authed, ok := u.Auth.WithSessionUser(r)
+	if !ok {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	r = authed
 	// Repuestos en cascada. Un hub no tiene panel propio, así que pedir "/"
 	// devolvía nil y la respuesta era un 400: el marco no se parcheaba y el
 	// menú se quedaba a medio plegar, con las etiquetas largas dentro del

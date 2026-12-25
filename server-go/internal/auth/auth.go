@@ -383,6 +383,22 @@ func (a *Auth) RequireAuth(next http.Handler) http.Handler {
 // JSON response it redirects to /login?next=… (page navigation), keeping the
 // same session validation and sliding renewal. API tokens are not accepted
 // here: a page is always loaded by a browser with its session cookie.
+// WithSessionUser checks the session cookie the way RequireAuthRedirect does
+// and returns the request with the user in its context. Handlers outside the
+// authenticated group (theme, sidebar) use it before rendering a page: without
+// it they served page content to anyone (#396).
+func (a *Auth) WithSessionUser(r *http.Request) (*http.Request, bool) {
+	s := a.SessionIDFromCookie(r)
+	if s == nil {
+		return r, false
+	}
+	user, err := a.DB.GetUserByID(s.UserID)
+	if err != nil || user == nil {
+		return r, false
+	}
+	return r.WithContext(withUserID(r.Context(), s.UserID)), true
+}
+
 func (a *Auth) RequireAuthRedirect(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s := a.SessionIDFromCookie(r)
