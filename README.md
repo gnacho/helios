@@ -38,6 +38,8 @@ client JavaScript bundle.
   EV chargers.
 - **Savings in euros.** Self-consumption and savings computed against the price
   you actually pay.
+- **One installation or several.** A hub brings several Helios together on one
+  screen, chargers and settings included.
 
 > **Try the live demo**
 >
@@ -95,6 +97,41 @@ the code is tied to those brands.
 If a device has no local integration, a scraper can feed Home Assistant and
 Helios will read it like any other sensor. Helios does not care where the
 number came from, only that it is in HAOS.
+
+## The hub: several installations in one place
+
+If you look after more than one installation, say yours and a relative's, one
+Helios can run as a hub for the others. Each installation keeps its own Helios
+next to its own Home Assistant. The hub asks each one for its data over the
+API, with a token you create in that installation, and keeps no copy of the
+energy figures: a restart starts with an empty board that refills within a
+minute.
+
+- **Global summary.** Production, consumption, grid and 7 and 30 day totals
+  for all of them together, self-consumption and self-sufficiency weighted by
+  what each installation actually produced, and today's share of each one.
+- **Every installation in full.** Today, inverters, battery, history and
+  charger pages for each installation, inside the hub, in the same window.
+- **Control from the hub.** An admin can switch a charger on or off, change
+  its amps, schedule a charge or change its photo, and edit the installation
+  settings, its name included. The Home Assistant connection and the updates
+  stay in the installation.
+- **Sites you cannot reach.** An installation behind CGNAT, or one you would
+  rather not publish, can post its summary to the hub using outbound
+  connections only. Those show up in the summary, without the detailed pages.
+
+Reading needs a token with read scope. Controls and settings need one with
+write scope that belongs to an admin of that installation. Setting it up is one
+environment variable, `HELIOS_MODE=hub`, and the rest is in
+[docs/operations.md](docs/operations.md#hub-mode).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-hub-en-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/screenshot-hub-en-light.png">
+  <img alt="Helios Hub global summary with combined production, consumption, grid and 30 day totals for three installations, today's production share per installation, and the first installation card with its energy flow and day chart" src="assets/screenshot-hub-en-light.png" width="800">
+</picture>
+
+This one comes from a test hub with made-up installations, not from real ones.
 
 ## Screenshots
 
@@ -174,7 +211,7 @@ No JSON needed, though the API accepts it if you prefer.
 | 1 | Live read-only panel (production vs consumption) | Done |
 | 2 | Real backend, multi-user, history, battery, alerts, PWA, hardening | Done (~0.6.x) |
 | 3 | Configurable hardware (still under HAOS) | Done (0.7.x) |
-| 4 | Multi-installation: several HAOS or several Helios via API | Up next |
+| 4 | Multi-installation: a hub that brings several Helios together via API | Done (1.5 to 1.13) |
 
 Detail in [ROADMAP.md](ROADMAP.md). Several batteries per installation is
 tracked separately in [#197](https://github.com/gnacho/helios/issues/197).

@@ -39,6 +39,8 @@ necesitas Docker.
   de red, cargadores de coche.
 - **Ahorro en euros.** Autoconsumo y ahorro calculados contra
   tu precio real de la luz, no contra una media.
+- **Una instalación o varias.** Un hub junta varios Helios en una pantalla,
+  con sus cargadores y sus ajustes.
 
 > **Prueba la demo en vivo**
 >
@@ -99,6 +101,43 @@ esas marcas.
 Si un equipo no tiene integración local, un scraper puede alimentar Home
 Assistant y Helios lo leerá como cualquier otro sensor. A Helios le da igual de
 dónde venga el número, solo le importa que esté en HAOS.
+
+## El hub: varias instalaciones en un mismo sitio
+
+Si llevas más de una instalación, por ejemplo la tuya y la de un familiar, un
+Helios puede hacer de hub de las demás. Cada instalación sigue con su propio
+Helios junto a su propio Home Assistant. El hub le pide los datos a cada una por
+la API, con un token que creas en esa instalación, y no guarda copia de las
+cifras de energía: al reiniciarse arranca con el tablero vacío y en un minuto
+se vuelve a llenar.
+
+- **Resumen global.** Producción, consumo, red y totales de 7 y 30 días de
+  todas juntas, autoconsumo y autosuficiencia ponderados por lo que produjo de
+  verdad cada instalación, y el reparto de la producción de hoy entre ellas.
+- **Cada instalación entera.** Las páginas de hoy, inversores, batería,
+  histórico y cargador de cada instalación, dentro del hub y en la misma
+  ventana.
+- **Control desde el hub.** Un administrador puede encender o apagar un
+  cargador, cambiar el amperaje, programar una carga o cambiarle la foto, y
+  editar los ajustes de la instalación, nombre incluido. La conexión con Home
+  Assistant y las actualizaciones se quedan en la instalación.
+- **Instalaciones a las que no llegas.** Una instalación detrás de CGNAT, o una
+  que prefieres no publicar, puede mandarle su resumen al hub usando solo
+  conexiones salientes. Esas salen en el resumen, sin las páginas de detalle.
+
+Para leer basta un token con permiso de lectura. Los controles y los ajustes
+necesitan uno con permiso de escritura y que sea de un administrador de esa
+instalación. Montarlo es una variable de entorno, `HELIOS_MODE=hub`, y el resto
+está en [docs/operations.md](docs/operations.md#hub-mode).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-hub-es-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/screenshot-hub-es-light.png">
+  <img alt="Resumen global de Helios Hub con la producción, el consumo, la red y los totales de 30 días de tres instalaciones, el reparto de la producción de hoy por instalación y la tarjeta de la primera instalación con su flujo de energía y su gráfica del día" src="assets/screenshot-hub-es-light.png" width="800">
+</picture>
+
+Esta captura sale de un hub de pruebas con instalaciones inventadas, no de
+instalaciones reales.
 
 ## Capturas
 
@@ -179,7 +218,7 @@ hace falta JSON, aunque la API lo acepta si lo prefieres.
 | 1 | Panel live de solo lectura (producción vs consumo) | Hecho |
 | 2 | Backend real, multiusuario, histórico, batería, alertas, PWA, endurecimiento | Hecho (~0.6.x) |
 | 3 | Hardware configurable (siempre bajo HAOS) | Hecho (0.7.x) |
-| 4 | Multi-instalación: varios HAOS o varios Helios vía API | Próximo |
+| 4 | Multi-instalación: un hub que junta varios Helios vía API | Hecho (1.5 a 1.13) |
 
 Detalle en [ROADMAP.md](ROADMAP.md). Varias baterías por instalación está
 abierto aparte en [#197](https://github.com/gnacho/helios/issues/197).

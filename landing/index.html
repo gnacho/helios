@@ -35,11 +35,11 @@
     "@graph": [
       { "@type": "Organization", "name": "Helios", "url": "https://helios.cloudless.club/",
         "logo": "https://helios.cloudless.club/og.png",
-        "sameAs": ["https://github.com/gnacho/panelsolar", "https://ko-fi.com/gnacho", "https://cloudless.club"] },
+        "sameAs": ["https://github.com/gnacho/helios", "https://ko-fi.com/gnacho", "https://cloudless.club"] },
       { "@type": "WebSite", "name": "Helios", "url": "https://helios.cloudless.club/", "description": "Monitor solar de solo lectura para Home Assistant, sin nube.", "inLanguage": "es",
         "publisher": { "@type": "Organization", "name": "Helios" } },
       { "@type": "SoftwareApplication", "name": "Helios", "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "Any", "url": "https://github.com/gnacho/panelsolar",
+        "operatingSystem": "Any", "url": "https://github.com/gnacho/helios",
         "license": "https://www.gnu.org/licenses/agpl-3.0.html",
         "description": "Monitor solar de solo lectura para cualquier instalación Home Assistant: producción, consumo, batería y ahorro en euros. Sin nube.",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }, "isAccessibleForFree": true,
@@ -70,6 +70,7 @@
     <div class="nav-links">
       <a href="#features" data-i18n="nav.features">Características</a>
       <a href="#how" data-i18n="nav.how">Cómo funciona</a>
+      <a href="#hub" data-i18n="nav.hub">Hub</a>
       <a href="#screens" data-i18n="nav.app">La app</a>
       <a href="#faq" data-i18n="nav.faq">FAQ</a>
     </div>
@@ -191,6 +192,35 @@
           <span class="how-num mono">03</span>
           <h3 data-i18n="how.s3t">Míralo donde quieras</h3>
           <p data-i18n="how.s3d">La app es una PWA responsive: instálala, entra con tu usuario y revisa tu día, tu histórico y tu ahorro desde cualquier pantalla.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section hub" id="hub">
+      <div class="section-head">
+        <p class="eyebrow mono" data-i18n="hub.eyebrow">VARIAS INSTALACIONES</p>
+        <h2 class="section-title" data-i18n="hub.title">Todas tus instalaciones, en una pantalla.</h2>
+        <p class="section-sub" data-i18n="hub.sub">Si llevas más de una instalación, un Helios hace de hub de las demás. Cada una sigue con su Helios y su Home Assistant; el hub les pide los datos por la API con un token y no guarda copia de nada. Las que están detrás de CGNAT le mandan su resumen ellas mismas.</p>
+      </div>
+      <figure class="hub-shot">
+        <img src="/assets/screenshot-hub-es-light.webp" data-lang-src-en="/assets/screenshot-hub-en-light.webp" alt="Resumen global de Helios Hub con tres instalaciones" loading="lazy" width="1440" height="900" />
+        <figcaption class="mono" data-i18n="hub.caption">Hub de pruebas con instalaciones inventadas</figcaption>
+      </figure>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-icon">Σ</div>
+          <h3 data-i18n="h1.t">Resumen global</h3>
+          <p data-i18n="h1.d">Producción, consumo, red y totales de 7 y 30 días de todas juntas, con el autoconsumo ponderado por lo que produjo cada una y el reparto de hoy entre ellas.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">🏠</div>
+          <h3 data-i18n="h2.t">Cada instalación entera</h3>
+          <p data-i18n="h2.d">Hoy, inversores, batería, histórico y cargador de cada instalación, dentro del hub y sin cambiar de ventana.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">🔌</div>
+          <h3 data-i18n="h3.t">Control a distancia</h3>
+          <p data-i18n="h3.d">Un administrador enciende o programa un cargador y cambia los ajustes de una instalación desde el hub. La conexión con Home Assistant no sale nunca de casa.</p>
         </article>
       </div>
     </section>
@@ -369,6 +399,10 @@
             <figure class="slide">
               <img src="/assets/screenshot-history-es-light.webp" data-lang-src-en="/assets/screenshot-history-en-light.webp" alt="Vista Histórico" loading="lazy" />
               <figcaption class="mono" data-i18n="slide3">Histórico · cientos de días de tu instalación</figcaption>
+            </figure>
+            <figure class="slide">
+              <img src="/assets/screenshot-hub-es-light.webp" data-lang-src-en="/assets/screenshot-hub-en-light.webp" alt="Resumen global del hub" loading="lazy" />
+              <figcaption class="mono" data-i18n="slide5">Hub · varias instalaciones en una pantalla</figcaption>
             </figure>
             <figure class="slide">
               <img src="/assets/hero-es-dark.webp" data-lang-src-en="/assets/hero-en-dark.webp" alt="Vista Hoy en tema oscuro" loading="lazy" />

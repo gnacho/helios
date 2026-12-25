@@ -106,6 +106,10 @@ When an admin asks for an update from the UI, the app writes
 `/opt/helios/data/.update-requested` and the path unit runs the update script.
 The release marker is what tells the UI which version is installed.
 
+A hub uses the same script with its own units, `helios-hub-update.path`,
+`helios-hub-update.service` and `helios-hub-update.timer`, which point at
+`/opt/helios-hub`. Enable them the same way.
+
 To roll back, stop the service, restore the previous binary from the backup
 alongside it, set `.release-id` back to that version and start the service. The
 database is never downgraded, so a rollback across a schema change is not safe:
@@ -122,9 +126,10 @@ HELIOS_MODE=hub
 RELEASE_MARKER=/opt/helios-hub/.release-id
 ```
 
-- The landing page is `/hub`, and `/inversores`, `/bateria`, `/historico`,
-  `/cargador` and `/coche` redirect back to it. Settings keep the profile,
-  users, tokens and updater, and lose the installation sections.
+- The landing page is `/hub`, the global summary. Installation pages of the
+  hub itself (`/inverters`, `/battery`, `/history`, `/charger`, `/car`) redirect
+  back to it. Settings keep the profile, users, tokens, updater and the link to
+  the installations list, and lose the installation sections.
 - It names itself **Helios Hub** in the browser title, the sign-in page, the
   sidebar and the PWA manifest, with the same icons and scope, so installing it
   as an app does not claim to be the installation app. The version stays
@@ -137,8 +142,22 @@ RELEASE_MARKER=/opt/helios-hub/.release-id
   deploy of the hub writes `/opt/helios-hub/.release-id` and restarts the
   service, the same way the installation does.
 - Each installation is registered from `/hub/sites` with its URL and an API
-  token with read scope created in that installation (Settings > Tokens). The
-  token is stored encrypted with the instance key.
+  token created in that installation (Settings > Tokens). The token is stored
+  encrypted with the instance key. The name given there is the one the hub
+  shows, and renaming the installation from its settings in the hub updates
+  both sides.
+- Every installation has its own pages under `/hub/{site}/`: today,
+  `inverters`, `battery`, `history`, `charger` and, for hub admins,
+  `settings`. They are read live from the installation API through the token;
+  the hub stores none of it.
+- **Token scope.** Read scope is enough for the summary and every page.
+  Anything that changes something on the installation (charger on/off, amps,
+  schedule, charger photo, settings) is a `POST`/`PUT` and needs a token with
+  `read,write` scope whose user is an admin there. With a read-only token the
+  hub keeps showing the data and answers the action with a notice saying the
+  token lacks permission; with an installation older than 1.13 the settings
+  page says the installation has to be updated first. The Home Assistant URL
+  and token and the updates of the installation are never exposed to the hub.
 - The hub asks every installation for `GET /api/site/summary` every 60 seconds,
   with a 1.5 s timeout and a 30 s in-memory cache. Nothing is stored: a restart
   starts with an empty board.
