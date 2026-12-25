@@ -5,6 +5,27 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.13.3] - 2026-12-25
+
+La autonomía de la batería ya no cuenta la energía que queda por debajo de
+la reserva, y la página de la batería puede enseñar su tensión.
+
+### Fixed
+
+- **La autonomía estimada descuenta la reserva.** Se calculaba con toda la
+  energía almacenada, también la que hay por debajo de la reserva del 20 %,
+  que el inversor no entrega. Con la batería en reposo al 14 % se anunciaban
+  horas de autonomía. Ahora solo cuenta lo que hay por encima de la reserva,
+  y si no queda nada la tarjeta no aparece.
+
+### Added
+
+- **Tensión de la batería.** En Ajustes > Editar topología hay un campo
+  opcional para el sensor de tensión. Si lo rellenas, la página de la
+  batería muestra la tensión junto a lo cargado y descargado del día. Sirve,
+  por ejemplo, para confirmar cómo están conectados los módulos: un banco de
+  48 V marca entre 51 y 55 V.
+
 ## [1.13.2] - 2026-12-25
 
 Las instalaciones con un inversor que no es el de la instalación de
