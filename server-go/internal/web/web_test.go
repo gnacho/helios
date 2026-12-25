@@ -453,7 +453,7 @@ func TestPrivateHTMLIsNotCacheable(t *testing.T) {
 func TestSafeNext(t *testing.T) {
 	cases := map[string]string{
 		"":                    "/",
-		"/charger":           "/charger",
+		"/charger":            "/charger",
 		"//evil.com":          "/",
 		"http://x":            "/",
 		"/a?b=c":              "/a?b=c",
@@ -463,7 +463,7 @@ func TestSafeNext(t *testing.T) {
 		"/\\evil.example":     "/",
 		"/%2F%2Fevil.example": "/",
 		"/%5Cevil.example":    "/",
-		"/charger?tab=1#top": "/charger?tab=1#top",
+		"/charger?tab=1#top":  "/charger?tab=1#top",
 	}
 	for in, want := range cases {
 		if got := safeNext(in); got != want {

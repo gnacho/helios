@@ -441,13 +441,13 @@ func TestHubSiteHistoricoPatch(t *testing.T) {
 func TestHubSitePagesResolveThroughNavPatch(t *testing.T) {
 	u := hubTestUI(t)
 	for path, want := range map[string]bool{
-		"/hub/montesol":                      true,
-		"/hub/montesol/battery":              true,
-		"/hub/montesol/history":            true,
-		"/hub/montesol/inverters":           true,
+		"/hub/montesol":                   true,
+		"/hub/montesol/battery":           true,
+		"/hub/montesol/history":           true,
+		"/hub/montesol/inverters":         true,
 		"/hub/montesol/inverters/history": true,
-		"/hub/sites":                         false,
-		"/hub/montesol/stream":               false,
+		"/hub/sites":                      false,
+		"/hub/montesol/stream":            false,
 	} {
 		if got := u.pageHandler(path) != nil; got != want {
 			t.Fatalf("pageHandler(%q) resuelto = %v, esperado %v", path, got, want)
@@ -747,10 +747,10 @@ func TestHubSiteFrameTravelsWithThePage(t *testing.T) {
 
 	// The heading of each page of an installation is that page, not "Hub".
 	for path, want := range map[string]string{
-		"/hub/montesol":            "Resumen",
-		"/hub/montesol/history":  "Histórico",
+		"/hub/montesol":           "Resumen",
+		"/hub/montesol/history":   "Histórico",
 		"/hub/montesol/inverters": "Inversor",
-		"/hub":                     "Hub",
+		"/hub":                    "Hub",
 	} {
 		body := ajustesGetPath(t, r, cookie, path).Body.String()
 		head := betweenMarkers(body, "page-head")

@@ -153,9 +153,9 @@ func TestAjustesPageAdminSeesAdminSections(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"/settings/topology",                 // editor de topología
-		"/settings/extensions",               // extensiones
-		`action="/settings/users"`,           // admin usuarios (form de creación)
+		"/settings/topology",                // editor de topología
+		"/settings/extensions",              // extensiones
+		`action="/settings/users"`,          // admin usuarios (form de creación)
 		"/api/update/status",                // check de updates
 		"/api/update/progress",              // polling de progreso
 		"inv.0.name",                        // campo del inverter 0
