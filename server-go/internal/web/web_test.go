@@ -156,11 +156,11 @@ func TestLoginPageWithSessionRedirects(t *testing.T) {
 func TestRequirePageRedirect(t *testing.T) {
 	_, r, _ := testUI(t)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest("GET", "/cargador", nil))
+	r.ServeHTTP(rec, httptest.NewRequest("GET", "/charger", nil))
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	if loc := rec.Header().Get("Location"); !strings.HasPrefix(loc, "/login?next=") || !strings.Contains(loc, "%2Fcargador") {
+	if loc := rec.Header().Get("Location"); !strings.HasPrefix(loc, "/login?next=") || !strings.Contains(loc, "%2Fcharger") {
 		t.Fatalf("location = %q", loc)
 	}
 }
@@ -169,9 +169,9 @@ func TestStubPages(t *testing.T) {
 	_, r, _ := testUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	// /ajustes is a real page since phase 5 (covered by ajustes_test): the
+	// /settings is a real page since phase 5 (covered by ajustes_test): the
 	// nav has no stub left; it must render the real page, not the placeholder.
-	req := httptest.NewRequest("GET", "/ajustes", nil)
+	req := httptest.NewRequest("GET", "/settings", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -183,7 +183,7 @@ func TestStubPages(t *testing.T) {
 		t.Fatalf("falta el título %q", "Ajustes")
 	}
 	if strings.Contains(body, "Esta vista está en construcción") {
-		t.Fatal("/ajustes ya no es un stub")
+		t.Fatal("/settings ya no es un stub")
 	}
 }
 
@@ -198,9 +198,9 @@ func TestInversoresPage(t *testing.T) {
 		url  string
 		want []string
 	}{
-		{"compare por defecto", "/inversores", []string{"Comparativa", "Solis", "Fox", "Métricas de hoy", "Reparto de hoy", "grad-cmp-solis"}},
-		{"tab por inversor", "/inversores?inv=solis", []string{"Solis S5-EH1P5K-L", "Produciendo ahora", "Últimos 14 días", "grad-inv-solis"}},
-		{"alias tab=", "/inversores?tab=fox", []string{"Fox H1-3.0-E", "grad-inv-fox"}},
+		{"compare por defecto", "/inverters", []string{"Comparativa", "Solis", "Fox", "Métricas de hoy", "Reparto de hoy", "grad-cmp-solis"}},
+		{"tab por inversor", "/inverters?inv=solis", []string{"Solis S5-EH1P5K-L", "Produciendo ahora", "Últimos 14 días", "grad-inv-solis"}},
+		{"alias tab=", "/inverters?tab=fox", []string{"Fox H1-3.0-E", "grad-inv-fox"}},
 	}
 	for _, c := range cases {
 		req := httptest.NewRequest("GET", c.url, nil)
@@ -225,7 +225,7 @@ func TestBateriaPage(t *testing.T) {
 	_, r, _ := testUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/bateria", nil)
+	req := httptest.NewRequest("GET", "/battery", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -240,7 +240,7 @@ func TestBateriaPage(t *testing.T) {
 		"Reserva",      // gauge tick
 	} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("falta %q en /bateria", want)
+			t.Fatalf("falta %q en /battery", want)
 		}
 	}
 	if strings.Contains(body, "¿De dónde vino tu energía?") {
@@ -453,7 +453,7 @@ func TestPrivateHTMLIsNotCacheable(t *testing.T) {
 func TestSafeNext(t *testing.T) {
 	cases := map[string]string{
 		"":                    "/",
-		"/cargador":           "/cargador",
+		"/charger":            "/charger",
 		"//evil.com":          "/",
 		"http://x":            "/",
 		"/a?b=c":              "/a?b=c",
@@ -463,7 +463,7 @@ func TestSafeNext(t *testing.T) {
 		"/\\evil.example":     "/",
 		"/%2F%2Fevil.example": "/",
 		"/%5Cevil.example":    "/",
-		"/cargador?tab=1#top": "/cargador?tab=1#top",
+		"/charger?tab=1#top":  "/charger?tab=1#top",
 	}
 	for in, want := range cases {
 		if got := safeNext(in); got != want {

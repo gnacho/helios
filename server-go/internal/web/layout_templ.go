@@ -238,15 +238,15 @@ func navEntriesFor(chargerOn, bydOn, hubOn, hubOnly bool) []navEntry {
 	}
 	items := []navEntry{
 		{Path: "/", Key: "nav.dashboard", IconKey: "activity"},
-		{Path: "/inversores", Key: "nav.inversores", IconKey: "zap"},
-		{Path: "/bateria", Key: "nav.bateria", IconKey: "battery"},
-		{Path: "/historico", Key: "nav.historico", IconKey: "chart"},
+		{Path: "/inverters", Key: "nav.inversores", IconKey: "zap"},
+		{Path: "/battery", Key: "nav.bateria", IconKey: "battery"},
+		{Path: "/history", Key: "nav.historico", IconKey: "chart"},
 	}
 	if chargerOn {
-		items = append(items, navEntry{Path: "/cargador", Key: "nav.cargador", IconKey: "car"})
+		items = append(items, navEntry{Path: "/charger", Key: "nav.cargador", IconKey: "car"})
 	}
 	if bydOn {
-		items = append(items, navEntry{Path: "/coche", Key: "nav.coche", IconKey: "carSide"})
+		items = append(items, navEntry{Path: "/car", Key: "nav.coche", IconKey: "carSide"})
 	}
 	if hubOn {
 		items = append(items, navEntry{Path: "/hub", Key: "nav.hub", IconKey: "grid"})
@@ -313,14 +313,14 @@ func navEntriesForProps(p pageProps) []navEntry {
 	}
 	items := []navEntry{
 		{Path: p.SiteBase, Key: "nav.dashboard", IconKey: "activity", Exact: true},
-		{Path: p.SiteBase + "/inversores", Key: "nav.inversores", IconKey: "zap"},
-		{Path: p.SiteBase + "/bateria", Key: "nav.bateria", IconKey: "battery"},
-		{Path: p.SiteBase + "/historico", Key: "nav.historico", IconKey: "chart"},
+		{Path: p.SiteBase + "/inverters", Key: "nav.inversores", IconKey: "zap"},
+		{Path: p.SiteBase + "/battery", Key: "nav.bateria", IconKey: "battery"},
+		{Path: p.SiteBase + "/history", Key: "nav.historico", IconKey: "chart"},
 	}
 	// The charger entry only belongs when that installation has one: pointing
 	// at a page that cannot render would be a dead link in the menu.
 	if p.SiteCharger {
-		items = append(items, navEntry{Path: p.SiteBase + "/cargador", Key: "nav.cargador", IconKey: "car"})
+		items = append(items, navEntry{Path: p.SiteBase + "/charger", Key: "nav.cargador", IconKey: "car"})
 	}
 	// No way back to the board here: the site switcher in the top bar opens
 	// with "Global summary", and a second route to it only crowded the menu.
@@ -785,19 +785,19 @@ func sidebar(p pageProps, collapsed bool) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				var templ_7745c5c3_Var31 = []any{"flex h-9 flex-1 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors", templ.KV("bg-brand/15 text-brand-ink", navIsActive(p.Path, "/ajustes")), templ.KV("bg-brand/8 text-brand-ink hover:bg-brand/15", !navIsActive(p.Path, "/ajustes"))}
+				var templ_7745c5c3_Var31 = []any{"flex h-9 flex-1 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors", templ.KV("bg-brand/15 text-brand-ink", navIsActive(p.Path, "/settings")), templ.KV("bg-brand/8 text-brand-ink hover:bg-brand/15", !navIsActive(p.Path, "/settings"))}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var31...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<a href=\"/ajustes\" data-on:click__prevent=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<a href=\"/settings\" data-on:click__prevent=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var32 string
-				templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.ResolveAttributeValue(navPatchExpr("/ajustes"))
+				templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.ResolveAttributeValue(navPatchExpr("/settings"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 325, Col: 73}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 325, Col: 75}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var32)
 				if templ_7745c5c3_Err != nil {
@@ -1119,19 +1119,19 @@ func settingsIconLink(p pageProps, activeClass string, idleClass string) templ.C
 			templ_7745c5c3_Var50 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		var templ_7745c5c3_Var51 = []any{"flex h-9 w-9 items-center justify-center rounded-lg transition-colors", templ.KV(activeClass, navIsActive(p.Path, "/ajustes")), templ.KV(idleClass, !navIsActive(p.Path, "/ajustes"))}
+		var templ_7745c5c3_Var51 = []any{"flex h-9 w-9 items-center justify-center rounded-lg transition-colors", templ.KV(activeClass, navIsActive(p.Path, "/settings")), templ.KV(idleClass, !navIsActive(p.Path, "/settings"))}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var51...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<a href=\"/ajustes\" data-on:click__prevent=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<a href=\"/settings\" data-on:click__prevent=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var52 string
-		templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.ResolveAttributeValue(navPatchExpr("/ajustes"))
+		templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.ResolveAttributeValue(navPatchExpr("/settings"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 358, Col: 69}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 358, Col: 71}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var52)
 		if templ_7745c5c3_Err != nil {
@@ -1144,7 +1144,7 @@ func settingsIconLink(p pageProps, activeClass string, idleClass string) templ.C
 		var templ_7745c5c3_Var53 string
 		templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.ResolveAttributeValue(T(p.Lang, "nav.ajustes"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 358, Col: 109}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 358, Col: 111}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var53)
 		if templ_7745c5c3_Err != nil {
@@ -2357,14 +2357,14 @@ func hubUserChip(p pageProps) templ.Component {
 			templ_7745c5c3_Var109 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 145, "<a href=\"/ajustes\" aria-label=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 145, "<a href=\"/settings\" aria-label=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var110 string
 		templ_7745c5c3_Var110, templ_7745c5c3_Err = templ.ResolveAttributeValue(T(p.Lang, "hub.settingsTitle"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 595, Col: 63}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 595, Col: 64}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var110)
 		if templ_7745c5c3_Err != nil {
@@ -2377,7 +2377,7 @@ func hubUserChip(p pageProps) templ.Component {
 		var templ_7745c5c3_Var111 string
 		templ_7745c5c3_Var111, templ_7745c5c3_Err = templ.ResolveAttributeValue(T(p.Lang, "hub.settingsTitle"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 595, Col: 104}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 595, Col: 105}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var111)
 		if templ_7745c5c3_Err != nil {
@@ -2443,14 +2443,14 @@ func userChipLink(p pageProps) templ.Component {
 			templ_7745c5c3_Var113 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 152, "<a href=\"/ajustes\" data-on:click__prevent=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 152, "<a href=\"/settings\" data-on:click__prevent=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var114 string
-		templ_7745c5c3_Var114, templ_7745c5c3_Err = templ.ResolveAttributeValue(navPatchExpr("/ajustes"))
+		templ_7745c5c3_Var114, templ_7745c5c3_Err = templ.ResolveAttributeValue(navPatchExpr("/settings"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 606, Col: 69}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 606, Col: 71}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var114)
 		if templ_7745c5c3_Err != nil {
@@ -2463,7 +2463,7 @@ func userChipLink(p pageProps) templ.Component {
 		var templ_7745c5c3_Var115 string
 		templ_7745c5c3_Var115, templ_7745c5c3_Err = templ.ResolveAttributeValue(T(p.Lang, "nav.ajustes"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 606, Col: 109}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 606, Col: 111}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var115)
 		if templ_7745c5c3_Err != nil {
@@ -2476,7 +2476,7 @@ func userChipLink(p pageProps) templ.Component {
 		var templ_7745c5c3_Var116 string
 		templ_7745c5c3_Var116, templ_7745c5c3_Err = templ.ResolveAttributeValue(T(p.Lang, "nav.ajustes"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 606, Col: 144}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 606, Col: 146}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var116)
 		if templ_7745c5c3_Err != nil {
@@ -2659,7 +2659,7 @@ func navLabel(p pageProps, key string) string {
 
 func titleKeyFor(path string) string {
 	// Inside a hub detail view the heading is the page of the installation,
-	// not the word "Hub": /hub/casa/historico is a histórico, and leaving it
+	// not the word "Hub": /hub/casa/history is a histórico, and leaving it
 	// as "Hub" made every page of every installation look like the board.
 	if key, sub := splitSitePath(path); key != "" && key != "sites" {
 		if sub == "" || sub == "/" {
@@ -2670,17 +2670,17 @@ func titleKeyFor(path string) string {
 	switch {
 	case path == "/":
 		return "nav.dashboard"
-	case strings.HasPrefix(path, "/inversores"):
+	case strings.HasPrefix(path, "/inverters"):
 		return "nav.inversores"
-	case strings.HasPrefix(path, "/bateria"):
+	case strings.HasPrefix(path, "/battery"):
 		return "nav.bateria"
-	case strings.HasPrefix(path, "/historico"):
+	case strings.HasPrefix(path, "/history"):
 		return "nav.historico"
-	case strings.HasPrefix(path, "/cargador"):
+	case strings.HasPrefix(path, "/charger"):
 		return "nav.cargador"
 	case strings.HasPrefix(path, "/hub"):
 		return "nav.hub"
-	case strings.HasPrefix(path, "/ajustes"):
+	case strings.HasPrefix(path, "/settings"):
 		return "nav.ajustes"
 	}
 	return "nav.dashboard"

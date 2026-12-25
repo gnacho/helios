@@ -243,7 +243,7 @@ func TestHubModeHidesInstallation(t *testing.T) {
 	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/hub" {
 		t.Fatalf("raíz = %d %s", rec.Code, rec.Header().Get("Location"))
 	}
-	for _, path := range []string{"/inversores", "/bateria", "/historico", "/cargador", "/coche"} {
+	for _, path := range []string{"/inverters", "/battery", "/history", "/charger", "/car"} {
 		rec = ajustesGetPath(t, r, cookie, path)
 		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/hub" {
 			t.Fatalf("%s = %d %s", path, rec.Code, rec.Header().Get("Location"))
@@ -253,7 +253,7 @@ func TestHubModeHidesInstallation(t *testing.T) {
 	// El tablero no ofrece las páginas de la instalación.
 	rec = ajustesGetPath(t, r, cookie, "/hub")
 	body := rec.Body.String()
-	for _, hidden := range []string{`href="/inversores"`, `href="/bateria"`, `href="/historico"`, `href="/cargador"`} {
+	for _, hidden := range []string{`href="/inverters"`, `href="/battery"`, `href="/history"`, `href="/charger"`} {
 		if strings.Contains(body, hidden) {
 			t.Fatalf("el hub no debe enlazar %s", hidden)
 		}
@@ -263,7 +263,7 @@ func TestHubModeHidesInstallation(t *testing.T) {
 	}
 
 	// Los ajustes no muestran topología, conexión, extensiones ni precios.
-	rec = ajustesGetPath(t, r, cookie, "/ajustes")
+	rec = ajustesGetPath(t, r, cookie, "/settings")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("ajustes = %d", rec.Code)
 	}
@@ -282,9 +282,9 @@ func TestInstallationModeKeepsPages(t *testing.T) {
 	u := hubTestUI(t)
 	r := hubRouter(u)
 	cookie := doLoginAs(t, r, "nacho", "password1")
-	rec := ajustesGetPath(t, r, cookie, "/bateria")
+	rec := ajustesGetPath(t, r, cookie, "/battery")
 	if rec.Code != http.StatusOK {
-		t.Fatalf("una instalación debe seguir sirviendo /bateria: %d", rec.Code)
+		t.Fatalf("una instalación debe seguir sirviendo /battery: %d", rec.Code)
 	}
 }
 
@@ -296,7 +296,7 @@ func TestHubBoardLabelsFollowTheLanguage(t *testing.T) {
 	r := hubRouter(u)
 	cookie := doLoginAs(t, r, "nacho", "password1")
 
-	if rec := ajustesPostForm(t, r, cookie, "/ajustes/profile", url.Values{
+	if rec := ajustesPostForm(t, r, cookie, "/settings/profile", url.Values{
 		"display_name": {"Nacho"},
 		"email":        {"nacho@example.com"},
 		"language":     {"en"},

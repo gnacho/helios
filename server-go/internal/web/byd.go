@@ -10,7 +10,7 @@ import (
 	"helios-server/internal/extensions"
 )
 
-// /coche page (port of Coche.tsx from the Node overlay). The BYD module in
+// /car page (port of Coche.tsx from the Node overlay). The BYD module in
 // extensions already computes every value the React page consumed; this page
 // renders it from the $byd signal subtree and calls the EXISTING JSON API
 // (POST /api/byd/action) through Datastar. BYD action button labels stay
@@ -32,7 +32,7 @@ type bydView struct {
 func (u *UI) handleCoche(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
-	p := u.baseProps(r, userID, "/coche", "")
+	p := u.baseProps(r, userID, "/car", "")
 	p.Title = T(lang, "nav.coche")
 
 	if u.ExtStore == nil {

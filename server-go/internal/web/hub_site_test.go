@@ -309,12 +309,12 @@ func TestHubSiteDetailUnreachable(t *testing.T) {
 func TestSplitSitePath(t *testing.T) {
 	cases := []struct{ in, key, sub string }{
 		{"/hub/montesol", "montesol", "/"},
-		{"/hub/montesol/bateria", "montesol", "/bateria"},
+		{"/hub/montesol/battery", "montesol", "/battery"},
 		{"/hub/montesol/ui/heat-day", "montesol", "/ui/heat-day"},
-		{"/hub/montesol/inversores/historico", "montesol", "/inversores/historico"},
+		{"/hub/montesol/inverters/history", "montesol", "/inverters/history"},
 		{"/hub", "", ""},
 		{"/hub/", "", ""},
-		{"/bateria", "", ""},
+		{"/battery", "", ""},
 	}
 	for _, c := range cases {
 		key, sub := splitSitePath(c.in)
@@ -334,17 +334,17 @@ func TestNavEntriesForSiteView(t *testing.T) {
 	}
 	// Sin entrada al tablero: el selector de la barra superior abre con el
 	// resumen global.
-	want := []string{"/hub/montesol", "/hub/montesol/inversores", "/hub/montesol/bateria", "/hub/montesol/historico"}
+	want := []string{"/hub/montesol", "/hub/montesol/inverters", "/hub/montesol/battery", "/hub/montesol/history"}
 	if strings.Join(paths, ",") != strings.Join(want, ",") {
 		t.Fatalf("menú del sitio: %v", paths)
 	}
 	if !navItemActive("/hub/montesol", items[0]) {
 		t.Fatal("el panel debe estar activo en su propia ruta")
 	}
-	if navItemActive("/hub/montesol/bateria", items[0]) {
+	if navItemActive("/hub/montesol/battery", items[0]) {
 		t.Fatal("el panel no debe quedar activo en las páginas de debajo")
 	}
-	if !navItemActive("/hub/montesol/bateria", items[2]) {
+	if !navItemActive("/hub/montesol/battery", items[2]) {
 		t.Fatal("la batería debe estar activa en su ruta")
 	}
 }
@@ -365,7 +365,7 @@ func TestHubSiteBateriaAndHistorico(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/bateria")
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/battery")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("batería: status %d", rec.Code)
 	}
@@ -377,20 +377,20 @@ func TestHubSiteBateriaAndHistorico(t *testing.T) {
 		}
 	}
 
-	rec = ajustesGetPath(t, r, cookie, "/hub/montesol/historico")
+	rec = ajustesGetPath(t, r, cookie, "/hub/montesol/history")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("histórico: status %d", rec.Code)
 	}
 	body = rec.Body.String()
 	// Every link of the page navigates inside the hub, never to the local
 	// routes of the hub itself, which hold no readings.
-	if !strings.Contains(body, "/hub/montesol/historico?period=") {
+	if !strings.Contains(body, "/hub/montesol/history?period=") {
 		t.Fatal("el selector de periodos debe apuntar dentro del hub")
 	}
-	if !strings.Contains(body, "/hub/montesol/ui/historico?period=") {
+	if !strings.Contains(body, "/hub/montesol/ui/history?period=") {
 		t.Fatal("el parche de periodo debe apuntar dentro del hub")
 	}
-	if strings.Contains(body, "@get('/ui/historico") || strings.Contains(body, `href="/historico?period=`) {
+	if strings.Contains(body, "@get('/ui/history") || strings.Contains(body, `href="/history?period=`) {
 		t.Fatal("quedan enlaces a las rutas locales del hub")
 	}
 	// 10 + 5 + 3 kWh produced and 6 + 4 + 2 consumed over the three closed
@@ -405,7 +405,7 @@ func TestHubSiteBateriaAndHistorico(t *testing.T) {
 }
 
 // The period navigation patch of a detail view must answer with the body
-// fragment, like the installation's own /ui/historico does.
+// fragment, like the installation's own /ui/history does.
 func TestHubSiteHistoricoPatch(t *testing.T) {
 	u := hubTestUI(t)
 	u.HubMode = true
@@ -418,7 +418,7 @@ func TestHubSiteHistoricoPatch(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	rec := ajustesGetPath(t, r, cookie, "/hub/casa/ui/historico?period=mes&anchor="+time.Now().Format("2006-01-02"))
+	rec := ajustesGetPath(t, r, cookie, "/hub/casa/ui/history?period=mes&anchor="+time.Now().Format("2006-01-02"))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("parche: status %d", rec.Code)
 	}
@@ -441,13 +441,13 @@ func TestHubSiteHistoricoPatch(t *testing.T) {
 func TestHubSitePagesResolveThroughNavPatch(t *testing.T) {
 	u := hubTestUI(t)
 	for path, want := range map[string]bool{
-		"/hub/montesol":                      true,
-		"/hub/montesol/bateria":              true,
-		"/hub/montesol/historico":            true,
-		"/hub/montesol/inversores":           true,
-		"/hub/montesol/inversores/historico": true,
-		"/hub/sites":                         false,
-		"/hub/montesol/stream":               false,
+		"/hub/montesol":                   true,
+		"/hub/montesol/battery":           true,
+		"/hub/montesol/history":           true,
+		"/hub/montesol/inverters":         true,
+		"/hub/montesol/inverters/history": true,
+		"/hub/sites":                      false,
+		"/hub/montesol/stream":            false,
 	} {
 		if got := u.pageHandler(path) != nil; got != want {
 			t.Fatalf("pageHandler(%q) resuelto = %v, esperado %v", path, got, want)
@@ -528,7 +528,7 @@ func TestHubSiteInversores(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/inversores")
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/inverters")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("inversores: status %d", rec.Code)
 	}
@@ -542,14 +542,14 @@ func TestHubSiteInversores(t *testing.T) {
 	}
 	// Tabs, curve refresh and the per-inverter history all stay in the hub.
 	for _, want := range []string{
-		"/hub/montesol/inversores?inv=", "/hub/montesol/ui/inv?inv=",
-		"/hub/montesol/ui/inv-charts?key=", "/hub/montesol/inversores/historico",
+		"/hub/montesol/inverters?inv=", "/hub/montesol/ui/inv?inv=",
+		"/hub/montesol/ui/inv-charts?key=", "/hub/montesol/inverters/history",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("falta el enlace %q", want)
 		}
 	}
-	for _, leak := range []string{"@get('/ui/inv-charts", "@get('/ui/inv?", `href="/inversores`} {
+	for _, leak := range []string{"@get('/ui/inv-charts", "@get('/ui/inv?", `href="/inverters`} {
 		if strings.Contains(body, leak) {
 			t.Fatalf("fuga a la ruta local del hub: %q", leak)
 		}
@@ -590,7 +590,7 @@ func TestHubSiteInvHistorico(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/inversores/historico")
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/inverters/history")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("histórico por inversor: status %d", rec.Code)
 	}
@@ -606,7 +606,7 @@ func TestHubSiteInvHistorico(t *testing.T) {
 			t.Fatalf("falta el reparto por inversor %s", want)
 		}
 	}
-	if !strings.Contains(body, "/hub/montesol/inversores/historico?period=") {
+	if !strings.Contains(body, "/hub/montesol/inverters/history?period=") {
 		t.Fatal("el selector debe navegar dentro del hub")
 	}
 	if !strings.Contains(body, "/hub/montesol/ui/inv-historico?period=") {
@@ -644,13 +644,13 @@ func TestHubSiteSwitcher(t *testing.T) {
 		}
 	}
 
-	body := ajustesGetPath(t, r, cookie, "/hub/montesol/historico").Body.String()
+	body := ajustesGetPath(t, r, cookie, "/hub/montesol/history").Body.String()
 	// The other installation, on the page the reader is already on.
-	if !strings.Contains(body, `href="/hub/casa/historico"`) {
+	if !strings.Contains(body, `href="/hub/casa/history"`) {
 		t.Fatal("el selector debe llevar al histórico de la otra instalación")
 	}
 	// And itself, marked as the current one.
-	if !strings.Contains(body, `href="/hub/montesol/historico"`) {
+	if !strings.Contains(body, `href="/hub/montesol/history"`) {
 		t.Fatal("el selector debe listar la instalación actual")
 	}
 	if !strings.Contains(body, `aria-current="page"`) {
@@ -747,10 +747,10 @@ func TestHubSiteFrameTravelsWithThePage(t *testing.T) {
 
 	// The heading of each page of an installation is that page, not "Hub".
 	for path, want := range map[string]string{
-		"/hub/montesol":            "Resumen",
-		"/hub/montesol/historico":  "Histórico",
-		"/hub/montesol/inversores": "Inversor",
-		"/hub":                     "Hub",
+		"/hub/montesol":           "Resumen",
+		"/hub/montesol/history":   "Histórico",
+		"/hub/montesol/inverters": "Inversor",
+		"/hub":                    "Hub",
 	} {
 		body := ajustesGetPath(t, r, cookie, path).Body.String()
 		head := betweenMarkers(body, "page-head")
@@ -773,7 +773,7 @@ func TestHubSiteFrameTravelsWithThePage(t *testing.T) {
 
 	// And the patch itself proves it: going to the hub's own settings from an
 	// installation must repaint a head whose switcher no longer names it.
-	rec := ajustesGetPath(t, r, cookie, "/ui/nav?path=/ajustes")
+	rec := ajustesGetPath(t, r, cookie, "/ui/nav?path=/settings")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("parche de navegación: status %d", rec.Code)
 	}
@@ -813,7 +813,7 @@ func TestHubNavPatchRefusesLocalPages(t *testing.T) {
 	r := hubRouter(u)
 	cookie := doLoginAs(t, r, "nacho", "password1")
 
-	for _, path := range []string{"/", "/inversores", "/bateria", "/historico", "/cargador"} {
+	for _, path := range []string{"/", "/inverters", "/battery", "/history", "/charger"} {
 		rec := ajustesGetPath(t, r, cookie, "/ui/nav?path="+path)
 		if rec.Code == http.StatusOK {
 			t.Fatalf("%s: el hub no debe renderizar una página de instalación (status %d)", path, rec.Code)
@@ -823,7 +823,7 @@ func TestHubNavPatchRefusesLocalPages(t *testing.T) {
 		}
 	}
 	// What it must keep serving.
-	for _, path := range []string{"/hub", "/ajustes"} {
+	for _, path := range []string{"/hub", "/settings"} {
 		if rec := ajustesGetPath(t, r, cookie, "/ui/nav?path="+path); rec.Code != http.StatusOK {
 			t.Fatalf("%s: status %d", path, rec.Code)
 		}
@@ -854,7 +854,7 @@ func TestHubSiteChartFragmentsKeepThePrefix(t *testing.T) {
 
 	for path, want := range map[string]string{
 		"/hub/montesol":         "@get('/hub/montesol/ui/day-chart')",
-		"/hub/montesol/bateria": "@get('/hub/montesol/ui/bat-charts')",
+		"/hub/montesol/battery": "@get('/hub/montesol/ui/bat-charts')",
 	} {
 		// templ escapes the quotes of the attribute, so read it as a browser would.
 		body := html.UnescapeString(ajustesGetPath(t, r, cookie, path).Body.String())
@@ -886,7 +886,7 @@ func TestHubSiteChartFragmentsKeepThePrefix(t *testing.T) {
 }
 
 // Every link of a detail view has to stay inside the installation. A link to
-// /bateria or /inversores works on an installation and, inside the hub, is
+// /battery or /inverters works on an installation and, inside the hub, is
 // answered by the route guard with a redirect to the board: clicking a card of
 // a house threw you out of it. Found by reading the real hub.
 func TestHubSitePagesLeakNoLocalLinks(t *testing.T) {
@@ -904,7 +904,7 @@ func TestHubSitePagesLeakNoLocalLinks(t *testing.T) {
 	// The hub's own pages, the session and the static assets are not leaks.
 	allowed := func(href string) bool {
 		switch {
-		case strings.HasPrefix(href, "/hub"), href == "/ajustes", href == "/logout":
+		case strings.HasPrefix(href, "/hub"), href == "/settings", href == "/logout":
 			return true
 		case strings.HasPrefix(href, "/assets"), strings.HasPrefix(href, "/icons"):
 			return true
@@ -916,10 +916,10 @@ func TestHubSitePagesLeakNoLocalLinks(t *testing.T) {
 	hrefs := regexp.MustCompile(`href="(/[^"#]*)"`)
 	for _, path := range []string{
 		"/hub/montesol",
-		"/hub/montesol/bateria",
-		"/hub/montesol/historico",
-		"/hub/montesol/inversores",
-		"/hub/montesol/inversores/historico",
+		"/hub/montesol/battery",
+		"/hub/montesol/history",
+		"/hub/montesol/inverters",
+		"/hub/montesol/inverters/history",
 	} {
 		body := html.UnescapeString(ajustesGetPath(t, r, cookie, path).Body.String())
 		var leaks []string
@@ -950,7 +950,7 @@ func TestHubSiteCargador(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador")
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/charger")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("cargador: status %d", rec.Code)
 	}
@@ -965,7 +965,7 @@ func TestHubSiteCargador(t *testing.T) {
 		}
 	}
 	// The menu carries the charger entry, pointing inside the hub.
-	if !strings.Contains(body, "/hub/montesol/cargador") {
+	if !strings.Contains(body, "/hub/montesol/charger") {
 		t.Fatal("el menú no ofrece la página del cargador")
 	}
 }
@@ -987,7 +987,7 @@ func TestHubSiteCargadorReadOnly(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	body := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador").Body.String()
+	body := ajustesGetPath(t, r, cookie, "/hub/montesol/charger").Body.String()
 	// charger/action is the post that drives the charger and charger-image the
 	// photo upload: without controls in the state neither may exist here.
 	for _, want := range []string{"charger/action", "charger-image"} {
@@ -1018,12 +1018,12 @@ func TestHubSiteCargadorWithoutCharger(t *testing.T) {
 	}
 
 	// The dashboard menu must not offer the charger entry.
-	if strings.Contains(ajustesGetPath(t, r, cookie, "/hub/montesol").Body.String(), "/hub/montesol/cargador") {
+	if strings.Contains(ajustesGetPath(t, r, cookie, "/hub/montesol").Body.String(), "/hub/montesol/charger") {
 		t.Fatal("un sitio sin cargador no debe ofrecer la página del cargador en el menú")
 	}
 
 	// The direct URL explains why instead of a mute 404.
-	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador")
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/charger")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("cargador sin cargador: status %d, esperado 404", rec.Code)
 	}
@@ -1036,7 +1036,7 @@ func TestHubSiteCargadorWithoutCharger(t *testing.T) {
 // chargers, and the real installation answers with both. Reading only the one
 // the tab asks for is deliberate, but the other one still has to be reachable
 // by clicking rather than by typing the query string, and inside the hub its
-// link has to carry the site prefix or it lands on the hub's own /cargador,
+// link has to carry the site prefix or it lands on the hub's own /charger,
 // which does not exist.
 func TestHubSiteCargadorOffersEveryCharger(t *testing.T) {
 	u := hubTestUI(t)
@@ -1070,7 +1070,7 @@ func TestHubSiteCargadorOffersEveryCharger(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	rec := ajustesGetPath(t, r, cookie, "/hub/casa/cargador")
+	rec := ajustesGetPath(t, r, cookie, "/hub/casa/charger")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("cargador: status %d", rec.Code)
 	}
@@ -1080,7 +1080,7 @@ func TestHubSiteCargadorOffersEveryCharger(t *testing.T) {
 			t.Errorf("falta la pestaña %q: el segundo cargador no se puede alcanzar", want)
 		}
 	}
-	if !strings.Contains(body, "/hub/casa/cargador?tab=c2") {
+	if !strings.Contains(body, "/hub/casa/charger?tab=c2") {
 		t.Errorf("el enlace del segundo cargador no lleva el prefijo del sitio")
 	}
 	if !strings.Contains(body, ">504,7 kWh<") {
@@ -1088,7 +1088,7 @@ func TestHubSiteCargadorOffersEveryCharger(t *testing.T) {
 	}
 
 	// And asking for the second one reads the second one.
-	rec = ajustesGetPath(t, r, cookie, "/hub/casa/cargador?tab=c2")
+	rec = ajustesGetPath(t, r, cookie, "/hub/casa/charger?tab=c2")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("cargador c2: status %d", rec.Code)
 	}
@@ -1115,16 +1115,16 @@ func TestHubSiteCargadorImageWithPhoto(t *testing.T) {
 	}
 
 	// La página pinta la foto en su ruta del hub.
-	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador")
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/charger")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("cargador: status %d", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "/hub/montesol/cargador/imagen/main") {
+	if !strings.Contains(rec.Body.String(), "/hub/montesol/charger/image/main") {
 		t.Fatal("la página no pinta la foto del cargador en su ruta del hub")
 	}
 
 	// La ruta devuelve los bytes con el Content-Type y el ETag del origen.
-	rec = ajustesGetPath(t, r, cookie, "/hub/montesol/cargador/imagen/main")
+	rec = ajustesGetPath(t, r, cookie, "/hub/montesol/charger/image/main")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("imagen: status %d", rec.Code)
 	}
@@ -1139,7 +1139,7 @@ func TestHubSiteCargadorImageWithPhoto(t *testing.T) {
 	}
 
 	// El 304 se reenvía cuando el navegador revalida con el ETag del origen.
-	req := httptest.NewRequest("GET", "/hub/montesol/cargador/imagen/main", nil)
+	req := httptest.NewRequest("GET", "/hub/montesol/charger/image/main", nil)
 	req.AddCookie(cookie)
 	req.Header.Set("If-None-Match", `"png-1"`)
 	rec = httptest.NewRecorder()
@@ -1167,7 +1167,7 @@ func TestHubSiteCargadorImageWithoutPhoto(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	body := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador").Body.String()
+	body := ajustesGetPath(t, r, cookie, "/hub/montesol/charger").Body.String()
 	if strings.Contains(body, "cargador/imagen") {
 		t.Fatal("sin foto no debe haber ninguna ruta de imagen del cargador")
 	}
@@ -1175,7 +1175,7 @@ func TestHubSiteCargadorImageWithoutPhoto(t *testing.T) {
 		t.Fatal("sin foto no debe pintarse el <img> del cargador")
 	}
 
-	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador/imagen/main")
+	rec := ajustesGetPath(t, r, cookie, "/hub/montesol/charger/image/main")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("imagen sin foto: status %d, esperado 404", rec.Code)
 	}
@@ -1200,7 +1200,7 @@ func TestHubSiteCargadorImageKeepsReadOnly(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	body := ajustesGetPath(t, r, cookie, "/hub/montesol/cargador").Body.String()
+	body := ajustesGetPath(t, r, cookie, "/hub/montesol/charger").Body.String()
 	for _, want := range []string{
 		"charger/action",
 		"charger-image",
@@ -1249,7 +1249,7 @@ func TestChargerHistoryTellsEmptyApartFromZero(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	rec := ajustesGetPath(t, r, cookie, "/hub/casa/cargador")
+	rec := ajustesGetPath(t, r, cookie, "/hub/casa/charger")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("cargador: status %d", rec.Code)
 	}

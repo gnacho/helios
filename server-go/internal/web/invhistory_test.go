@@ -160,7 +160,7 @@ func TestInvHistoricoPageWithData(t *testing.T) {
 	_, r := historicoTestUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/inversores/historico", nil)
+	req := httptest.NewRequest("GET", "/inverters/history", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -179,7 +179,7 @@ func TestInvHistoricoPageWithData(t *testing.T) {
 		}
 	}
 	// Fijar un inversor deja solo su serie en la leyenda.
-	req2 := httptest.NewRequest("GET", "/inversores/historico?inv=solis", nil)
+	req2 := httptest.NewRequest("GET", "/inverters/history?inv=solis", nil)
 	req2.AddCookie(cookie)
 	rec2 := httptest.NewRecorder()
 	r.ServeHTTP(rec2, req2)
@@ -200,7 +200,7 @@ func TestInvHistoricoPageWithData(t *testing.T) {
 func TestInvHistoricoInSpaNav(t *testing.T) {
 	_, r := historicoTestUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
-	req := httptest.NewRequest("GET", "/ui/nav?path=%2Finversores%2Fhistorico", nil)
+	req := httptest.NewRequest("GET", "/ui/nav?path=%2Finverters%2Fhistory", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)

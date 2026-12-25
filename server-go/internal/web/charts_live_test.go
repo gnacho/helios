@@ -17,9 +17,9 @@ func TestPagesPollTheirCharts(t *testing.T) {
 
 	cases := []struct{ path, want string }{
 		{"/", "/ui/day-chart"},
-		{"/cargador", "/ui/chg-curve?key=main"},
-		{"/bateria", "/ui/bat-charts"},
-		{"/inversores?inv=compare", "/ui/inv-charts?key=compare"},
+		{"/charger", "/ui/chg-curve?key=main"},
+		{"/battery", "/ui/bat-charts"},
+		{"/inverters?inv=compare", "/ui/inv-charts?key=compare"},
 	}
 	for _, c := range cases {
 		req := httptest.NewRequest("GET", c.path, nil)

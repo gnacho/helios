@@ -19,7 +19,7 @@ func TestBodyLimitForPath(t *testing.T) {
 		{"/api/config", defaultRequestBodyLimit},
 		{"/", defaultRequestBodyLimit},
 		{"/api/charger/image/main", imageRequestBodyLimit},
-		{"/cargador/charger-image", imageRequestBodyLimit},
+		{"/charger/charger-image", imageRequestBodyLimit},
 	}
 	for _, tc := range cases {
 		if got := bodyLimitForPath(tc.path); got != tc.want {

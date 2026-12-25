@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-// /historico page (port of Historico.tsx + PeriodSelector + HistoryChart +
+// /history page (port of Historico.tsx + PeriodSelector + HistoryChart +
 // YearHeatmap). Navigation is via links (?period=&anchor=); charts are
 // server-side SVG; every bar and heatmap cell is a link (drill-down).
 
@@ -15,7 +15,7 @@ templ HistoricoPage(v historicoView) {
 	}
 }
 
-// historicoBody is the patchable region: /ui/historico replaces it in place
+// historicoBody is the patchable region: /ui/history replaces it in place
 // (no reload) and the slide direction comes from the previous period.
 templ historicoBody(v historicoView) {
 	<div id="hist-body" data-signals={ "{ heatOpen: false, heatX: 0, heatY: 0 }" }>

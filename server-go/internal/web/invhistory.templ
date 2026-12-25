@@ -2,8 +2,8 @@ package web
 
 import "strconv"
 
-// /inversores/historico: producción POR inversor con el mismo lenguaje visual
-// que /historico (selector de periodo, tarjeta de gráfica, récords).
+// /inverters/history: producción POR inversor con el mismo lenguaje visual
+// que /history (selector de periodo, tarjeta de gráfica, récords).
 templ InvHistoryPage(v invHistoryView) {
 	@shellLayout(v.pageProps) {
 		@invHistoryBody(v)
@@ -16,7 +16,7 @@ templ invHistoryBody(v invHistoryView) {
 	<div id="invh-body">
 		<div id={ "invh-rev-" + v.Rev } class={ "flex w-full flex-col gap-4 lg:gap-5", v.RevClass }>
 			<header class="flex flex-wrap items-center gap-3">
-				<a href={ templ.SafeURL(v.SiteBase + "/inversores") } class="inline-flex h-9 items-center gap-1.5 rounded-full border border-app bg-surface px-3.5 text-[13px] font-semibold text-muted transition-colors hover:text-app">
+				<a href={ templ.SafeURL(v.SiteBase + "/inverters") } class="inline-flex h-9 items-center gap-1.5 rounded-full border border-app bg-surface px-3.5 text-[13px] font-semibold text-muted transition-colors hover:text-app">
 					@iconChevronLeft("h-3.5 w-3.5")
 					{ T(v.Lang, "inversores.title") }
 				</a>

@@ -29,8 +29,8 @@ func TestHubUserChipOpensSettings(t *testing.T) {
 		t.Fatal("no hay #page")
 	}
 	chrome := body[:main]
-	if !strings.Contains(chrome, `<a href="/ajustes"`) {
-		t.Error("el chip del usuario debe enlazar a /ajustes")
+	if !strings.Contains(chrome, `<a href="/settings"`) {
+		t.Error("el chip del usuario debe enlazar a /settings")
 	}
 	for _, gone := range []string{`href="/hub/sites"`, `action="/logout"`} {
 		if strings.Contains(chrome, gone) {
@@ -38,7 +38,7 @@ func TestHubUserChipOpensSettings(t *testing.T) {
 		}
 	}
 
-	ajustes := ajustesGetPath(t, r, cookie, "/ajustes").Body.String()
+	ajustes := ajustesGetPath(t, r, cookie, "/settings").Body.String()
 	for _, want := range []string{`href="/hub/sites"`, `action="/logout"`} {
 		if !strings.Contains(ajustes, want) {
 			t.Errorf("Ajustes del hub debe llevar %s", want)
@@ -47,7 +47,7 @@ func TestHubUserChipOpensSettings(t *testing.T) {
 	// A user who is not an admin cannot manage the installations, so the
 	// section that sends there is not offered.
 	user := doLoginAs(t, r, "pepe", "password2")
-	if strings.Contains(ajustesGetPath(t, r, user, "/ajustes").Body.String(), `href="/hub/sites"`) {
+	if strings.Contains(ajustesGetPath(t, r, user, "/settings").Body.String(), `href="/hub/sites"`) {
 		t.Error("un usuario sin rol admin no debe ver la gestión de instalaciones")
 	}
 }

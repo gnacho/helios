@@ -1004,7 +1004,7 @@ func iconCarFront(class string) templ.Component {
 	})
 }
 
-// iconCar is lucide "car" (side view): the /coche nav entry (/cargador uses
+// iconCar is lucide "car" (side view): the /car nav entry (/charger uses
 // the front view).
 func iconCar(class string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {

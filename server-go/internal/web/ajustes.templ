@@ -8,8 +8,8 @@ import (
 	"helios-server/internal/install"
 )
 
-// /ajustes page (port of Ajustes.tsx + TopologyEditor.tsx). Forms are plain
-// HTML posted to the /ajustes/* wrappers (PRG); BYD actions and the update
+// /settings page (port of Ajustes.tsx + TopologyEditor.tsx). Forms are plain
+// HTML posted to the /settings/* wrappers (PRG); BYD actions and the update
 // flow call the existing JSON API through Datastar (@post/@get + polling).
 // The deferred pieces (image upload, municipality autocomplete, PWA prompt,
 // localStorage-only settings) are documented in ajustes.go.
@@ -218,7 +218,7 @@ templ ajustesInstall(v ajustesView) {
 				@ajustesInvCard(v, c)
 			}
 		</div>
-		<form method="post" action="/ajustes/install" data-on:change="@post('/ajustes/install')" class="mt-4 grid gap-4 border-t border-app pt-4 sm:grid-cols-2">
+		<form method="post" action="/settings/install" data-on:change="@post('/settings/install')" class="mt-4 grid gap-4 border-t border-app pt-4 sm:grid-cols-2">
 			<div>
 				<label for="install-name" class="mb-1.5 block text-[13px] font-medium text-muted">{ T(v.Lang, "ajustes.install.name") }</label>
 				<div class="relative">
@@ -297,7 +297,7 @@ templ ajustesAppearance(v ajustesView) {
 								{{ active := v.AccentName == acc.ID }}
 								<form method="post" action="/appearance">
 									<input type="hidden" name="accent" value={ acc.ID }/>
-									<input type="hidden" name="next" value="/ajustes"/>
+									<input type="hidden" name="next" value="/settings"/>
 									<button type="submit" role="radio" aria-checked={ boolStr(active) } aria-label={ T(v.Lang, acc.Label) } title={ T(v.Lang, acc.Label) } class={ "relative flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-110", templ.KV("ring-2 ring-brand ring-offset-2 ring-offset-[var(--surface)]", active) } style={ "background-color: " + acc.Hex }>
 										if active {
 											@iconCheck("h-3 w-3 text-white")
@@ -309,7 +309,7 @@ templ ajustesAppearance(v ajustesView) {
 						<div class="ml-auto flex items-center gap-2">
 							<span class="text-[13px] text-muted">{ T(v.Lang, "ajustes.reduceMotion") }</span>
 							<form method="post" action="/appearance">
-								<input type="hidden" name="next" value="/ajustes"/>
+								<input type="hidden" name="next" value="/settings"/>
 								if v.ReduceMotion {
 									<input type="hidden" name="motion" value="on"/>
 								} else {
@@ -331,7 +331,7 @@ templ ajustesAppearance(v ajustesView) {
 							{{ active := v.Density == d }}
 							<form method="post" action="/appearance" class="flex-1">
 								<input type="hidden" name="density" value={ d }/>
-								<input type="hidden" name="next" value="/ajustes"/>
+								<input type="hidden" name="next" value="/settings"/>
 								<button type="submit" role="radio" aria-checked={ boolStr(active) } class={ "h-8 w-full rounded-lg text-[13px] transition-colors", templ.KV("bg-surface-2 font-semibold text-app shadow-soft", active), templ.KV("text-faint hover:text-muted", !active) }>
 									{ T(v.Lang, "ajustes.density."+d) }
 								</button>
@@ -357,7 +357,7 @@ templ ajustesThemeOption(v ajustesView, theme string) {
 	{{ label := T(v.Lang, "theme."+theme) }}
 	<form method="post" action="/theme" data-on:submit__prevent={ themeSetExpr(theme) }>
 		<input type="hidden" name="theme" value={ theme }/>
-		<input type="hidden" name="next" value="/ajustes"/>
+		<input type="hidden" name="next" value="/settings"/>
 		<button type="submit" role="radio" aria-checked={ boolStr(active) } data-attr:aria-checked={ themeCheckedExpr(theme) } data-class={ ajustesThemeOptionClassExpr(theme) } class={ "group relative flex w-full flex-col gap-2 rounded-xl border-2 p-2 transition-all", templ.KV("border-brand bg-brand/5", active), templ.KV("border-app hover:border-brand/30", !active) }>
 			@ajustesThemePreview(theme)
 			<div class="flex items-center justify-center gap-1.5">
@@ -505,7 +505,7 @@ templ topologyEditor(v ajustesView) {
 		if len(v.Topo.Inverters) > 0 {
 			<p class="pt-3 text-xs text-faint">{ T(v.Lang, "ajustes.topology.configured") }</p>
 		}
-		<form method="post" action="/ajustes/topology" class="flex flex-col gap-6 pb-4">
+		<form method="post" action="/settings/topology" class="flex flex-col gap-6 pb-4">
 			<fieldset class="flex flex-col gap-3">
 				<legend class="text-[13px] font-semibold text-app">{ T(v.Lang, "ajustes.topology.inverters") }</legend>
 				for i, inv := range v.Topo.Inverters {
@@ -703,7 +703,7 @@ templ ajCheckbox(name string, checked bool, label string) {
 // ── 4. Extensiones (admin) ──────────────────────────────────────────────────
 templ ajustesExtensions(v ajustesView) {
 	@ajustesSection("extensiones", T(v.Lang, "ajustes.sections.extensiones")) {
-		<form method="post" action="/ajustes/extensions" class="group flex flex-col gap-4">
+		<form method="post" action="/settings/extensions" class="group flex flex-col gap-4">
 			<input id="chg-config" type="checkbox" class="sr-only" checked?={ v.Saved == "extensions" }/>
 			<input id="byd-config" type="checkbox" class="sr-only" checked?={ v.Saved == "extensions" }/>
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -782,11 +782,11 @@ templ ajustesExtensions(v ajustesView) {
 			</div>
 		</form>
 		<!-- Forms de add/remove fuera del form principal (no se pueden anidar). -->
-		<form method="post" action="/ajustes/extensions" id="ext-add" class="hidden">
+		<form method="post" action="/settings/extensions" id="ext-add" class="hidden">
 			<input type="hidden" name="action" value="add-charger"/>
 		</form>
 		for _, c := range v.Chargers {
-			<form method="post" action="/ajustes/extensions" id={ "ext-remove-" + strconv.Itoa(c.Idx) } class="hidden">
+			<form method="post" action="/settings/extensions" id={ "ext-remove-" + strconv.Itoa(c.Idx) } class="hidden">
 				<input type="hidden" name="action" value="remove-charger"/>
 				<input type="hidden" name="remove" value={ strconv.Itoa(c.Idx) }/>
 			</form>
@@ -834,7 +834,7 @@ templ municipiosPanel(items []municipio) {
 	for _, m := range items {
 		<button
 			type="button"
-			data-on:click__prevent={ "$installLocation = \"" + m.Display + "\"; $locOpen = false; @post('/ajustes/install')" }
+			data-on:click__prevent={ "$installLocation = \"" + m.Display + "\"; $locOpen = false; @post('/settings/install')" }
 			class="block w-full truncate rounded-lg px-2 py-1.5 text-left text-sm text-app transition-colors hover:bg-surface-2"
 		>
 			{ m.Display }
@@ -895,7 +895,7 @@ templ ajustesProfile(v ajustesView) {
 						<span class="truncate text-[15px] font-semibold leading-tight text-app">{ firstNonEmpty(v.DisplayName, v.Username) }</span>
 						<span class="text-faint opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true">@iconPencil("h-3 w-3")</span>
 					</label>
-					<form method="post" action="/ajustes/profile" class="hidden items-center gap-1 group-has-[#perfil-name:checked]:flex">
+					<form method="post" action="/settings/profile" class="hidden items-center gap-1 group-has-[#perfil-name:checked]:flex">
 						<input type="hidden" name="email" value={ v.Email }/>
 						<input type="hidden" name="language" value={ v.ProfileLang }/>
 						<input type="text" name="display_name" value={ v.DisplayName } placeholder={ v.Username } aria-label={ T(v.Lang, "ajustes.profile.displayName") } autofocus class="h-9 w-[160px] rounded-xl border border-app bg-surface-2 px-3 text-sm text-app outline-none focus:border-brand"/>
@@ -915,7 +915,7 @@ templ ajustesProfile(v ajustesView) {
 					<label for="perfil-mail" title={ T(v.Lang, "ajustes.profile.email") } aria-label={ T(v.Lang, "ajustes.profile.email") } class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-app bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-app group-has-[#perfil-mail:checked]:hidden">
 						@iconMail("h-4 w-4")
 					</label>
-					<form method="post" action="/ajustes/profile" class="hidden items-center gap-1 group-has-[#perfil-mail:checked]:flex">
+					<form method="post" action="/settings/profile" class="hidden items-center gap-1 group-has-[#perfil-mail:checked]:flex">
 						<input type="hidden" name="display_name" value={ v.DisplayName }/>
 						<input type="hidden" name="language" value={ v.ProfileLang }/>
 						<input type="email" name="email" value={ v.Email } placeholder={ T(v.Lang, "ajustes.profile.emailPlaceholder") } aria-label={ T(v.Lang, "ajustes.profile.email") } autofocus class="h-9 w-[200px] rounded-xl border border-app bg-surface-2 px-3 text-sm text-app outline-none focus:border-brand"/>
@@ -935,7 +935,7 @@ templ ajustesProfile(v ajustesView) {
 						<div class="absolute right-0 z-40 mt-1 w-48 rounded-xl border border-app bg-surface p-1 shadow-lg">
 							for _, l := range v.Languages {
 								{{ active := l.Code == v.ProfileLang }}
-								<form method="post" action="/ajustes/profile">
+								<form method="post" action="/settings/profile">
 									<input type="hidden" name="display_name" value={ v.DisplayName }/>
 									<input type="hidden" name="email" value={ v.Email }/>
 									<input type="hidden" name="language" value={ l.Code }/>
@@ -982,7 +982,7 @@ templ ajustesProfile(v ajustesView) {
 				</div>
 			</div>
 			<div class="hidden border-t border-app pt-4 peer-checked/pwd:block">
-				<form method="post" action="/ajustes/password" class="flex flex-col gap-2">
+				<form method="post" action="/settings/password" class="flex flex-col gap-2">
 					<input type="password" name="current" autoComplete="current-password" placeholder={ T(v.Lang, "ajustes.security.current") } class="h-9 rounded-xl border border-app bg-surface-2 px-3 text-sm text-app outline-none focus:border-brand"/>
 					<div class="grid gap-2 sm:grid-cols-2">
 						<input type="password" name="password" autoComplete="new-password" placeholder={ T(v.Lang, "ajustes.security.new") } class="h-9 rounded-xl border border-app bg-surface-2 px-3 text-sm text-app outline-none focus:border-brand"/>
@@ -1005,7 +1005,7 @@ templ ajustesProfile(v ajustesView) {
 					}
 					if v.IsAdmin {
 						<div class="flex flex-col gap-1">
-							<form method="post" action="/ajustes/resumen-hora" class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2">
+							<form method="post" action="/settings/summary-time" class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2">
 								<span class="text-sm text-app">{ T(v.Lang, "ajustes.notif.resumenHora") }</span>
 								<div class="flex items-center gap-2">
 									<input type="time" name="hora" value={ v.ResumenHora } required class="h-8 rounded-xl border border-app bg-surface px-2 text-sm text-app outline-none focus:border-brand"/>
@@ -1016,7 +1016,7 @@ templ ajustesProfile(v ajustesView) {
 						</div>
 					}
 					for _, pr := range v.PushPrefs {
-						<form method="post" action="/ajustes/push-pref" class="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2">
+						<form method="post" action="/settings/push-pref" class="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2">
 							<input type="hidden" name="tipo" value={ pr.Tipo }/>
 							if pr.Enabled {
 								<input type="hidden" name="enabled" value="0"/>
@@ -1054,7 +1054,7 @@ templ ajustesTokens(v ajustesView) {
 				<code class="block select-all break-all rounded-lg bg-surface-2 px-3 py-2 font-mono text-[13px] text-app">{ v.NewToken }</code>
 			</div>
 		}
-		<form method="post" action="/ajustes/tokens" class="mb-4 flex flex-col gap-2 rounded-xl bg-surface-2 p-3">
+		<form method="post" action="/settings/tokens" class="mb-4 flex flex-col gap-2 rounded-xl bg-surface-2 p-3">
 			<div class="grid gap-2 sm:grid-cols-2">
 				<input
 					type="text"
@@ -1111,7 +1111,7 @@ templ ajustesTokens(v ajustesView) {
 						if t.Revoked {
 							<span class="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-400">{ T(v.Lang, "ajustes.tokens.revokedBadge") }</span>
 						} else {
-							<form method="post" action={ templ.SafeURL("/ajustes/tokens/" + t.ID + "/delete") }>
+							<form method="post" action={ templ.SafeURL("/settings/tokens/" + t.ID + "/delete") }>
 								<button type="submit" class="inline-flex h-8 items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 text-[12px] font-medium text-rose-700 transition-colors hover:bg-rose-500/15 dark:text-rose-400">
 									{ T(v.Lang, "ajustes.tokens.revoke") }
 								</button>
@@ -1154,7 +1154,7 @@ templ ajustesAdmin(v ajustesView) {
 			</div>
 			// Autoactualizar: el timer semanal (domingo 03:00) lee el fichero
 			// que crea o borra este formulario. Activado por defecto.
-			<form method="post" action="/ajustes/auto-update" class="flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-3">
+			<form method="post" action="/settings/auto-update" class="flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-3">
 				if v.AutoUpdate {
 					<input type="hidden" name="enabled" value="0"/>
 				} else {
@@ -1343,7 +1343,7 @@ templ ajustesUsers(v ajustesView) {
 						</p>
 						<p class="text-xs text-faint">{ usr.RoleText }</p>
 					</div>
-					<form method="post" action={ templ.URL("/ajustes/users/" + usr.ID) } class="flex flex-wrap items-center gap-2">
+					<form method="post" action={ templ.URL("/settings/users/" + usr.ID) } class="flex flex-wrap items-center gap-2">
 						<select name="language" aria-label={ T(v.Lang, "admin.users.language") } class="h-8 rounded-lg border border-app bg-surface-2 px-2 text-xs text-app outline-none focus:border-brand">
 							for _, l := range v.Languages {
 								if l.Code == usr.Language {
@@ -1370,7 +1370,7 @@ templ ajustesUsers(v ajustesView) {
 						</button>
 					</form>
 					if !usr.IsMe {
-						<form method="post" action={ templ.URL("/ajustes/users/" + usr.ID + "/delete") } class="flex items-center gap-1.5">
+						<form method="post" action={ templ.URL("/settings/users/" + usr.ID + "/delete") } class="flex items-center gap-1.5">
 							<label class="flex cursor-pointer items-center gap-1 text-[11px] text-faint">
 								<input type="checkbox" name="confirm" required class="h-3.5 w-3.5 accent-[var(--brand)]"/>
 								{ T(v.Lang, "admin.users.delete") }
@@ -1385,7 +1385,7 @@ templ ajustesUsers(v ajustesView) {
 		}
 		<details class="rounded-lg border border-app bg-surface px-4 py-3">
 			<summary class="cursor-pointer text-[13px] font-semibold text-muted">{ T(v.Lang, "admin.users.create") }</summary>
-			<form method="post" action="/ajustes/users" class="mt-3 flex flex-col gap-3 border-t border-app pt-3">
+			<form method="post" action="/settings/users" class="mt-3 flex flex-col gap-3 border-t border-app pt-3">
 				<div class="grid gap-3 sm:grid-cols-2">
 					@ajField(T(v.Lang, "admin.users.username"), "username", "", "")
 					@ajField(T(v.Lang, "admin.users.password"), "password", "", "")
@@ -1448,7 +1448,7 @@ templ ajustesAudit(v ajustesView) {
 // estimaciones de ahorro y CO2 del histórico.
 templ ajustesPrices(v ajustesView) {
 	@ajustesSection("precios", T(v.Lang, "ajustes.sections.precios")) {
-		<form method="post" action="/ajustes/prices" class="flex flex-col gap-4">
+		<form method="post" action="/settings/prices" class="flex flex-col gap-4">
 			<div class="grid gap-4 sm:grid-cols-3">
 				@ajPriceField(v, "price_import", T(v.Lang, "ajustes.prices.buy"), v.PriceImport, "€/kWh")
 				@ajPriceField(v, "price_export", T(v.Lang, "ajustes.prices.sell"), v.PriceExport, "€/kWh")

@@ -2,7 +2,7 @@ package web
 
 import "strconv"
 
-// /inversores page (port of Inversores.tsx). Tabs are server-rendered links;
+// /inverters page (port of Inversores.tsx). Tabs are server-rendered links;
 // live texts bind to the $inv.* signals patched by /ui/stream.
 templ InversoresPage(v inversoresView) {
 	@shellLayout(v.pageProps) {
@@ -51,7 +51,7 @@ func invHistLink(v inversoresView) string {
 			key = tb.Key
 		}
 	}
-	u := v.SiteBase + "/inversores/historico"
+	u := v.SiteBase + "/inverters/history"
 	if key != "" {
 		u += "?inv=" + key
 	}
@@ -377,11 +377,11 @@ templ invCompareChart(v inversoresView, c *invCompareView) {
 			}
 			// Normalizar por kWp: enlace GET (?norm=1), igual que el resto de tabs.
 			if c.Norm {
-				<a href={ templ.URL(v.SiteBase + "/inversores?inv=compare") } data-on:click__prevent={ panelSwapClick(v.SiteBase+"/inversores?inv=compare", v.SiteBase+"/ui/inv") } aria-pressed="true" class="inline-flex h-7 items-center gap-1.5 rounded-full border border-app bg-surface-2 px-2.5 text-xs font-semibold text-app transition-colors hover:text-app">
+				<a href={ templ.URL(v.SiteBase + "/inverters?inv=compare") } data-on:click__prevent={ panelSwapClick(v.SiteBase+"/inverters?inv=compare", v.SiteBase+"/ui/inv") } aria-pressed="true" class="inline-flex h-7 items-center gap-1.5 rounded-full border border-app bg-surface-2 px-2.5 text-xs font-semibold text-app transition-colors hover:text-app">
 					{ T(v.Lang, "inversores.normalize") }
 				</a>
 			} else {
-				<a href={ templ.URL(v.SiteBase + "/inversores?inv=compare&norm=1") } data-on:click__prevent={ panelSwapClick(v.SiteBase+"/inversores?inv=compare&norm=1", v.SiteBase+"/ui/inv") } aria-pressed="false" class="inline-flex h-7 items-center gap-1.5 rounded-full border border-app px-2.5 text-xs font-medium text-faint transition-colors hover:text-muted">
+				<a href={ templ.URL(v.SiteBase + "/inverters?inv=compare&norm=1") } data-on:click__prevent={ panelSwapClick(v.SiteBase+"/inverters?inv=compare&norm=1", v.SiteBase+"/ui/inv") } aria-pressed="false" class="inline-flex h-7 items-center gap-1.5 rounded-full border border-app px-2.5 text-xs font-medium text-faint transition-colors hover:text-muted">
 					{ T(v.Lang, "inversores.normalize") }
 				</a>
 			}

@@ -8,7 +8,7 @@ package web
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-// /coche page (port of Coche.tsx from the Node overlay). Renders the $byd
+// /car page (port of Coche.tsx from the Node overlay). Renders the $byd
 // signal subtree (patched by /ui/stream); actions call the existing
 // POST /api/byd/action with $action/$value signals and $bydBusy as indicator.
 // Press-action labels stay Spanish literals (same reason as ajustes.go).

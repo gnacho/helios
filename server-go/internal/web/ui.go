@@ -66,11 +66,11 @@ type navItem struct {
 // navItems is the shared page registry; each entry becomes a route in Mount.
 var navItems = []navItem{
 	{"/", "nav.dashboard"},
-	{"/inversores", "nav.inversores"},
-	{"/bateria", "nav.bateria"},
-	{"/historico", "nav.historico"},
-	{"/cargador", "nav.cargador"},
-	{"/ajustes", "nav.ajustes"},
+	{"/inverters", "nav.inversores"},
+	{"/battery", "nav.bateria"},
+	{"/history", "nav.historico"},
+	{"/charger", "nav.cargador"},
+	{"/settings", "nav.ajustes"},
 }
 
 // pageProps carries everything a page render needs.
@@ -285,15 +285,15 @@ func (u *UI) pageHandler(path string) http.HandlerFunc {
 		switch sub {
 		case "/":
 			return u.handleHubSiteDashboard
-		case "/bateria":
+		case "/battery":
 			return u.handleHubSiteBateria
-		case "/historico":
+		case "/history":
 			return u.handleHubSiteHistorico
-		case "/inversores":
+		case "/inverters":
 			return u.handleHubSiteInversores
-		case "/inversores/historico":
+		case "/inverters/history":
 			return u.handleHubSiteInvHistorico
-		case "/cargador":
+		case "/charger":
 			return u.handleHubSiteCargador
 		}
 		return nil
@@ -301,19 +301,19 @@ func (u *UI) pageHandler(path string) http.HandlerFunc {
 	switch path {
 	case "/":
 		return u.handleDashboard
-	case "/inversores":
+	case "/inverters":
 		return u.handleInversores
-	case "/inversores/historico":
+	case "/inverters/history":
 		return u.handleInversoresHistorico
-	case "/bateria":
+	case "/battery":
 		return u.handleBateria
-	case "/historico":
+	case "/history":
 		return u.handleHistorico
-	case "/cargador":
+	case "/charger":
 		return u.handleCargador
-	case "/coche":
+	case "/car":
 		return u.handleCoche
-	case "/ajustes":
+	case "/settings":
 		return u.handleAjustes
 	case "/hub":
 		// The board was missing here, so clicking "Hub" in the menu pushed the
@@ -344,6 +344,11 @@ func fragment(html, name string) string {
 // sidebar frame, top bar) is never re-created.
 func (u *UI) handleNavPatch(w http.ResponseWriter, r *http.Request) {
 	target := r.URL.Query().Get("path")
+	// A page loaded before the English paths (#384) still navigates with the
+	// old ones.
+	if p, ok := legacyPath(target); ok {
+		target = p
+	}
 	handler := u.pageHandler(target)
 	if handler == nil {
 		http.Error(w, "ruta desconocida", http.StatusBadRequest)
@@ -403,12 +408,12 @@ func (u *UI) patchPanel(w http.ResponseWriter, r *http.Request, path, marker str
 
 // handleChgPatch swaps the active charger without reloading the page.
 func (u *UI) handleChgPatch(w http.ResponseWriter, r *http.Request) {
-	u.patchPanel(w, r, "/cargador", "chg-body", u.handleCargador)
+	u.patchPanel(w, r, "/charger", "chg-body", u.handleCargador)
 }
 
 // handleInvPatch swaps the active inverter (or the comparison) in place.
 func (u *UI) handleInvPatch(w http.ResponseWriter, r *http.Request) {
-	u.patchPanel(w, r, "/inversores", "inv-body", u.handleInversores)
+	u.patchPanel(w, r, "/inverters", "inv-body", u.handleInversores)
 }
 
 // pagerStyle places the mobile track on the i-th panel without JS: the panels
@@ -465,11 +470,11 @@ func chgPeriodSwapClick(u string) string {
 }
 
 func chgTabSwapClick(key string) string {
-	return clickTab("/cargador?tab="+url.QueryEscape(key), "@get('/ui/chg?tab="+jsQuote(key)+"')")
+	return clickTab("/charger?tab="+url.QueryEscape(key), "@get('/ui/chg?tab="+jsQuote(key)+"')")
 }
 
 func invTabSwapClick(base, key string) string {
-	return clickTab(base+"/inversores?inv="+url.QueryEscape(key), "@get('"+base+"/ui/inv?inv="+jsQuote(key)+"')")
+	return clickTab(base+"/inverters?inv="+url.QueryEscape(key), "@get('"+base+"/ui/inv?inv="+jsQuote(key)+"')")
 }
 
 func noStorePrivate(next http.Handler) http.Handler {
@@ -485,7 +490,7 @@ func hubAllowedPath(path string) bool {
 	switch {
 	case path == "/hub", strings.HasPrefix(path, "/hub/"):
 		return true
-	case path == "/ajustes", strings.HasPrefix(path, "/ajustes/"):
+	case path == "/settings", strings.HasPrefix(path, "/settings/"):
 		return true
 	case path == "/logout":
 		return true
@@ -532,6 +537,7 @@ func (u *UI) mount(r chi.Router) {
 	r.Get("/manifest.webmanifest", u.handleManifest)
 
 	r.Get("/login", u.handleLoginPage)
+	u.mountLegacySlugs(r)
 	r.Post("/login", u.handleLoginSubmit)
 	r.Post("/logout", u.handleLogout)
 	r.Post("/theme", u.handleTheme)
@@ -547,7 +553,7 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/ui/bat-charts", u.handleBatChartsPatch)
 		r.Get("/ui/inv-charts", u.handleInvChartsPatch)
 		r.Get("/ui/day-chart", u.handleDayChartPatch)
-		r.Get("/ui/historico", u.handleHistoricoPatch)
+		r.Get("/ui/history", u.handleHistoricoPatch)
 		r.Get("/ui/chg", u.handleChgPatch)
 		r.Get("/ui/inv", u.handleInvPatch)
 		r.Get("/ui/inv-historico", u.handleInvHistoryPatch)
@@ -557,15 +563,15 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/ui/nav", navLog(http.HandlerFunc(u.handleNavPatch)).ServeHTTP)
 		r.Get("/ui/municipios", u.handleMunicipios)
 
-		r.Get("/inversores", u.handleInversores)
-		r.Get("/inversores/historico", u.handleInversoresHistorico)
-		r.Get("/bateria", u.handleBateria)
-		r.Get("/historico", u.handleHistorico)
-		r.Get("/cargador", u.handleCargador)
-		r.Get("/coche", u.handleCoche)
-		r.Post("/cargador/charger-image", u.handleChargerImageUpload)
+		r.Get("/inverters", u.handleInversores)
+		r.Get("/inverters/history", u.handleInversoresHistorico)
+		r.Get("/battery", u.handleBateria)
+		r.Get("/history", u.handleHistorico)
+		r.Get("/charger", u.handleCargador)
+		r.Get("/car", u.handleCoche)
+		r.Post("/charger/charger-image", u.handleChargerImageUpload)
 		r.Post("/ui/charger/action", u.handleChargerAction)
-		r.Get("/ajustes", u.handleAjustes)
+		r.Get("/settings", u.handleAjustes)
 
 		// Hub: tablero agregado y registro de instalaciones (solo admin).
 		r.Get("/hub", u.handleHub)
@@ -582,43 +588,43 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/hub/{site}", u.handleHubSiteDashboard)
 		r.Get("/hub/{site}/stream", u.handleHubSiteStream)
 		r.Get("/hub/{site}/ui/day-chart", u.handleHubSiteDashboard)
-		r.Get("/hub/{site}/bateria", u.handleHubSiteBateria)
+		r.Get("/hub/{site}/battery", u.handleHubSiteBateria)
 		r.Get("/hub/{site}/ui/bat-charts", u.handleHubSiteBateria)
-		r.Get("/hub/{site}/historico", u.handleHubSiteHistorico)
-		r.Get("/hub/{site}/ui/historico", u.handleHubSiteHistorico)
+		r.Get("/hub/{site}/history", u.handleHubSiteHistorico)
+		r.Get("/hub/{site}/ui/history", u.handleHubSiteHistorico)
 		r.Get("/hub/{site}/ui/heat", u.handleHubSiteHeat)
 		r.Get("/hub/{site}/ui/heat-day", u.handleHubSiteHeat)
-		r.Get("/hub/{site}/inversores", u.handleHubSiteInversores)
+		r.Get("/hub/{site}/inverters", u.handleHubSiteInversores)
 		r.Get("/hub/{site}/ui/inv", u.handleHubSiteInversores)
 		r.Get("/hub/{site}/ui/inv-charts", u.handleHubSiteInversores)
-		r.Get("/hub/{site}/inversores/historico", u.handleHubSiteInvHistorico)
+		r.Get("/hub/{site}/inverters/history", u.handleHubSiteInvHistorico)
 		r.Get("/hub/{site}/ui/inv-historico", u.handleHubSiteInvHistorico)
-		r.Get("/hub/{site}/cargador", u.handleHubSiteCargador)
-		r.Get("/hub/{site}/cargador/imagen/{key}", u.handleHubSiteCargadorImagen)
+		r.Get("/hub/{site}/charger", u.handleHubSiteCargador)
+		r.Get("/hub/{site}/charger/image/{key}", u.handleHubSiteCargadorImagen)
 		r.Get("/hub/{site}/ui/charger/state", u.handleHubSiteChargerState)
 		r.Post("/hub/{site}/ui/charger/action", u.handleHubSiteChargerAction)
 
 		// Ajustes form wrappers (PRG): llaman a los mismos servicios en
 		// proceso que los endpoints JSON (ver ajustes.go).
-		r.Post("/ajustes/topology", u.handleAjustesTopology)
-		r.Post("/ajustes/prices", u.handleAjustesPrices)
-		r.Post("/ajustes/install", u.handleAjustesInstall)
-		r.Post("/ajustes/extensions", u.handleAjustesExtensions)
-		r.Post("/ajustes/push-pref", u.handleAjustesPushPref)
-		r.Post("/ajustes/auto-update", u.handleAjustesAutoUpdate)
-		r.Post("/ajustes/resumen-hora", u.handleAjustesResumenHora)
-		r.Post("/ajustes/profile", u.handleAjustesProfile)
-		r.Post("/ajustes/tokens", u.handleAjustesTokenCreate)
-		r.Post("/ajustes/tokens/{id}/delete", u.handleAjustesTokenRevoke)
-		r.Post("/ajustes/password", u.handleAjustesPassword)
-		r.Post("/ajustes/users", u.handleAjustesUserCreate)
-		r.Post("/ajustes/users/{id}", u.handleAjustesUserSave)
-		r.Post("/ajustes/users/{id}/delete", u.handleAjustesUserDelete)
+		r.Post("/settings/topology", u.handleAjustesTopology)
+		r.Post("/settings/prices", u.handleAjustesPrices)
+		r.Post("/settings/install", u.handleAjustesInstall)
+		r.Post("/settings/extensions", u.handleAjustesExtensions)
+		r.Post("/settings/push-pref", u.handleAjustesPushPref)
+		r.Post("/settings/auto-update", u.handleAjustesAutoUpdate)
+		r.Post("/settings/summary-time", u.handleAjustesResumenHora)
+		r.Post("/settings/profile", u.handleAjustesProfile)
+		r.Post("/settings/tokens", u.handleAjustesTokenCreate)
+		r.Post("/settings/tokens/{id}/delete", u.handleAjustesTokenRevoke)
+		r.Post("/settings/password", u.handleAjustesPassword)
+		r.Post("/settings/users", u.handleAjustesUserCreate)
+		r.Post("/settings/users/{id}", u.handleAjustesUserSave)
+		r.Post("/settings/users/{id}/delete", u.handleAjustesUserDelete)
 
 		for _, item := range navItems[1:] {
-			if item.Path == "/inversores" || item.Path == "/bateria" ||
-				item.Path == "/historico" || item.Path == "/cargador" ||
-				item.Path == "/ajustes" {
+			if item.Path == "/inverters" || item.Path == "/battery" ||
+				item.Path == "/history" || item.Path == "/charger" ||
+				item.Path == "/settings" {
 				continue // real handlers above
 			}
 			r.Get(item.Path, u.stubHandler(item))

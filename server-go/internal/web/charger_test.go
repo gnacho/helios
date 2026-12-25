@@ -96,7 +96,7 @@ func TestChargerAmpChipsAndPowerDisabled(t *testing.T) {
 	_, r := chargerTestUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -140,7 +140,7 @@ func TestChargerTabsAndSelection(t *testing.T) {
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
 	// Dos cargadores → segmented control visible.
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -153,7 +153,7 @@ func TestChargerTabsAndSelection(t *testing.T) {
 	}
 
 	// ?tab=c2 selecciona el segundo.
-	req2 := httptest.NewRequest("GET", "/cargador?tab=c2", nil)
+	req2 := httptest.NewRequest("GET", "/charger?tab=c2", nil)
 	req2.AddCookie(cookie)
 	rec2 := httptest.NewRecorder()
 	r.ServeHTTP(rec2, req2)
@@ -168,7 +168,7 @@ func TestChargerTabsAndSelection(t *testing.T) {
 func TestCargadorRedirectWithoutExtension(t *testing.T) {
 	_, r, _ := testUI(t) // sin ExtStore
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -294,7 +294,7 @@ func TestChargerPowerButtonBindsSignals(t *testing.T) {
 	r.NotFound(u.NotFound)
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -425,7 +425,7 @@ func TestChargerDelayDurationChips(t *testing.T) {
 	r.NotFound(u.NotFound)
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "delay-pass-1"))
-	req := httptest.NewRequest("GET", "/cargador?tab=c2", nil)
+	req := httptest.NewRequest("GET", "/charger?tab=c2", nil)
 	req.AddCookie(cookie)
 	rr := httptest.NewRecorder()
 	r.ServeHTTP(rr, req)
@@ -473,7 +473,7 @@ func TestChargerAmpChipsFilteredByRange(t *testing.T) {
 	r.NotFound(u.NotFound)
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "range-pass-1"))
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -531,7 +531,7 @@ func TestChargerAmpChipsCoverNumberRange(t *testing.T) {
 	r.NotFound(u.NotFound)
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "range-pass-2"))
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -587,7 +587,7 @@ func TestChargerAmpChipsFallBackOnWideRange(t *testing.T) {
 	r.NotFound(u.NotFound)
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "wide-pass"))
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -774,7 +774,7 @@ func TestChargerScheduleRow(t *testing.T) {
 	r.NotFound(u.NotFound)
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "sched-pass-1"))
-	req := httptest.NewRequest("GET", "/cargador?tab=main", nil)
+	req := httptest.NewRequest("GET", "/charger?tab=main", nil)
 	req.AddCookie(cookie)
 	rr := httptest.NewRecorder()
 	r.ServeHTTP(rr, req)
@@ -836,7 +836,7 @@ func TestChargerStatsUseOwnAccounting(t *testing.T) {
 	r.NotFound(u.NotFound)
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "stats-pass-1"))
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -890,7 +890,7 @@ func TestChargerWarnsStalePower(t *testing.T) {
 		r.NotFound(u.NotFound)
 
 		cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
-		req := httptest.NewRequest("GET", "/cargador", nil)
+		req := httptest.NewRequest("GET", "/charger", nil)
 		req.AddCookie(cookie)
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, req)
@@ -949,7 +949,7 @@ func TestChargerShowsDisconnected(t *testing.T) {
 	r.NotFound(u.NotFound)
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -978,7 +978,7 @@ func TestChargerWeekArrowMovesBackAWeek(t *testing.T) {
 	prevAnchor := shiftAnchor(PeriodSemana, today, -1)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest("GET", "/cargador?tab=main&period=semana&anchor="+prevAnchor.Format("2006-01-02"), nil)
+	req := httptest.NewRequest("GET", "/charger?tab=main&period=semana&anchor="+prevAnchor.Format("2006-01-02"), nil)
 	req.AddCookie(cookie)
 	r.ServeHTTP(rec, req)
 	body := rec.Body.String()
@@ -1001,7 +1001,7 @@ func TestChargerWeekHidesTodayChip(t *testing.T) {
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest("GET", "/cargador?tab=main", nil)
+	req := httptest.NewRequest("GET", "/charger?tab=main", nil)
 	req.AddCookie(cookie)
 	r.ServeHTTP(rec, req)
 
@@ -1045,7 +1045,7 @@ func TestChargerPageSurvivesWithoutHomeAssistant(t *testing.T) {
 	_, r := buildChargerUI(t, d, extStore, ext)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
