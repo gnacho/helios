@@ -1,6 +1,10 @@
 package web
 
-import "strconv"
+import (
+	"strconv"
+
+	"helios-server/internal/hub"
+)
 
 // /hub: aggregated board. One card per installation, painted from what each
 // installation reports. No persistence: a restart empties the board.
@@ -8,8 +12,7 @@ templ HubPage(v hubView) {
 	@shellLayout(v.pageProps) {
 		<div class="w-full space-y-4">
 			// Sin cabecera propia: el desplegable de la barra superior ya dice
-			// "Resumen global" y las instalaciones se gestionan desde el menú
-			// del usuario.
+			// "Resumen global" y las instalaciones se gestionan desde Ajustes.
 			if v.Error != "" {
 				<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">{ v.Error }</p>
 			}
@@ -34,20 +37,12 @@ templ HubPage(v hubView) {
 				// Una instalación por fila y a todo lo ancho: en una rejilla de
 				// tres columnas la tarjeta se queda sin sitio para la gráfica y
 				// obliga a comparar sitios en diagonal.
+				@hubGlobal(v.Lang, buildHubGlobal(v))
 				<div class="grid grid-cols-1 gap-4" data-signals={ hubBoardSignals() }>
 					for _, c := range v.Cards {
 						@hubCard(c, v.Lang)
 					}
 				</div>
-				<section class="helios-card p-4 sm:p-5">
-					<h2 class="text-sm font-semibold text-app">{ T(v.Lang, "hub.totals") }</h2>
-					<div class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
-						@hubMetric(v.Lang, "hub.production", todayTotal(v.Lang, v.HasToday, v.Totals.ProductionKwh), "text-emerald-700 dark:text-emerald-400")
-						@hubMetric(v.Lang, "hub.consumption", todayTotal(v.Lang, v.HasToday, v.Totals.ConsumptionKwh), "text-brand-ink")
-						@hubMetric(v.Lang, "hub.days7", fmtWindowEnergy(v.Lang, v.TotalsD7), "text-muted")
-						@hubMetric(v.Lang, "hub.days30", fmtWindowEnergy(v.Lang, v.TotalsD30), "text-muted")
-					</div>
-				</section>
 			}
 		</div>
 	}
@@ -448,4 +443,101 @@ func siteColor(c string) string {
 		return "var(--brand)"
 	}
 	return c
+}
+
+// hubGlobal is the Global summary card (#382), on top of the board: live
+// power, today's energy with the ratios worked out from the sums, the grid,
+// the 7 and 30 day production and how today's production splits by site.
+templ hubGlobal(lang string, g hubGlobalView) {
+	<section class="helios-card p-4 sm:p-5">
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<h2 class="text-base font-semibold text-app">{ T(lang, "hub.totals") }</h2>
+			<span class={ "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold", templ.KV("bg-emerald-500/12 text-emerald-700 dark:text-emerald-400", g.Online == g.Total), templ.KV("bg-amber-500/12 text-amber-700 dark:text-amber-400", g.Online != g.Total) }>
+				<span class={ "h-1.5 w-1.5 rounded-full", templ.KV("bg-emerald-500", g.Online == g.Total), templ.KV("bg-amber-500", g.Online != g.Total) }></span>
+				{ T(lang, "hub.globalOnline", map[string]string{"n": strconv.Itoa(g.Online), "total": strconv.Itoa(g.Total)}) }
+			</span>
+		</div>
+		<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+			if g.LiveN > 0 {
+				@hubGlobalTile(T(lang, "hub.now"), fmtKwVal(lang, g.LiveProdKw), "kW", "text-amber-600 dark:text-amber-400", liveConsSub(lang, g))
+			} else {
+				@hubGlobalTile(T(lang, "hub.now"), "-", "", "text-faint", "")
+			}
+			if g.HasToday {
+				@hubGlobalTile(T(lang, "hub.production"), fmtEnergy(lang, g.ProdKwh), "kWh", "text-emerald-700 dark:text-emerald-400", pctSub(lang, "hub.autoconsumo", g.Autoconsumo))
+				@hubGlobalTile(T(lang, "hub.consumption"), fmtEnergy(lang, g.ConsKwh), "kWh", "text-brand-ink", pctSub(lang, "hub.autosuficiencia", g.Autosuf))
+				@hubGlobalTile(T(lang, "hub.grid"), fmtEnergy(lang, g.ImportKwh), "kWh", "text-app", T(lang, "hub.export")+" "+fmtEnergy(lang, g.ExportKwh)+" kWh")
+			} else {
+				@hubGlobalTile(T(lang, "hub.production"), "-", "", "text-faint", "")
+				@hubGlobalTile(T(lang, "hub.consumption"), "-", "", "text-faint", "")
+				@hubGlobalTile(T(lang, "hub.grid"), "-", "", "text-faint", "")
+			}
+			@hubGlobalTile(T(lang, "hub.days7"), fmtWindowEnergy(lang, g.D7), windowUnit(g.D7), "text-app", windowConsSub(lang, g.D7))
+			@hubGlobalTile(T(lang, "hub.days30"), fmtWindowEnergy(lang, g.D30), windowUnit(g.D30), "text-app", windowConsSub(lang, g.D30))
+		</div>
+		if len(g.Shares) > 1 {
+			<div class="mt-4">
+				<p class="text-[11px] uppercase tracking-wide text-faint">{ T(lang, "hub.share") }</p>
+				<div class="mt-1.5 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-surface-2">
+					for _, s := range g.Shares {
+						<span class="h-full" style={ s.Style() } title={ s.Name }></span>
+					}
+				</div>
+				<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+					for _, s := range g.Shares {
+						<span class="inline-flex items-center gap-1.5 text-xs text-muted">
+							<span class="h-2 w-2 rounded-full" style={ s.Dot() }></span>
+							<span class="font-medium text-app">{ s.Name }</span>
+							<span class="tabular-nums">{ fmtEnergy(lang, s.Kwh) } kWh · { fmtPct(lang, s.Pct) } %</span>
+						</span>
+					}
+				</div>
+			</div>
+		}
+	</section>
+}
+
+templ hubGlobalTile(label, value, unit, cls, sub string) {
+	<div class="rounded-xl bg-surface-2/50 px-3 py-2.5">
+		<p class="text-[11px] uppercase tracking-wide text-faint">{ label }</p>
+		<p class={ "text-xl font-semibold tabular-nums leading-tight", cls }>
+			{ value }
+			if unit != "" {
+				<span class="text-xs font-normal text-faint">{ unit }</span>
+			}
+		</p>
+		if sub != "" {
+			<p class="truncate text-[11px] text-muted">{ sub }</p>
+		} else {
+			<p class="text-[11px] text-transparent" aria-hidden="true">.</p>
+		}
+	</div>
+}
+
+func liveConsSub(lang string, g hubGlobalView) string {
+	if !g.LiveConsKnown {
+		return ""
+	}
+	return T(lang, "hub.consumption") + " " + fmtKwVal(lang, g.LiveConsKw) + " kW"
+}
+
+func pctSub(lang, key, pct string) string {
+	if pct == "" {
+		return ""
+	}
+	return T(lang, key) + " " + pct + " %"
+}
+
+func windowUnit(w hub.Window) string {
+	if w.DaysWithData == 0 {
+		return ""
+	}
+	return "kWh"
+}
+
+func windowConsSub(lang string, w hub.Window) string {
+	if w.DaysWithData == 0 {
+		return ""
+	}
+	return T(lang, "hub.consumption") + " " + fmtEnergy(lang, w.ConsumptionKwh) + " kWh"
 }

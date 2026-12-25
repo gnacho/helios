@@ -853,7 +853,7 @@
     "stateOk": "En línea",
     "stateStale": "Datos antiguos",
     "stateOffline": "Sin conexión",
-    "totals": "Total de las instalaciones que responden",
+    "totals": "Resumen global",
     "missing": "{{n}} sin responder",
     "sitesTitle": "Instalaciones del hub",
     "sitesSubtitle": "Cada instalación es independiente: su URL, su usuario y su base de datos.",
@@ -920,7 +920,12 @@
     "siteAgoNow": "hace menos de un minuto",
     "siteAgoMin": "hace {{n}} min",
     "siteAgoHour": "hace {{n}} h",
-    "siteAgoDay": "hace {{n}} días"
+    "siteAgoDay": "hace {{n}} días",
+    "globalOnline": "{{n}} de {{total}} en línea",
+    "now": "Ahora",
+    "autosuficiencia": "Autosuficiencia",
+    "export": "Vertido",
+    "share": "Producción de hoy por instalación"
   },
   "invhistorico": {
     "title": "Histórico por inversor",
