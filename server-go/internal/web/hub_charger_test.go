@@ -97,7 +97,7 @@ func hubPostJSON(t *testing.T, r *chi.Mux, cookie *http.Cookie, path, body strin
 func TestHubSiteCargadorControlsForAdmin(t *testing.T) {
 	r := hubControlSetup(t, &controlSite{})
 	admin := doLoginAs(t, r, "nacho", "password1")
-	body := html.UnescapeString(ajustesGetPath(t, r, admin, "/hub/montesol/cargador").Body.String())
+	body := html.UnescapeString(ajustesGetPath(t, r, admin, "/hub/montesol/charger").Body.String())
 	for _, want := range []string{
 		"@post('/hub/montesol/ui/charger/action')",
 		"$action = 'amp'",
@@ -116,7 +116,7 @@ func TestHubSiteCargadorControlsForAdmin(t *testing.T) {
 	}
 
 	user := doLoginAs(t, r, "pepe", "password2")
-	if body := ajustesGetPath(t, r, user, "/hub/montesol/cargador").Body.String(); strings.Contains(body, "charger/action") {
+	if body := ajustesGetPath(t, r, user, "/hub/montesol/charger").Body.String(); strings.Contains(body, "charger/action") {
 		t.Fatal("un usuario sin rol admin no debe ver los controles")
 	}
 }

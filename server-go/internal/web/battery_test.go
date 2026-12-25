@@ -206,7 +206,7 @@ func TestBuildBatStatsNoFabricatedValues(t *testing.T) {
 	for _, s := range stats {
 		switch s.Value {
 		case "312", "98 %", "28 °C", "~3 h":
-			t.Fatalf("valor fabricado en /bateria: %q", s.Value)
+			t.Fatalf("valor fabricado en /battery: %q", s.Value)
 		}
 	}
 	if stats[0].Label != "Cargada hoy" || stats[1].Label != "Descargada hoy" {
@@ -330,7 +330,7 @@ func TestBateriaPageShowsConfiguredEntityValues(t *testing.T) {
 	}}
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
-	req := httptest.NewRequest("GET", "/bateria", nil)
+	req := httptest.NewRequest("GET", "/battery", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -340,7 +340,7 @@ func TestBateriaPageShowsConfiguredEntityValues(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{"Ciclos", "412", "Salud", "97 %", "Temperatura", "26,5 °C"} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("falta %q en /bateria con entidades configuradas", want)
+			t.Fatalf("falta %q en /battery con entidades configuradas", want)
 		}
 	}
 	if strings.Contains(body, "~3 h") {
@@ -348,11 +348,11 @@ func TestBateriaPageShowsConfiguredEntityValues(t *testing.T) {
 	}
 	// Evidencia legible del caso contrario: las tarjetas renderizadas.
 	cards := extractBatStatCards(body)
-	t.Logf("tarjetas de /bateria con entidades configuradas: %v", cards)
+	t.Logf("tarjetas de /battery con entidades configuradas: %v", cards)
 }
 
 // extractBatStatCards extrae las parejas etiqueta=valor de la tarjeta hero de
-// /bateria (misma extracción que la verificación runtime sobre la base real).
+// /battery (misma extracción que la verificación runtime sobre la base real).
 func extractBatStatCards(html string) []string {
 	re := regexp.MustCompile(`text-muted">([^<]+)</span>\s*<span class="ml-auto[^"]*"[^>]*>([^<]+)</span>`)
 	seen := map[string]bool{}

@@ -198,7 +198,7 @@ func TestChargerImageUploadRejectsBomb(t *testing.T) {
 	fw.Write(craftPNGHeader(30000, 30000))
 	mw.Close()
 
-	req := httptest.NewRequest("POST", "/cargador/charger-image", &body)
+	req := httptest.NewRequest("POST", "/charger/charger-image", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
@@ -229,7 +229,7 @@ func TestChargerImageUploadSavesNormal(t *testing.T) {
 	fw.Write(img.Bytes())
 	mw.Close()
 
-	req := httptest.NewRequest("POST", "/cargador/charger-image", &body)
+	req := httptest.NewRequest("POST", "/charger/charger-image", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()

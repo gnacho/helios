@@ -13,7 +13,7 @@ import (
 	"helios-server/internal/solar"
 )
 
-// /inversores page (port of app/src/pages/Inversores.tsx with the
+// /inverters page (port of app/src/pages/Inversores.tsx with the
 // InverterHeroCard, InverterDayChart, CompareChart, Last14Chart and the share
 // donut/bar). Tabs are plain links (?inv=key|compare); the mobile swipe
 // carousel and the interactive toggles are not ported.
@@ -208,7 +208,7 @@ type invSingleView struct {
 func (u *UI) handleInversores(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
-	p := u.baseProps(r, userID, "/inversores", "")
+	p := u.baseProps(r, userID, "/inverters", "")
 	p.Title = T(lang, "nav.inversores")
 
 	pal := newPalette()
@@ -282,7 +282,7 @@ func buildInversoresView(lang string, p pageProps, pal Palette, m dashboardModel
 		}
 		v.Tabs = append(v.Tabs, invTabView{
 			Key: k, Label: label, Color: color, Active: k == active, IsCompare: isCompare,
-			Href:  base + "/inversores?inv=" + url.QueryEscape(k),
+			Href:  base + "/inverters?inv=" + url.QueryEscape(k),
 			Click: invTabSwapClick(base, k),
 		})
 	}

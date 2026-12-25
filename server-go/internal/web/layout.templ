@@ -121,15 +121,15 @@ func navEntriesFor(chargerOn, bydOn, hubOn, hubOnly bool) []navEntry {
 	}
 	items := []navEntry{
 		{Path: "/", Key: "nav.dashboard", IconKey: "activity"},
-		{Path: "/inversores", Key: "nav.inversores", IconKey: "zap"},
-		{Path: "/bateria", Key: "nav.bateria", IconKey: "battery"},
-		{Path: "/historico", Key: "nav.historico", IconKey: "chart"},
+		{Path: "/inverters", Key: "nav.inversores", IconKey: "zap"},
+		{Path: "/battery", Key: "nav.bateria", IconKey: "battery"},
+		{Path: "/history", Key: "nav.historico", IconKey: "chart"},
 	}
 	if chargerOn {
-		items = append(items, navEntry{Path: "/cargador", Key: "nav.cargador", IconKey: "car"})
+		items = append(items, navEntry{Path: "/charger", Key: "nav.cargador", IconKey: "car"})
 	}
 	if bydOn {
-		items = append(items, navEntry{Path: "/coche", Key: "nav.coche", IconKey: "carSide"})
+		items = append(items, navEntry{Path: "/car", Key: "nav.coche", IconKey: "carSide"})
 	}
 	if hubOn {
 		items = append(items, navEntry{Path: "/hub", Key: "nav.hub", IconKey: "grid"})
@@ -196,14 +196,14 @@ func navEntriesForProps(p pageProps) []navEntry {
 	}
 	items := []navEntry{
 		{Path: p.SiteBase, Key: "nav.dashboard", IconKey: "activity", Exact: true},
-		{Path: p.SiteBase + "/inversores", Key: "nav.inversores", IconKey: "zap"},
-		{Path: p.SiteBase + "/bateria", Key: "nav.bateria", IconKey: "battery"},
-		{Path: p.SiteBase + "/historico", Key: "nav.historico", IconKey: "chart"},
+		{Path: p.SiteBase + "/inverters", Key: "nav.inversores", IconKey: "zap"},
+		{Path: p.SiteBase + "/battery", Key: "nav.bateria", IconKey: "battery"},
+		{Path: p.SiteBase + "/history", Key: "nav.historico", IconKey: "chart"},
 	}
 	// The charger entry only belongs when that installation has one: pointing
 	// at a page that cannot render would be a dead link in the menu.
 	if p.SiteCharger {
-		items = append(items, navEntry{Path: p.SiteBase + "/cargador", Key: "nav.cargador", IconKey: "car"})
+		items = append(items, navEntry{Path: p.SiteBase + "/charger", Key: "nav.cargador", IconKey: "car"})
 	}
 	// No way back to the board here: the site switcher in the top bar opens
 	// with "Global summary", and a second route to it only crowded the menu.
@@ -322,7 +322,7 @@ templ sidebar(p pageProps, collapsed bool) {
 					if hubSettingsInMenu(p) {
 						<span class="flex-1"></span>
 					} else {
-					<a href="/ajustes" data-on:click__prevent={ navPatchExpr("/ajustes") } class={ "flex h-9 flex-1 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors", templ.KV("bg-brand/15 text-brand-ink", navIsActive(p.Path, "/ajustes")), templ.KV("bg-brand/8 text-brand-ink hover:bg-brand/15", !navIsActive(p.Path, "/ajustes")) }>
+					<a href="/settings" data-on:click__prevent={ navPatchExpr("/settings") } class={ "flex h-9 flex-1 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors", templ.KV("bg-brand/15 text-brand-ink", navIsActive(p.Path, "/settings")), templ.KV("bg-brand/8 text-brand-ink hover:bg-brand/15", !navIsActive(p.Path, "/settings")) }>
 						@iconSettings("h-[18px] w-[18px]")
 						{ T(p.Lang, "nav.ajustes") }
 					</a>
@@ -355,7 +355,7 @@ templ iconNavLink(p pageProps, item navEntry) {
 }
 
 templ settingsIconLink(p pageProps, activeClass string, idleClass string) {
-	<a href="/ajustes" data-on:click__prevent={ navPatchExpr("/ajustes") } aria-label={ T(p.Lang, "nav.ajustes") } class={ "flex h-9 w-9 items-center justify-center rounded-lg transition-colors", templ.KV(activeClass, navIsActive(p.Path, "/ajustes")), templ.KV(idleClass, !navIsActive(p.Path, "/ajustes")) }>
+	<a href="/settings" data-on:click__prevent={ navPatchExpr("/settings") } aria-label={ T(p.Lang, "nav.ajustes") } class={ "flex h-9 w-9 items-center justify-center rounded-lg transition-colors", templ.KV(activeClass, navIsActive(p.Path, "/settings")), templ.KV(idleClass, !navIsActive(p.Path, "/settings")) }>
 		@iconSettings("h-4 w-4")
 	</a>
 }
@@ -608,7 +608,7 @@ templ hubUserMenu(p pageProps) {
 					{ T(p.Lang, "hub.manage") }
 				</a>
 			}
-			<a href="/ajustes" class="flex items-center gap-2 px-3 py-2 text-[13px] text-app transition-colors hover:bg-app">
+			<a href="/settings" class="flex items-center gap-2 px-3 py-2 text-[13px] text-app transition-colors hover:bg-app">
 				@iconSettings("h-4 w-4 shrink-0 text-muted")
 				{ T(p.Lang, "hub.settingsTitle") }
 			</a>
@@ -623,7 +623,7 @@ templ hubUserMenu(p pageProps) {
 }
 
 templ userChipLink(p pageProps) {
-	<a href="/ajustes" data-on:click__prevent={ navPatchExpr("/ajustes") } aria-label={ T(p.Lang, "nav.ajustes") } title={ T(p.Lang, "nav.ajustes") } class="flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-2.5 transition-colors hover:text-app">
+	<a href="/settings" data-on:click__prevent={ navPatchExpr("/settings") } aria-label={ T(p.Lang, "nav.ajustes") } title={ T(p.Lang, "nav.ajustes") } class="flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-2.5 transition-colors hover:text-app">
 		<span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand/12 text-brand-ink">
 			@iconUser("h-3.5 w-3.5")
 		</span>
@@ -657,7 +657,7 @@ func navLabel(p pageProps, key string) string {
 
 func titleKeyFor(path string) string {
 	// Inside a hub detail view the heading is the page of the installation,
-	// not the word "Hub": /hub/casa/historico is a histórico, and leaving it
+	// not the word "Hub": /hub/casa/history is a histórico, and leaving it
 	// as "Hub" made every page of every installation look like the board.
 	if key, sub := splitSitePath(path); key != "" && key != "sites" {
 		if sub == "" || sub == "/" {
@@ -668,17 +668,17 @@ func titleKeyFor(path string) string {
 	switch {
 	case path == "/":
 		return "nav.dashboard"
-	case strings.HasPrefix(path, "/inversores"):
+	case strings.HasPrefix(path, "/inverters"):
 		return "nav.inversores"
-	case strings.HasPrefix(path, "/bateria"):
+	case strings.HasPrefix(path, "/battery"):
 		return "nav.bateria"
-	case strings.HasPrefix(path, "/historico"):
+	case strings.HasPrefix(path, "/history"):
 		return "nav.historico"
-	case strings.HasPrefix(path, "/cargador"):
+	case strings.HasPrefix(path, "/charger"):
 		return "nav.cargador"
 	case strings.HasPrefix(path, "/hub"):
 		return "nav.hub"
-	case strings.HasPrefix(path, "/ajustes"):
+	case strings.HasPrefix(path, "/settings"):
 		return "nav.ajustes"
 	}
 	return "nav.dashboard"

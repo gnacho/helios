@@ -110,7 +110,7 @@ func siteKey(t hub.Target) string {
 	return t.ID
 }
 
-// splitSitePath cuts "/hub/montesol/bateria" into the installation key and the
+// splitSitePath cuts "/hub/montesol/battery" into the installation key and the
 // page below it. The key is taken from the path and not from the chi parameter
 // on purpose: the Datastar menu re-renders a page through /ui/nav, which clones
 // the request with the target path but without that site's route parameters.
@@ -426,7 +426,7 @@ func (u *UI) siteSwitch(current hub.Target, sub string) []siteSwitchItem {
 	return out
 }
 
-// handleHubSiteBateria serves GET /hub/{site}/bateria.
+// handleHubSiteBateria serves GET /hub/{site}/battery.
 func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
@@ -462,13 +462,13 @@ func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
 		u.renderHubSiteError(w, r, lang, t, err)
 		return
 	}
-	p := u.siteProps(r, userID, t, "/bateria")
+	p := u.siteProps(r, userID, t, "/battery")
 	p.Title = T(lang, "nav.bateria") + " · " + t.Name
 	v := buildBateriaView(lang, p, pal, m, hist)
 	_ = BateriaPage(v).Render(r.Context(), w)
 }
 
-// handleHubSiteInversores serves GET /hub/{site}/inversores and the two
+// handleHubSiteInversores serves GET /hub/{site}/inverters and the two
 // fragments the page refreshes itself with: the tab swap (/ui/inv) and the day
 // curves (/ui/inv-charts).
 func (u *UI) handleHubSiteInversores(w http.ResponseWriter, r *http.Request) {
@@ -485,7 +485,7 @@ func (u *UI) handleHubSiteInversores(w http.ResponseWriter, r *http.Request) {
 	// The tab swap re-renders the whole page and keeps its inv-body region,
 	// exactly like the installation does with /ui/inv.
 	if sub == "/ui/inv" {
-		u.patchPanel(w, r, "/hub/"+siteKey(t)+"/inversores", "inv-body", u.handleHubSiteInversores)
+		u.patchPanel(w, r, "/hub/"+siteKey(t)+"/inverters", "inv-body", u.handleHubSiteInversores)
 		return
 	}
 
@@ -515,7 +515,7 @@ func (u *UI) handleHubSiteInversores(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p := u.siteProps(r, userID, t, "/inversores")
+	p := u.siteProps(r, userID, t, "/inverters")
 	p.Title = T(lang, "nav.inversores") + " · " + t.Name
 	v := buildInversoresView(lang, p, pal, m, hist, r.URL.Query())
 	_ = InversoresPage(v).Render(r.Context(), w)
@@ -553,7 +553,7 @@ func (u *UI) handleHubSiteInvHistorico(w http.ResponseWriter, r *http.Request) {
 		// SeriesCache stays nil on purpose: see invHistSource.
 	}
 
-	p := u.siteProps(r, userID, t, "/inversores")
+	p := u.siteProps(r, userID, t, "/inverters")
 	p.Title = T(lang, "invhistorico.title") + " · " + t.Name
 	v := buildInvHistory(lang, p, newPalette(), r.URL.Query(), src)
 
@@ -565,7 +565,7 @@ func (u *UI) handleHubSiteInvHistorico(w http.ResponseWriter, r *http.Request) {
 	_ = InvHistoryPage(v).Render(r.Context(), w)
 }
 
-// handleHubSiteCargador serves GET /hub/{site}/cargador: the charger of an
+// handleHubSiteCargador serves GET /hub/{site}/charger: the charger of an
 // installation. The state, the day curve and the history come from the
 // installation's own API. A hub admin also gets the controls, which post to
 // handleHubSiteChargerAction; everyone else sees the read-only page.
@@ -630,7 +630,7 @@ func (u *UI) handleHubSiteCargador(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p := u.siteProps(r, userID, t, "/cargador")
+	p := u.siteProps(r, userID, t, "/charger")
 	p.Title = T(lang, "nav.cargador") + " · " + t.Name
 	_, _, isAdmin := u.currentUserActor(r)
 	v := buildChargerReadOnly(lang, p, newPalette(), today, "/hub/"+siteKey(t), charger, state.Chargers, day, chgHist, solarHis, r.URL.Query())
@@ -869,7 +869,7 @@ func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time
 	// from the installation itself: the hub route forwards to the origin.
 	if live.HasImage {
 		sv.HasImage = true
-		sv.ImageURL = base + "/cargador/imagen/" + live.Key
+		sv.ImageURL = base + "/charger/image/" + live.Key
 	}
 
 	// The three figures beside the curve: current power, today's energy and
@@ -915,7 +915,7 @@ func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time
 	return v
 }
 
-// handleHubSiteCargadorImagen serves GET /hub/{site}/cargador/imagen/{key}: the
+// handleHubSiteCargadorImagen serves GET /hub/{site}/charger/image/{key}: the
 // charger picture of a remote installation, streamed from that installation's
 // own image endpoint. It is a passthrough: Content-Type, ETag and Cache-Control
 // come from the origin, a matching If-None-Match is answered 304 by the origin
@@ -972,7 +972,7 @@ func (u *UI) handleHubSiteCargadorImagen(w http.ResponseWriter, r *http.Request)
 	}
 }
 
-// handleHubSiteHistorico serves GET /hub/{site}/historico. The period
+// handleHubSiteHistorico serves GET /hub/{site}/history. The period
 // navigation of the page is answered by the same handler, since it is a plain
 // query string.
 func (u *UI) handleHubSiteHistorico(w http.ResponseWriter, r *http.Request) {
@@ -990,13 +990,13 @@ func (u *UI) handleHubSiteHistorico(w http.ResponseWriter, r *http.Request) {
 		u.renderHubSiteError(w, r, lang, t, err)
 		return
 	}
-	p := u.siteProps(r, userID, t, "/historico")
+	p := u.siteProps(r, userID, t, "/history")
 	p.Title = T(lang, "nav.historico") + " · " + t.Name
 
 	v := buildHistorico(lang, p, newPalette(), histQueryFrom(r, startOfDay(time.Now())), src)
-	// /hub/{site}/ui/historico is the in-place period swap, the same split the
-	// installation makes between its page and /ui/historico.
-	if sub == "/ui/historico" {
+	// /hub/{site}/ui/history is the in-place period swap, the same split the
+	// installation makes between its page and /ui/history.
+	if sub == "/ui/history" {
 		gen := datastar.NewSSE(w, r)
 		_ = gen.PatchElementTempl(historicoBody(v), datastar.WithSelectorID("hist-body"), datastar.WithModeOuter())
 		return
@@ -1085,7 +1085,7 @@ func (u *UI) handleHubSiteHeat(w http.ResponseWriter, r *http.Request) {
 	r2 := r.Clone(r.Context())
 	r2.URL.RawQuery = q.Encode()
 
-	p := u.siteProps(r, userID, t, "/historico")
+	p := u.siteProps(r, userID, t, "/history")
 	v := buildHistorico(lang, p, newPalette(), histQueryFrom(r2, startOfDay(time.Now())), src)
 	gen := datastar.NewSSE(w, r)
 	_ = gen.PatchElementTempl(historicoHeatCard(v), datastar.WithSelectorID("heat-slot"), datastar.WithModeInner())

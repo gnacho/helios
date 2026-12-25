@@ -10,7 +10,7 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "strconv"
 
-// /bateria page (port of Bateria.tsx + SocHeroGauge, SocDayChart,
+// /battery page (port of Bateria.tsx + SocHeroGauge, SocDayChart,
 // BatteryPowerChart and the energy-source donut). Static render; live texts
 // bind to the $live.* signals patched by /ui/stream.
 func BateriaPage(v bateriaView) templ.Component {

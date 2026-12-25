@@ -105,7 +105,7 @@ func BuildDayChart(lang string, points []solar.DayPoint, nowMin int, invKeys []s
 func buildDayChartIn(g chartGeom, lang string, points []solar.DayPoint, nowMin int, invKeys []string, invNames map[string]string) DayChartModel {
 	m := DayChartModel{Lang: lang, Now: roundStep(nowMin), W: g.W, H: g.H}
 
-	// yMax: max de producción/consumo/inversores +0.3, ceil. El dominio se
+	// yMax: max de producción/consumo/inverters +0.3, ceil. El dominio se
 	// adapta al pico del día con un suelo de 1 kW para que un día casi plano
 	// siga teniendo un eje legible.
 	maxV := 0.5

@@ -13,7 +13,7 @@ import (
 	"strconv"
 )
 
-// /historico page (port of Historico.tsx + PeriodSelector + HistoryChart +
+// /history page (port of Historico.tsx + PeriodSelector + HistoryChart +
 // YearHeatmap). Navigation is via links (?period=&anchor=); charts are
 // server-side SVG; every bar and heatmap cell is a link (drill-down).
 func HistoricoPage(v historicoView) templ.Component {
@@ -63,7 +63,7 @@ func HistoricoPage(v historicoView) templ.Component {
 	})
 }
 
-// historicoBody is the patchable region: /ui/historico replaces it in place
+// historicoBody is the patchable region: /ui/history replaces it in place
 // (no reload) and the slide direction comes from the previous period.
 func historicoBody(v historicoView) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {

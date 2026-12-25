@@ -12,7 +12,7 @@ const (
 )
 
 func bodyLimitForPath(path string) int64 {
-	if path == "/cargador/charger-image" || strings.HasPrefix(path, "/api/charger/image/") {
+	if path == "/charger/charger-image" || strings.HasPrefix(path, "/api/charger/image/") {
 		return imageRequestBodyLimit
 	}
 	return defaultRequestBodyLimit

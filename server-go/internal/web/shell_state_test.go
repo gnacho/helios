@@ -34,7 +34,7 @@ func TestSidebarTogglePatchesInPlace(t *testing.T) {
 	_ = u
 	cookie := doLoginAs(t, r, "nacho", "password1")
 
-	rec := shellPost(t, r, cookie, "/sidebar?next=%2Fhistorico")
+	rec := shellPost(t, r, cookie, "/sidebar?next=%2Fhistory")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d (un redirect recargaría la página)", rec.Code)
 	}
@@ -71,7 +71,7 @@ func TestSidebarToggleStillRedirectsWithoutJS(t *testing.T) {
 	_, r, _ := testUI(t)
 	cookie := doLoginAs(t, r, "nacho", "password1")
 
-	req := httptest.NewRequest("POST", "/sidebar", strings.NewReader("next=%2Fhistorico"))
+	req := httptest.NewRequest("POST", "/sidebar", strings.NewReader("next=%2Fhistory"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
@@ -80,7 +80,7 @@ func TestSidebarToggleStillRedirectsWithoutJS(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, esperado 303", rec.Code)
 	}
-	if loc := rec.Header().Get("Location"); loc != "/historico" {
+	if loc := rec.Header().Get("Location"); loc != "/history" {
 		t.Fatalf("location = %q", loc)
 	}
 }
@@ -255,7 +255,7 @@ func TestSidebarToggleReadsNextFromTheQuery(t *testing.T) {
 	_, r, _ := testUI(t)
 	cookie := doLoginAs(t, r, "nacho", "password1")
 
-	rec := shellPost(t, r, cookie, "/sidebar?next=%2Fhistorico")
+	rec := shellPost(t, r, cookie, "/sidebar?next=%2Fhistory")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, esperado 200", rec.Code)
 	}
@@ -264,7 +264,7 @@ func TestSidebarToggleReadsNextFromTheQuery(t *testing.T) {
 	// text-muted con hover. El marcador tiene que ser text-brand-ink: buscar
 	// bg-surface-2 a secas también casa con el "hover:bg-surface-2/50" de las
 	// inactivas y la comprobación pasaría siempre.
-	if a := navAnchor(t, body, "/historico"); !strings.Contains(a, "text-brand-ink") {
+	if a := navAnchor(t, body, "/history"); !strings.Contains(a, "text-brand-ink") {
 		t.Errorf("histórico debería quedar activo tras plegar estando en él: %s", a)
 	}
 	if a := navAnchor(t, body, "/"); strings.Contains(a, "text-brand-ink") {
@@ -272,7 +272,7 @@ func TestSidebarToggleReadsNextFromTheQuery(t *testing.T) {
 	}
 	// Y lo peor: el patch toca #page, así que con next vacío plegar el menú
 	// cambiaba la página por el panel sin mover la URL.
-	if head, want := patchRegion(t, body, "page-head"), T("es", titleKeyFor("/historico")); !strings.Contains(head, want) {
+	if head, want := patchRegion(t, body, "page-head"), T("es", titleKeyFor("/history")); !strings.Contains(head, want) {
 		t.Errorf("el patch ha cambiado la página: la cabecera no dice %q: %s", want, firstBytes(head))
 	}
 }

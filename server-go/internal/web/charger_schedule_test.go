@@ -100,7 +100,7 @@ func TestChargerChipAndScheduleBindings(t *testing.T) {
 	r.NotFound(u.NotFound)
 
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
-	req := httptest.NewRequest("GET", "/cargador", nil)
+	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)

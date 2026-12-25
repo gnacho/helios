@@ -220,7 +220,7 @@ func TestHistoricoPageEmpty(t *testing.T) {
 	_, r, _ := testUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/historico", nil)
+	req := httptest.NewRequest("GET", "/history", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -239,7 +239,7 @@ func TestHistoricoPageWithData(t *testing.T) {
 	_, r := historicoTestUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/historico", nil)
+	req := httptest.NewRequest("GET", "/history", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -264,11 +264,11 @@ func TestHistoricoPageWithData(t *testing.T) {
 				}
 				continue
 			}
-			t.Fatalf("falta %q en /historico con datos", want)
+			t.Fatalf("falta %q en /history con datos", want)
 		}
 	}
-	// Los enlaces de navegación apuntan a /historico con period/anchor.
-	if !strings.Contains(body, "/historico?period=semana&amp;anchor=") {
+	// Los enlaces de navegación apuntan a /history con period/anchor.
+	if !strings.Contains(body, "/history?period=semana&amp;anchor=") {
 		t.Fatal("faltan los links del navegador de periodo")
 	}
 }
@@ -277,7 +277,7 @@ func TestHistoricoYearHeatmap(t *testing.T) {
 	_, r := historicoTestUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/historico?period=ano", nil)
+	req := httptest.NewRequest("GET", "/history?period=ano", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -291,7 +291,7 @@ func TestHistoricoYearHeatmap(t *testing.T) {
 		}
 	}
 	// Las celdas son enlaces de drill-down al día.
-	if !strings.Contains(body, "/historico?period=dia&amp;anchor=") {
+	if !strings.Contains(body, "/history?period=dia&amp;anchor=") {
 		t.Fatal("las celdas del heatmap deberían enlazar al día")
 	}
 }
@@ -301,7 +301,7 @@ func TestHistoricoDayCurves(t *testing.T) {
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
 	yesterday := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	req := httptest.NewRequest("GET", "/historico?period=dia&anchor="+yesterday, nil)
+	req := httptest.NewRequest("GET", "/history?period=dia&anchor="+yesterday, nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -394,7 +394,7 @@ func TestNavPatchRendersFragments(t *testing.T) {
 	_, router := buildChargerUI(t, d, extensions.NewStore(), extensions.New(extensions.NewStore(), d, nil))
 	cookie := sessionCookie(t, doLogin(t, router, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/ui/nav?path=%2Fajustes", nil)
+	req := httptest.NewRequest("GET", "/ui/nav?path=%2Fsettings", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

@@ -18,7 +18,7 @@ import (
 
 // Per-inverter history: the whole daily table (daily.inverters_kwh, with the
 // legacy solis/fox columns as fallback) rendered with the same card language
-// and period selector as /historico. /historico answers "how much did the
+// and period selector as /history. /history answers "how much did the
 // house produce"; this page answers "and how much did each inverter?".
 //
 // Semana/mes/ano paint stacked columns per inverter plus a dashed line with
@@ -163,7 +163,7 @@ type invHistoryView struct {
 // invHistURL is the period navigation of the inverter page; the inverter key
 // (?inv=) travels with every link so changing the period keeps the choice.
 func invHistURL(nav histNav, p Period, anchor time.Time, fixKey string) string {
-	u := string(nav) + "/inversores/historico?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02")
+	u := string(nav) + "/inverters/history?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02")
 	if fixKey != "" {
 		u += "&inv=" + fixKey
 	}
@@ -639,7 +639,7 @@ type invHistSource struct {
 func (u *UI) buildInvHistoryView(r *http.Request) invHistoryView {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
-	p := u.baseProps(r, userID, "/inversores", "")
+	p := u.baseProps(r, userID, "/inverters", "")
 	p.Title = T(lang, "invhistorico.title")
 	return buildInvHistory(lang, p, newPalette(), r.URL.Query(), u.localInvHistSource())
 }

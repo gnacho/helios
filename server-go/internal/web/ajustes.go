@@ -30,15 +30,15 @@ import (
 // processStart feeds the "Acerca de" uptime (same as the API's system info).
 var processStart = time.Now()
 
-// /ajustes page (port of Ajustes.tsx + TopologyEditor.tsx, phases 5).
+// /settings page (port of Ajustes.tsx + TopologyEditor.tsx, phases 5).
 //
 // Data flows (same services in process as the JSON API - the API itself is
 // untouched):
-//   - Topology editor: standard HTML form POST to /ajustes/topology. The
+//   - Topology editor: standard HTML form POST to /settings/topology. The
 //     wrapper validates with install.Normalize (the exact validation of PUT
 //     /api/config), merges the "topology" key into the existing install_config
 //     KV and redirects (PRG). Inline errors come back via ?err=topology.
-//   - Extensions/BYD config: form POST to /ajustes/extensions, validated with
+//   - Extensions/BYD config: form POST to /settings/extensions, validated with
 //     extensions.NormalizeConfig against the same GenericExtensions profile as
 //     PUT /api/extensions.
 //   - BYD actions: Datastar @post to the EXISTING /api/byd/action (same
@@ -569,7 +569,7 @@ func auditWhenText(lang string, ts int64) string {
 // buildAjustes assembles the page view.
 func (u *UI) buildAjustes(r *http.Request, userID string) ajustesView {
 	lang := u.userLang(userID)
-	p := u.baseProps(r, userID, "/ajustes", "")
+	p := u.baseProps(r, userID, "/settings", "")
 	p.Title = T(lang, "nav.ajustes")
 
 	me, _ := u.DB.GetUserByID(userID)
@@ -787,7 +787,7 @@ func (u *UI) handleAjustes(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(tokenFlashCookie); err == nil && c.Value != "" {
 		v.NewToken = c.Value
 		http.SetCookie(w, &http.Cookie{
-			Name: tokenFlashCookie, Value: "", Path: "/ajustes", MaxAge: -1,
+			Name: tokenFlashCookie, Value: "", Path: "/settings", MaxAge: -1,
 			HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil,
 		})
 	}
@@ -834,10 +834,10 @@ func (u *UI) handleAjustesTokenCreate(w http.ResponseWriter, r *http.Request) {
 	})
 
 	http.SetCookie(w, &http.Cookie{
-		Name: tokenFlashCookie, Value: plain, Path: "/ajustes", MaxAge: 60,
+		Name: tokenFlashCookie, Value: plain, Path: "/settings", MaxAge: 60,
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil,
 	})
-	http.Redirect(w, r, "/ajustes?saved=token#tokens", http.StatusSeeOther)
+	http.Redirect(w, r, "/settings?saved=token#tokens", http.StatusSeeOther)
 }
 
 func (u *UI) handleAjustesTokenRevoke(w http.ResponseWriter, r *http.Request) {
@@ -853,10 +853,10 @@ func (u *UI) handleAjustesTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	ajustesRedirectFlag(w, r, "saved", "tokenRevoked")
 }
 
-// ajustesRedirectFlag is the PRG helper: back to /ajustes with saved/err
+// ajustesRedirectFlag is the PRG helper: back to /settings with saved/err
 // flag (the page shows a banner and jumps to the section anchor).
 func ajustesRedirectFlag(w http.ResponseWriter, r *http.Request, key, value string) {
-	http.Redirect(w, r, "/ajustes?"+key+"="+value, http.StatusSeeOther)
+	http.Redirect(w, r, "/settings?"+key+"="+value, http.StatusSeeOther)
 }
 
 func (u *UI) currentUserActor(r *http.Request) (username, userID string, isAdmin bool) {
@@ -872,7 +872,7 @@ func (u *UI) currentUserActor(r *http.Request) (username, userID string, isAdmin
 func (u *UI) handleAjustesTopology(w http.ResponseWriter, r *http.Request) {
 	username, userID, isAdmin := u.currentUserActor(r)
 	if !isAdmin {
-		http.Redirect(w, r, "/ajustes?err=forbidden", http.StatusSeeOther)
+		http.Redirect(w, r, "/settings?err=forbidden", http.StatusSeeOther)
 		return
 	}
 	if err := r.ParseForm(); err != nil {

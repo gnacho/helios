@@ -360,7 +360,7 @@ func TestInversoresSingleHidesCompareAndHistory(t *testing.T) {
 	r.NotFound(u.NotFound)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/inversores", nil)
+	req := httptest.NewRequest("GET", "/inverters", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -368,7 +368,7 @@ func TestInversoresSingleHidesCompareAndHistory(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	body := rec.Body.String()
-	if strings.Contains(body, "/inversores/historico") {
+	if strings.Contains(body, "/inverters/history") {
 		t.Fatal("con un solo inversor no debería ofrecerse el histórico por inversor")
 	}
 	if strings.Contains(body, "Comparativa") {
@@ -379,11 +379,11 @@ func TestInversoresSingleHidesCompareAndHistory(t *testing.T) {
 	topo.Inverters = append(topo.Inverters, install.Inverter{Key: "fox", Name: "Fox", Kwp: 2.7})
 	store.Set(topo)
 	rec2 := httptest.NewRecorder()
-	req2 := httptest.NewRequest("GET", "/inversores", nil)
+	req2 := httptest.NewRequest("GET", "/inverters", nil)
 	req2.AddCookie(cookie)
 	r.ServeHTTP(rec2, req2)
 	body2 := rec2.Body.String()
-	if !strings.Contains(body2, "/inversores/historico") || !strings.Contains(body2, "Comparativa") {
+	if !strings.Contains(body2, "/inverters/history") || !strings.Contains(body2, "Comparativa") {
 		t.Fatal("con dos inversores deberían aparecer la comparativa y el histórico")
 	}
 }

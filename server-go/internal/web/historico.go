@@ -14,7 +14,7 @@ import (
 	"helios-server/internal/solar"
 )
 
-// /historico page (port of app/src/pages/Historico.tsx plus HistoryChart and
+// /history page (port of app/src/pages/Historico.tsx plus HistoryChart and
 // YearHeatmap). Period and anchor travel as query params (?period=&anchor=):
 // every navigation is a full server render, no client state. Hover tooltips,
 // the export dropdown (a stub that only fires a toast in React) and the GSAP
@@ -165,11 +165,11 @@ type histNav string
 func (n histNav) url(p Period, anchor time.Time) string {
 	// #grafico: al cambiar de periodo la página no salta arriba, aterriza en
 	// la tarjeta que cambia (el navegador hace scroll al ancla).
-	return string(n) + "/historico?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02") + "#grafico"
+	return string(n) + "/history?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02") + "#grafico"
 }
 
 func (n histNav) patch(p Period, a time.Time, cur string) string {
-	return "@get('" + string(n) + "/ui/historico?period=" + string(p) +
+	return "@get('" + string(n) + "/ui/history?period=" + string(p) +
 		"&anchor=" + a.Format("2006-01-02") + cur + "')"
 }
 
@@ -1027,7 +1027,7 @@ func (u *UI) localDaySource() histSource {
 func (u *UI) buildHistoricoView(r *http.Request) historicoView {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
-	p := u.baseProps(r, userID, "/historico", "")
+	p := u.baseProps(r, userID, "/history", "")
 	p.Title = T(lang, "nav.historico")
 
 	return buildHistorico(lang, p, newPalette(), histQueryFrom(r, startOfDay(time.Now())), u.localHistSource())

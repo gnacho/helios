@@ -22,7 +22,7 @@ import (
 	"helios-server/internal/solar"
 )
 
-// /cargador page (port of app/src/pages/Cargador.tsx). Tabs are links
+// /charger page (port of app/src/pages/Cargador.tsx). Tabs are links
 // (?tab=key); power and amperage actions go through Datastar to
 // POST /ui/charger/action, which shares extensions.ApplyAction with the JSON
 // API and answers with the fresh signals (the state does not wait for the hub
@@ -1293,7 +1293,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 	}
 
 	// Selector del cargador: mismas pestañas que el React (semana/mes/año, sin
-	// día) y TODAS las URLs apuntan a /cargador conservando el cargador activo
+	// día) y TODAS las URLs apuntan a /charger conservando el cargador activo
 	// (antes solo la de semana lo hacía y el resto saltaba al Histórico).
 	sv.Period = period
 	sv.Sel = buildChgSel(lang, "", period, anchor, today, charger.Key)
@@ -1314,7 +1314,7 @@ func (u *UI) buildChgSingle(r *http.Request, lang string, pal Palette, today tim
 func (u *UI) handleCargador(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
-	p := u.baseProps(r, userID, "/cargador", "")
+	p := u.baseProps(r, userID, "/charger", "")
 	p.Title = T(lang, "nav.cargador")
 
 	if u.ExtStore == nil {
@@ -1383,7 +1383,7 @@ func (u *UI) handleCargador(w http.ResponseWriter, r *http.Request) {
 // site base when the page shows a remote installation (empty locally). It
 // keeps the active charger so a period change stays in the same card.
 func chgHistURL(base string, p Period, anchor time.Time, tabKey string) string {
-	u := base + "/cargador?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02")
+	u := base + "/charger?period=" + string(p) + "&anchor=" + anchor.Format("2006-01-02")
 	if tabKey != "" {
 		u += "&tab=" + url.QueryEscape(tabKey)
 	}

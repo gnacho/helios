@@ -59,7 +59,7 @@ func doLoginAs(t *testing.T, r *chi.Mux, username, password string) *http.Cookie
 
 func ajustesGet(t *testing.T, r *chi.Mux, cookie *http.Cookie) *httptest.ResponseRecorder {
 	t.Helper()
-	return ajustesGetPath(t, r, cookie, "/ajustes")
+	return ajustesGetPath(t, r, cookie, "/settings")
 }
 
 func ajustesGetPath(t *testing.T, r *chi.Mux, cookie *http.Cookie, path string) *httptest.ResponseRecorder {
@@ -153,9 +153,9 @@ func TestAjustesPageAdminSeesAdminSections(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"/ajustes/topology",                 // editor de topología
-		"/ajustes/extensions",               // extensiones
-		`action="/ajustes/users"`,           // admin usuarios (form de creación)
+		"/settings/topology",                 // editor de topología
+		"/settings/extensions",               // extensiones
+		`action="/settings/users"`,           // admin usuarios (form de creación)
 		"/api/update/status",                // check de updates
 		"/api/update/progress",              // polling de progreso
 		"inv.0.name",                        // campo del inverter 0
@@ -177,12 +177,12 @@ func TestAjustesPageUserHidesAdminSections(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, forbidden := range []string{"/ajustes/topology", "/ajustes/extensions", "/ajustes/users", "/api/update/status", "/ajustes/resumen-hora"} {
+	for _, forbidden := range []string{"/settings/topology", "/settings/extensions", "/settings/users", "/api/update/status", "/settings/summary-time"} {
 		if strings.Contains(body, forbidden) {
 			t.Fatalf("un no-admin no debe ver %q", forbidden)
 		}
 	}
-	if !strings.Contains(body, "/ajustes/profile") {
+	if !strings.Contains(body, "/settings/profile") {
 		t.Fatal("el perfil debe estar para todos")
 	}
 }
@@ -215,7 +215,7 @@ func TestAjustesTopologySaveRoundTrip(t *testing.T) {
 		"env.sun":             {"sun.sun"},
 		"env.weather":         {"weather.forecast_casa"},
 	}
-	rec := ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
+	rec := ajustesPostForm(t, r, cookie, "/settings/topology", form)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d (esperado 303 PRG)", rec.Code)
 	}
@@ -242,7 +242,7 @@ func TestAjustesTopologySaveRoundTrip(t *testing.T) {
 	}
 	// La página renderiza el flag de guardado tras el PRG (el navegador
 	// seguiría el redirect con la query).
-	rec = ajustesGetPath(t, r, cookie, "/ajustes?saved=topology")
+	rec = ajustesGetPath(t, r, cookie, "/settings?saved=topology")
 	if !strings.Contains(rec.Body.String(), T("es", "ajustes.topology.savedRestart")) {
 		t.Fatal("falta el banner de guardado")
 	}
@@ -252,7 +252,7 @@ func TestAjustesTopologyForbiddenForUser(t *testing.T) {
 	_, r := ajustesTestUI(t)
 	cookie := doLoginAs(t, r, "pepe", "password2")
 	form := url.Values{"inv.count": {"1"}, "inv.0.name": {"hack"}}
-	rec := ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
+	rec := ajustesPostForm(t, r, cookie, "/settings/topology", form)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d", rec.Code)
 	}
@@ -282,7 +282,7 @@ func TestAjustesTopologyRejectsInvalidKey(t *testing.T) {
 			"inv.0.name":    {"Inyección"},
 			"inv.0.powerId": {"sensor.mal"},
 		}
-		rec := ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
+		rec := ajustesPostForm(t, r, cookie, "/settings/topology", form)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("key %q: status = %d", key, rec.Code)
 		}
@@ -296,7 +296,7 @@ func TestAjustesTopologyRejectsInvalidKey(t *testing.T) {
 		}
 	}
 
-	rec := ajustesGetPath(t, r, cookie, "/ajustes?err=topologyKey")
+	rec := ajustesGetPath(t, r, cookie, "/settings?err=topologyKey")
 	if !strings.Contains(rec.Body.String(), T("es", "ajustes.topology.invalidKey")) {
 		t.Fatal("falta el mensaje de clave inválida en la página")
 	}
@@ -310,7 +310,7 @@ func TestAjustesProfileSave(t *testing.T) {
 		"email":        {"nacho@example.com"},
 		"language":     {"en"},
 	}
-	rec := ajustesPostForm(t, r, cookie, "/ajustes/profile", form)
+	rec := ajustesPostForm(t, r, cookie, "/settings/profile", form)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d", rec.Code)
 	}
@@ -335,7 +335,7 @@ func TestAjustesPasswordMismatchRejected(t *testing.T) {
 	_, r := ajustesTestUI(t)
 	cookie := doLoginAs(t, r, "nacho", "password1")
 	form := url.Values{"current": {"password1"}, "password": {"newpass1"}, "confirm": {"newpass2"}}
-	rec := ajustesPostForm(t, r, cookie, "/ajustes/password", form)
+	rec := ajustesPostForm(t, r, cookie, "/settings/password", form)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d", rec.Code)
 	}
@@ -349,7 +349,7 @@ func TestAjustesUserCreateAndDelete(t *testing.T) {
 	cookie := doLoginAs(t, r, "nacho", "password1")
 
 	form := url.Values{"username": {"marta"}, "password": {"secret1"}, "language": {"es"}, "role": {"user"}}
-	rec := ajustesPostForm(t, r, cookie, "/ajustes/users", form)
+	rec := ajustesPostForm(t, r, cookie, "/settings/users", form)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("create status = %d", rec.Code)
 	}
@@ -363,7 +363,7 @@ func TestAjustesUserCreateAndDelete(t *testing.T) {
 
 	martaCookie := doLoginAs(t, r, "marta", "secret1")
 	delForm := url.Values{"confirm": {"1"}}
-	rec = ajustesPostForm(t, r, martaCookie, "/ajustes/users/whatever/delete", delForm)
+	rec = ajustesPostForm(t, r, martaCookie, "/settings/users/whatever/delete", delForm)
 	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "err=forbidden") {
 		t.Fatalf("delete sin admin debe dar forbidden, Location = %q", loc)
 	}
@@ -387,7 +387,7 @@ func TestAdminCannotChangeOwnRoleOrDeleteSelf(t *testing.T) {
 	cookie := sessionCookie(t, doLogin(t, router, "nacho", "password1"))
 
 	// Cambio de rol sobre uno mismo: se ignora.
-	req := httptest.NewRequest("POST", "/ajustes/users/"+me.ID, strings.NewReader("role=user"))
+	req := httptest.NewRequest("POST", "/settings/users/"+me.ID, strings.NewReader("role=user"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
@@ -397,7 +397,7 @@ func TestAdminCannotChangeOwnRoleOrDeleteSelf(t *testing.T) {
 	}
 
 	// Borrado sobre uno mismo: rechazado.
-	req = httptest.NewRequest("POST", "/ajustes/users/"+me.ID+"/delete", nil)
+	req = httptest.NewRequest("POST", "/settings/users/"+me.ID+"/delete", nil)
 	req.AddCookie(cookie)
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -432,7 +432,7 @@ func TestAjustesTopologyMultipleBatteries(t *testing.T) {
 		"grid.attrsId":      {"sensor.solis_scraper"},
 		"env.sun":           {"sun.sun"},
 	}
-	rec := ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
+	rec := ajustesPostForm(t, r, cookie, "/settings/topology", form)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d (esperado 303 PRG)", rec.Code)
 	}
@@ -458,12 +458,12 @@ func TestAjustesResumenHora(t *testing.T) {
 
 	// La página muestra el campo con el valor por defecto.
 	body := ajustesGet(t, r, cookie).Body.String()
-	if !strings.Contains(body, `action="/ajustes/resumen-hora"`) || !strings.Contains(body, `value="00:05"`) {
+	if !strings.Contains(body, `action="/settings/summary-time"`) || !strings.Contains(body, `value="00:05"`) {
 		t.Fatal("falta el campo de hora del resumen diario")
 	}
 
 	// Guardar una hora válida.
-	rec := ajustesPostForm(t, r, cookie, "/ajustes/resumen-hora", url.Values{"hora": {"7:15"}})
+	rec := ajustesPostForm(t, r, cookie, "/settings/summary-time", url.Values{"hora": {"7:15"}})
 	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "saved=resumenhora") {
 		t.Fatalf("redirect = %q (esperado saved=resumenhora)", loc)
 	}
@@ -473,7 +473,7 @@ func TestAjustesResumenHora(t *testing.T) {
 	}
 
 	// Una hora inválida no toca el valor guardado.
-	rec = ajustesPostForm(t, r, cookie, "/ajustes/resumen-hora", url.Values{"hora": {"25:00"}})
+	rec = ajustesPostForm(t, r, cookie, "/settings/summary-time", url.Values{"hora": {"25:00"}})
 	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "err=resumenhora") {
 		t.Fatalf("redirect = %q (esperado err=resumenhora)", loc)
 	}
@@ -553,7 +553,7 @@ func TestAjustesTopologyGridUnitRoundTrip(t *testing.T) {
 		"cons.powerIds":       {"sensor.medidor_respaldo_power"},
 		"env.sun":             {"sun.sun"},
 	}
-	rec := ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
+	rec := ajustesPostForm(t, r, cookie, "/settings/topology", form)
 	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "saved=topology") {
 		t.Fatalf("Location = %q (esperado saved=topology)", loc)
 	}
@@ -568,14 +568,14 @@ func TestAjustesTopologyGridUnitRoundTrip(t *testing.T) {
 
 	// Sin el campo (editor React antiguo) se conserva lo guardado.
 	form.Del("grid.powerUnit")
-	ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
+	ajustesPostForm(t, r, cookie, "/settings/topology", form)
 	if got := u.Install.Get().Grid.PowerUnit; got != "W" {
 		t.Fatalf("unidad tras guardar sin el campo = %q (esperado W)", got)
 	}
 
 	// Un valor inventado cae a automático en vez de guardarse.
 	form.Set("grid.powerUnit", "caballos")
-	ajustesPostForm(t, r, cookie, "/ajustes/topology", form)
+	ajustesPostForm(t, r, cookie, "/settings/topology", form)
 	if got := u.Install.Get().Grid.PowerUnit; got != "" {
 		t.Fatalf("unidad basura = %q (esperado vacío)", got)
 	}
@@ -666,23 +666,23 @@ func TestAjustesAutoUpdateSwitch(t *testing.T) {
 	off := filepath.Join(u.DataDir, ".auto-update-off")
 
 	admin := doLoginAs(t, r, "nacho", "password1")
-	if body := ajustesGet(t, r, admin).Body.String(); !strings.Contains(body, `action="/ajustes/auto-update"`) || !strings.Contains(body, `name="enabled" value="0"`) {
+	if body := ajustesGet(t, r, admin).Body.String(); !strings.Contains(body, `action="/settings/auto-update"`) || !strings.Contains(body, `name="enabled" value="0"`) {
 		t.Fatal("el interruptor debe salir activado por defecto")
 	}
-	ajustesPostForm(t, r, admin, "/ajustes/auto-update", url.Values{"enabled": {"0"}})
+	ajustesPostForm(t, r, admin, "/settings/auto-update", url.Values{"enabled": {"0"}})
 	if _, err := os.Stat(off); err != nil {
 		t.Fatalf("desactivar debe crear %s: %v", off, err)
 	}
 	if body := ajustesGet(t, r, admin).Body.String(); !strings.Contains(body, `name="enabled" value="1"`) {
 		t.Fatal("tras desactivarlo el interruptor debe ofrecer activarlo")
 	}
-	ajustesPostForm(t, r, admin, "/ajustes/auto-update", url.Values{"enabled": {"1"}})
+	ajustesPostForm(t, r, admin, "/settings/auto-update", url.Values{"enabled": {"1"}})
 	if _, err := os.Stat(off); !os.IsNotExist(err) {
 		t.Fatal("activar debe borrar el fichero")
 	}
 
 	user := doLoginAs(t, r, "pepe", "password2")
-	ajustesPostForm(t, r, user, "/ajustes/auto-update", url.Values{"enabled": {"0"}})
+	ajustesPostForm(t, r, user, "/settings/auto-update", url.Values{"enabled": {"0"}})
 	if _, err := os.Stat(off); err == nil {
 		t.Fatal("un usuario sin rol admin no puede desactivarlo")
 	}

@@ -121,7 +121,7 @@ func TestHandleCocheRedirectWhenInactive(t *testing.T) {
 	// El arnés del cargador activa solo el cargador: BYD off → redirect.
 	_, r := chargerTestUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
-	req := httptest.NewRequest("GET", "/coche", nil)
+	req := httptest.NewRequest("GET", "/car", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -137,7 +137,7 @@ func TestCochePageRendersWithLive(t *testing.T) {
 	_, r := bydTestUI(t, bydStubStates())
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/coche", nil)
+	req := httptest.NewRequest("GET", "/car", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -158,8 +158,8 @@ func TestCochePageRendersWithLive(t *testing.T) {
 		t.Fatal("falta el SOC en el gauge")
 	}
 	// Nav con la entrada del coche.
-	if !strings.Contains(body, `href="/coche"`) {
-		t.Fatal("falta /coche en la navegación")
+	if !strings.Contains(body, `href="/car"`) {
+		t.Fatal("falta /car en la navegación")
 	}
 	// Acciones de admin (nacho es admin): prensas + programación.
 	if !strings.Contains(body, "Forzar sondeo") || !strings.Contains(body, "Cerrar ventanas") {
@@ -186,7 +186,7 @@ func TestCochePageRendersSkeletonWithoutHA(t *testing.T) {
 	_, r := bydTestUI(t, nil)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/coche", nil)
+	req := httptest.NewRequest("GET", "/car", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -208,7 +208,7 @@ func TestNavEntriesIncludeCoche(t *testing.T) {
 	}
 	items := navEntriesFor(false, true, false, false)
 	last := items[len(items)-1]
-	if last.Path != "/coche" || last.IconKey != "carSide" {
+	if last.Path != "/car" || last.IconKey != "carSide" {
 		t.Fatalf("última entrada = %+v", last)
 	}
 	if iconForNav("carSide", "") == nil {

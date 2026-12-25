@@ -11,14 +11,14 @@ import (
 )
 
 // TestInverterChipNotOnlineWithoutHA covers #346: with Home Assistant down (or
-// not configured) the inverter cards on /inversores painted a green "Online"
+// not configured) the inverter cards on /inverters painted a green "Online"
 // pill unconditionally. The chip is a state word, not a figure that degrades to
 // zero, so it must not claim the inverter is online when nothing answered.
 func TestInverterChipNotOnlineWithoutHA(t *testing.T) {
 	_, r, _ := testUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/inversores", nil)
+	req := httptest.NewRequest("GET", "/inverters", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)

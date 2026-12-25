@@ -119,7 +119,7 @@ func TestInstallationIdentityUnchanged(t *testing.T) {
 	}
 
 	cookie := doLoginAs(t, r, "nacho", "password1")
-	page := ajustesGetPath(t, r, cookie, "/ajustes").Body.String()
+	page := ajustesGetPath(t, r, cookie, "/settings").Body.String()
 	if strings.Contains(page, "Helios Hub") {
 		t.Fatal("una instalación no debe nombrar al hub en sus páginas")
 	}

@@ -100,12 +100,12 @@ func (u *UI) handleChargerImageUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	key := r.PostFormValue("charger")
 	if !extensions.SanitizeImageKey(key) {
-		http.Redirect(w, r, "/cargador", http.StatusSeeOther)
+		http.Redirect(w, r, "/charger", http.StatusSeeOther)
 		return
 	}
 	// PRG back to the SAME charger tab (a photo upload from c2 used to jump
 	// back to the first charger).
-	back := "/cargador?tab=" + url.QueryEscape(key)
+	back := "/charger?tab=" + url.QueryEscape(key)
 	fail := back + "&imgerr=1"
 	f, _, err := r.FormFile("image")
 	if err != nil {

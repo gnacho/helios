@@ -13,7 +13,7 @@ import (
 	"strconv"
 )
 
-// /cargador page (port of Cargador.tsx). Tabs are links (?tab=key). The power
+// /charger page (port of Cargador.tsx). Tabs are links (?tab=key). The power
 // and amperage buttons call the EXISTING JSON API (POST /api/charger/action)
 // through Datastar: $charger/$action/$amps signals travel in the @post body
 // (the handler ignores unknown keys) and $ui.busy/$ui.error carry the loading
@@ -332,9 +332,9 @@ func chgTabs(v chargerView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var16 templ.SafeURL
-			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinURLErrs(templ.URL(v.SiteBase + "/cargador?tab=" + tb.Key))
+			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinURLErrs(templ.URL(v.SiteBase + "/charger?tab=" + tb.Key))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/charger.templ`, Line: 68, Col: 61}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/charger.templ`, Line: 68, Col: 60}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 			if templ_7745c5c3_Err != nil {
@@ -1203,7 +1203,7 @@ func chgHero(v chargerView, s *chgSingleView) templ.Component {
 			}
 		}
 		if v.IsAdmin && !s.ReadOnly {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 102, "<!-- Como el React: solo el icono; al elegir la foto se sube sola. --> <form method=\"post\" action=\"/cargador/charger-image\" enctype=\"multipart/form-data\" class=\"ml-auto\"><input type=\"hidden\" name=\"charger\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 102, "<!-- Como el React: solo el icono; al elegir la foto se sube sola. --> <form method=\"post\" action=\"/charger/charger-image\" enctype=\"multipart/form-data\" class=\"ml-auto\"><input type=\"hidden\" name=\"charger\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

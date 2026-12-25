@@ -11,7 +11,7 @@ import (
 	"helios-server/internal/solar"
 )
 
-// /bateria page (port of app/src/pages/Bateria.tsx plus SocHeroGauge,
+// /battery page (port of app/src/pages/Bateria.tsx plus SocHeroGauge,
 // SocDayChart, BatteryPowerChart and the energy-source donut of
 // EnergySourceDonut.tsx). Static server render; the GSAP sweep of the gauge
 // and the hover tooltips are not ported.
@@ -485,7 +485,7 @@ type bateriaView struct {
 func (u *UI) handleBateria(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	lang := u.userLang(userID)
-	p := u.baseProps(r, userID, "/bateria", "")
+	p := u.baseProps(r, userID, "/battery", "")
 	p.Title = T(lang, "nav.bateria")
 
 	pal := newPalette()

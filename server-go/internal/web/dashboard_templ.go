@@ -197,9 +197,9 @@ func DashboardPage(d dashboardView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var7 templ.SafeURL
-			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(d.SiteBase + "/inversores"))
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(d.SiteBase + "/inverters"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 80, Col: 56}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 80, Col: 55}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 			if templ_7745c5c3_Err != nil {
@@ -212,7 +212,7 @@ func DashboardPage(d dashboardView) templ.Component {
 			var templ_7745c5c3_Var8 string
 			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(T(d.Lang, "dashboard.viewCompare"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 80, Col: 176}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 80, Col: 175}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 			if templ_7745c5c3_Err != nil {
@@ -770,7 +770,7 @@ func kpiBattery(d dashboardView) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = kpiCardND(d, T(d.Lang, "common.battery"), d.Palette.Bateria, d.SiteBase+"/bateria", false,
+		templ_7745c5c3_Err = kpiCardND(d, T(d.Lang, "common.battery"), d.Palette.Bateria, d.SiteBase+"/battery", false,
 			iconBattery("h-[17px] w-[17px]", d.Soc, d.Charging),
 			"kBat", "$kpis.batteryKwh", d.KBatKwh, 1, "kWh", d.KBatNoData, "$kpis.batteryNoData").Render(templ.WithChildren(ctx, templ_7745c5c3_Var34), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
@@ -970,7 +970,7 @@ func kpiGrid(d dashboardView) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = kpiCard(d, T(d.Lang, "dashboard.gridBalance"), d.Palette.RedVertido, d.SiteBase+"/historico", false,
+		templ_7745c5c3_Err = kpiCard(d, T(d.Lang, "dashboard.gridBalance"), d.Palette.RedVertido, d.SiteBase+"/history", false,
 			iconUtilityPole("h-[17px] w-[17px]"),
 			"kGrid", "$kpis.gridBalanceKwh", d.KGridBalanceKwh, 1, "kWh").Render(templ.WithChildren(ctx, templ_7745c5c3_Var41), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
