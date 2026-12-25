@@ -18,11 +18,11 @@ type hubGlobalView struct {
 	LiveConsKw    float64
 	LiveConsKnown bool
 
-	HasToday   bool
-	ProdKwh    float64
-	ConsKwh    float64
-	ImportKwh  float64
-	ExportKwh  float64
+	HasToday    bool
+	ProdKwh     float64
+	ConsKwh     float64
+	ImportKwh   float64
+	ExportKwh   float64
 	Autoconsumo string // "" when it cannot be worked out
 	Autosuf     string
 
