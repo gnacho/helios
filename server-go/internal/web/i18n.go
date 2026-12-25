@@ -5,6 +5,7 @@ package web
 import (
 	"embed"
 	"encoding/json"
+	langpkg "helios-server/internal/lang"
 	"strings"
 )
 
@@ -36,7 +37,7 @@ func normalizeLang(lang string) string {
 	if _, ok := catalogs[lang]; ok {
 		return lang
 	}
-	return "es"
+	return langpkg.Default
 }
 
 // lookup walks a dot path ("nav.dashboard") inside the catalog.

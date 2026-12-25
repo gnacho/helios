@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"helios-server/internal/lang"
 	"net/http"
 	"regexp"
 	"strings"
@@ -239,7 +240,7 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 		body.Role = "user"
 	}
 	if body.Language == "" {
-		body.Language = "es"
+		body.Language = lang.Default
 	}
 
 	user, err := s.Auth.RegisterUser(body.Username, body.Password, body.Language, body.Role)

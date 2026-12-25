@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	langpkg "helios-server/internal/lang"
 	"math"
 	"net/http"
 	"net/url"
@@ -601,7 +602,7 @@ func (u *UI) buildAjustes(r *http.Request, userID string) ajustesView {
 		}
 		v.ProfileLang = me.Language
 		if v.ProfileLang == "" {
-			v.ProfileLang = "es"
+			v.ProfileLang = langpkg.Default
 		}
 	}
 
@@ -1382,7 +1383,7 @@ func (u *UI) handleAjustesUserCreate(w http.ResponseWriter, r *http.Request) {
 		role = "user"
 	}
 	if language == "" {
-		language = "es"
+		language = langpkg.Default
 	}
 	user, err := u.Auth.RegisterUser(newUser, password, language, role)
 	if err != nil || user == nil {

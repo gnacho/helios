@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"helios-server/internal/lang"
 	"log"
 	"net/http"
 	"os"
@@ -443,7 +444,7 @@ func ensureBootstrapAdmin(database *db.DB, a *auth.Auth) error {
 	if existing != nil {
 		return nil
 	}
-	if _, err := a.RegisterUser(username, password, "es", "admin"); err != nil {
+	if _, err := a.RegisterUser(username, password, lang.Default, "admin"); err != nil {
 		return err
 	}
 	log.Printf("[helios] admin bootstrap creado: %s", username)

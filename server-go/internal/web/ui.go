@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	langpkg "helios-server/internal/lang"
 	"io/fs"
 	"log"
 	"net/http"
@@ -750,7 +751,7 @@ func (u *UI) userLang(userID string) string {
 			return usr.Language
 		}
 	}
-	return "es"
+	return langpkg.Default
 }
 
 // signalLang is userLang for the stream handler (auth guaranteed).
@@ -865,7 +866,7 @@ type loginRender struct {
 }
 
 func (u *UI) renderLogin(w http.ResponseWriter, r *http.Request, lr loginRender) {
-	p := u.baseProps(r, "", "/login", "es")
+	p := u.baseProps(r, "", "/login", langpkg.Default)
 	p.Theme = themeFrom(r)
 	// The sign-in page is titled with the product itself, which on a hub is
 	// the hub and not the installation app.

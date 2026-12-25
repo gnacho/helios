@@ -64,7 +64,9 @@ templ AjustesPage(v ajustesView) {
 						}
 						@ajustesAbout(v)
 					} else if v.HubOnly {
-						@ajustesHub(v)
+						if v.IsAdmin {
+							@ajustesHub(v)
+						}
 						@ajustesAppearance(v)
 						@ajustesProfile(v)
 						@ajustesTokens(v)
