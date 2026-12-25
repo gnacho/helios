@@ -925,7 +925,11 @@
     "now": "Now",
     "autosuficiencia": "Self-sufficiency",
     "export": "Export",
-    "share": "Today's production by installation"
+    "share": "Today's production by installation",
+    "siteSettingsToken": "This installation's token cannot save settings: it needs write scope and to belong to an administrator of the installation.",
+    "siteSettingsTokenDetail": "Create or use a token with write scope owned by an administrator of the installation to edit it from the hub.",
+    "siteSettingsVersion": "This installation does not support remote settings.",
+    "siteSettingsVersionDetail": "Update the installation to the version that brings remote settings to edit it from the hub."
   },
   "invhistorico": {
     "title": "Per-inverter history",

@@ -32,9 +32,14 @@ templ AjustesPage(v ajustesView) {
 		<div data-signals={ ajustesSignals(v) } class="w-full">
 			<div class="flex flex-col gap-4 lg:gap-5">
 				// Un hub no tiene conexión local ni precios: su página lo dice
-				// para que no parezcan los ajustes de una instalación.
+				// para que no parezcan los ajustes de una instalación. Dentro del
+				// hub, la página de ajustes de una instalación muestra las mismas
+				// secciones que la propia instalación.
 				<header>
-					if v.HubOnly {
+					if v.SiteBase != "" {
+						<h1 class="font-display text-2xl font-semibold tracking-[-0.01em] text-app">{ T(v.Lang, "ajustes.title") }</h1>
+						<p class="text-sm text-muted">{ T(v.Lang, "ajustes.subtitle") }</p>
+					} else if v.HubOnly {
 						<h1 class="font-display text-2xl font-semibold tracking-[-0.01em] text-app">{ T(v.Lang, "hub.settingsTitle") }</h1>
 						<p class="text-sm text-muted">{ T(v.Lang, "hub.settingsSubtitle") }</p>
 					} else {
@@ -44,29 +49,46 @@ templ AjustesPage(v ajustesView) {
 				</header>
 				@ajustesSavedBanner(v)
 				<div class="flex w-full flex-col gap-5">
-					if v.HubOnly {
-						if v.IsAdmin {
-							@ajustesHub(v)
-						}
-					} else {
+					if v.SiteBase != "" {
+						// Ajustes de una instalación dentro del hub: solo las
+						// secciones de la instalación, posteando por el hub.
 						@ajustesInstall(v)
-					}
-					@ajustesAppearance(v)
-					if !v.HubOnly {
 						@ajustesConnection(v)
 						if v.IsAdmin {
 							@ajustesExtensions(v)
 						}
-					}
-					@ajustesProfile(v)
-					@ajustesTokens(v)
-					if v.IsAdmin {
-						@ajustesAdmin(v)
-					}
-					if !v.HubOnly {
 						@ajustesPrices(v)
+						if v.IsAdmin {
+							@ajustesAutoUpdate(v)
+							@ajustesSummaryTime(v)
+						}
+						@ajustesAbout(v)
+					} else if v.HubOnly {
+						if v.IsAdmin {
+							@ajustesHub(v)
+						}
+						@ajustesAppearance(v)
+						@ajustesProfile(v)
+						@ajustesTokens(v)
+						if v.IsAdmin {
+							@ajustesAdmin(v)
+						}
+						@ajustesAbout(v)
+					} else {
+						@ajustesInstall(v)
+						@ajustesAppearance(v)
+						@ajustesConnection(v)
+						if v.IsAdmin {
+							@ajustesExtensions(v)
+						}
+						@ajustesProfile(v)
+						@ajustesTokens(v)
+						if v.IsAdmin {
+							@ajustesAdmin(v)
+						}
+						@ajustesPrices(v)
+						@ajustesAbout(v)
 					}
-					@ajustesAbout(v)
 				</div>
 			</div>
 		</div>
@@ -138,7 +160,7 @@ func ajustesSavedText(lang, flag string) string {
 		return T(lang, "admin.users.createdToast", map[string]string{"username": ""})
 	case "pushpref", "autoupdate":
 		return T(lang, "ajustes.profile.saved")
-	case "prices", "install":
+	case "prices", "install", "resumenhora":
 		return T(lang, "ajustes.profile.saved")
 	case "token":
 		return T(lang, "ajustes.tokens.created")
@@ -158,8 +180,12 @@ func ajustesErrText(lang, flag string) string {
 		return T(lang, "ajustes.topology.invalidKey")
 	case "profile":
 		return T(lang, "ajustes.profile.profileError")
-	case "users", "prices", "autoupdate":
+	case "users", "prices", "autoupdate", "extensions", "resumenhora", "install":
 		return T(lang, "common.error")
+	case "token":
+		return T(lang, "hub.siteSettingsToken")
+	case "version":
+		return T(lang, "hub.siteSettingsVersion")
 	case "form", "invalid", "name", "scopes", "limit", "missing":
 		return T(lang, "ajustes.tokens.error")
 	}
@@ -218,28 +244,53 @@ templ ajustesInstall(v ajustesView) {
 				@ajustesInvCard(v, c)
 			}
 		</div>
-		<form method="post" action="/settings/install" data-on:change="@post('/settings/install')" class="mt-4 grid gap-4 border-t border-app pt-4 sm:grid-cols-2">
-			<div>
-				<label for="install-name" class="mb-1.5 block text-[13px] font-medium text-muted">{ T(v.Lang, "ajustes.install.name") }</label>
-				<div class="relative">
-					<span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint">@iconHouse("h-[15px] w-[15px]")</span>
-					<input id="install-name" type="text" name="install_name" data-bind="installName" value={ v.InstallName } class="h-9 w-full rounded-xl border border-app bg-surface-2 pl-9 pr-3 text-sm text-app outline-none focus:border-brand"/>
+		// Local: autoguardado por Datastar (sin botón). En el hub: formulario
+		// plano con botón, porque el POST se reenvía a la instalación.
+		if v.SiteBase == "" {
+			<form method="post" action="/settings/install" data-on:change="@post('/settings/install')" class="mt-4 grid gap-4 border-t border-app pt-4 sm:grid-cols-2">
+				@ajustesInstallFields(v, true)
+			</form>
+		} else {
+			<form method="post" action={ templ.URL(v.SiteBase + "/settings/install") } class="mt-4 grid gap-4 border-t border-app pt-4 sm:grid-cols-2">
+				@ajustesInstallFields(v, false)
+				<div class="sm:col-span-2">
+					<button type="submit" class="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-gradient px-4 text-[13px] font-semibold text-on-brand transition-opacity hover:opacity-90">
+						@iconSave("h-4 w-4")
+						{ T(v.Lang, "common.save") }
+					</button>
 				</div>
-			</div>
-			<div>
-				<label for="install-location" class="mb-1.5 block text-[13px] font-medium text-muted">{ T(v.Lang, "ajustes.install.location") }</label>
-				<div class="relative">
-					<span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint">@iconMapPin("h-[15px] w-[15px]")</span>
-					<input id="install-location" type="text" name="install_location" data-bind="installLocation" value={ v.InstallLocation } autocomplete="off" placeholder={ T(v.Lang, "ajustes.install.locationPlaceholder") } data-on:input__debounce.250ms="$locOpen = true; @get('/ui/municipios?q=' + encodeURIComponent($installLocation))" data-on:focus="$locOpen = true" class="h-9 w-full rounded-xl border border-app bg-surface-2 pl-9 pr-3 text-sm text-app outline-none focus:border-brand"/>
-					<!-- Combobox propio (respeta el tema): el panel lo patchea /ui/municipios. -->
-					<div id="municipios-panel" data-show="$locOpen" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-xl border border-app bg-surface p-1 shadow-lg">
-						@municipiosPanel(searchMunicipios(v.InstallLocation, 8))
-					</div>
-				</div>
-				@ajustesSunNote(v.SunNote)
-			</div>
-		</form>
+			</form>
+		}
 	}
+}
+
+// ajustesInstallFields are the name/location inputs of the install section.
+// autosave enables the local Datastar autosave and the municipality combobox;
+// inside the hub they are plain text fields.
+templ ajustesInstallFields(v ajustesView, autosave bool) {
+	<div>
+		<label for="install-name" class="mb-1.5 block text-[13px] font-medium text-muted">{ T(v.Lang, "ajustes.install.name") }</label>
+		<div class="relative">
+			<span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint">@iconHouse("h-[15px] w-[15px]")</span>
+			<input id="install-name" type="text" name="install_name" data-bind="installName" value={ v.InstallName } class="h-9 w-full rounded-xl border border-app bg-surface-2 pl-9 pr-3 text-sm text-app outline-none focus:border-brand"/>
+		</div>
+	</div>
+	<div>
+		<label for="install-location" class="mb-1.5 block text-[13px] font-medium text-muted">{ T(v.Lang, "ajustes.install.location") }</label>
+		<div class="relative">
+			<span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint">@iconMapPin("h-[15px] w-[15px]")</span>
+			if autosave {
+				<input id="install-location" type="text" name="install_location" data-bind="installLocation" value={ v.InstallLocation } autocomplete="off" placeholder={ T(v.Lang, "ajustes.install.locationPlaceholder") } data-on:input__debounce.250ms="$locOpen = true; @get('/ui/municipios?q=' + encodeURIComponent($installLocation))" data-on:focus="$locOpen = true" class="h-9 w-full rounded-xl border border-app bg-surface-2 pl-9 pr-3 text-sm text-app outline-none focus:border-brand"/>
+				<!-- Combobox propio (respeta el tema): el panel lo patchea /ui/municipios. -->
+				<div id="municipios-panel" data-show="$locOpen" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-xl border border-app bg-surface p-1 shadow-lg">
+					@municipiosPanel(searchMunicipios(v.InstallLocation, 8))
+				</div>
+			} else {
+				<input id="install-location" type="text" name="install_location" value={ v.InstallLocation } class="h-9 w-full rounded-xl border border-app bg-surface-2 pl-9 pr-3 text-sm text-app outline-none focus:border-brand"/>
+			}
+		</div>
+		@ajustesSunNote(v.SunNote)
+	</div>
 }
 
 templ ajustesInvCard(v ajustesView, c invCardView) {
@@ -433,14 +484,16 @@ templ ajustesConnection(v ajustesView) {
 			<input id="topo-edit" type="checkbox" class="sr-only"/>
 			<p class="text-sm leading-snug text-muted">{ T(v.Lang, "ajustes.connection.desc") }</p>
 			<div class="flex flex-wrap items-center gap-3">
-				<button
-					type="button"
-					data-on:click="$connTested = true; @get('/api/solar/live')"
-					data-indicator="$bydBusy"
-					class="inline-flex h-9 items-center gap-2 rounded-full bg-brand-gradient px-5 text-[13px] font-semibold text-on-brand shadow-md transition-all hover:scale-[1.03] active:scale-95 disabled:opacity-70"
-				>
-					{ T(v.Lang, "ajustes.connection.test") }
-				</button>
+				if v.SiteBase == "" {
+					<button
+						type="button"
+						data-on:click="$connTested = true; @get('/api/solar/live')"
+						data-indicator="$bydBusy"
+						class="inline-flex h-9 items-center gap-2 rounded-full bg-brand-gradient px-5 text-[13px] font-semibold text-on-brand shadow-md transition-all hover:scale-[1.03] active:scale-95 disabled:opacity-70"
+					>
+						{ T(v.Lang, "ajustes.connection.test") }
+					</button>
+				}
 				<span class={ "inline-flex h-8 items-center gap-2 rounded-full border border-app bg-surface px-3 text-xs font-medium text-muted" }>
 					<span class="relative flex h-2 w-2">
 						if v.HAOk {
@@ -505,7 +558,7 @@ templ topologyEditor(v ajustesView) {
 		if len(v.Topo.Inverters) > 0 {
 			<p class="pt-3 text-xs text-faint">{ T(v.Lang, "ajustes.topology.configured") }</p>
 		}
-		<form method="post" action="/settings/topology" class="flex flex-col gap-6 pb-4">
+		<form method="post" action={ templ.URL(v.SiteBase + "/settings/topology") } class="flex flex-col gap-6 pb-4">
 			<fieldset class="flex flex-col gap-3">
 				<legend class="text-[13px] font-semibold text-app">{ T(v.Lang, "ajustes.topology.inverters") }</legend>
 				for i, inv := range v.Topo.Inverters {
@@ -703,7 +756,7 @@ templ ajCheckbox(name string, checked bool, label string) {
 // ── 4. Extensiones (admin) ──────────────────────────────────────────────────
 templ ajustesExtensions(v ajustesView) {
 	@ajustesSection("extensiones", T(v.Lang, "ajustes.sections.extensiones")) {
-		<form method="post" action="/settings/extensions" class="group flex flex-col gap-4">
+		<form method="post" action={ templ.URL(v.SiteBase + "/settings/extensions") } class="group flex flex-col gap-4">
 			<input id="chg-config" type="checkbox" class="sr-only" checked?={ v.Saved == "extensions" }/>
 			<input id="byd-config" type="checkbox" class="sr-only" checked?={ v.Saved == "extensions" }/>
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -782,11 +835,11 @@ templ ajustesExtensions(v ajustesView) {
 			</div>
 		</form>
 		<!-- Forms de add/remove fuera del form principal (no se pueden anidar). -->
-		<form method="post" action="/settings/extensions" id="ext-add" class="hidden">
+		<form method="post" action={ templ.URL(v.SiteBase + "/settings/extensions") } id="ext-add" class="hidden">
 			<input type="hidden" name="action" value="add-charger"/>
 		</form>
 		for _, c := range v.Chargers {
-			<form method="post" action="/settings/extensions" id={ "ext-remove-" + strconv.Itoa(c.Idx) } class="hidden">
+			<form method="post" action={ templ.URL(v.SiteBase + "/settings/extensions") } id={ "ext-remove-" + strconv.Itoa(c.Idx) } class="hidden">
 				<input type="hidden" name="action" value="remove-charger"/>
 				<input type="hidden" name="remove" value={ strconv.Itoa(c.Idx) }/>
 			</form>
@@ -1004,16 +1057,7 @@ templ ajustesProfile(v ajustesView) {
 						<p class="rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">{ T(v.Lang, "ajustes.notif.descripcion") }</p>
 					}
 					if v.IsAdmin {
-						<div class="flex flex-col gap-1">
-							<form method="post" action="/settings/summary-time" class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2">
-								<span class="text-sm text-app">{ T(v.Lang, "ajustes.notif.resumenHora") }</span>
-								<div class="flex items-center gap-2">
-									<input type="time" name="hora" value={ v.ResumenHora } required class="h-8 rounded-xl border border-app bg-surface px-2 text-sm text-app outline-none focus:border-brand"/>
-									<button type="submit" class="inline-flex h-8 items-center rounded-lg border border-app bg-surface px-3 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-app">{ T(v.Lang, "common.save") }</button>
-								</div>
-							</form>
-							<p class="text-xs text-faint">{ T(v.Lang, "ajustes.notif.resumenHoraAyuda") }</p>
-						</div>
+						@ajustesSummaryTime(v)
 					}
 					for _, pr := range v.PushPrefs {
 						<form method="post" action="/settings/push-pref" class="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2">
@@ -1035,6 +1079,44 @@ templ ajustesProfile(v ajustesView) {
 			</div>
 		</div>
 	</section>
+}
+
+// ajustesSummaryTime is the daily report hour form. It lives inside the
+// profile section locally, and inside the hub it is one of the installation
+// sections (same form, posting through the hub).
+templ ajustesSummaryTime(v ajustesView) {
+	<div class="flex flex-col gap-1">
+		<form method="post" action={ templ.URL(v.SiteBase + "/settings/summary-time") } class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2">
+			<span class="text-sm text-app">{ T(v.Lang, "ajustes.notif.resumenHora") }</span>
+			<div class="flex items-center gap-2">
+				<input type="time" name="hora" value={ v.ResumenHora } required class="h-8 rounded-xl border border-app bg-surface px-2 text-sm text-app outline-none focus:border-brand"/>
+				<button type="submit" class="inline-flex h-8 items-center rounded-lg border border-app bg-surface px-3 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-app">{ T(v.Lang, "common.save") }</button>
+			</div>
+		</form>
+		<p class="text-xs text-faint">{ T(v.Lang, "ajustes.notif.resumenHoraAyuda") }</p>
+	</div>
+}
+
+// ajustesAutoUpdate turns the weekly automatic update on or off. It lives in
+// the admin section locally, and inside the hub it is one of the installation
+// sections (same form, posting through the hub).
+templ ajustesAutoUpdate(v ajustesView) {
+	<form method="post" action={ templ.URL(v.SiteBase + "/settings/auto-update") } class="flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-3">
+		if v.AutoUpdate {
+			<input type="hidden" name="enabled" value="0"/>
+		} else {
+			<input type="hidden" name="enabled" value="1"/>
+		}
+		<span class="flex flex-col leading-tight">
+			<span class="text-[13px] font-medium text-app">{ T(v.Lang, "ajustes.about.autoUpdate") }</span>
+			<span class="text-[10px] text-faint">{ T(v.Lang, "ajustes.about.autoUpdateWhen") }</span>
+		</span>
+		<button type="submit" role="switch" aria-checked={ boolStr(v.AutoUpdate) } aria-label={ T(v.Lang, "ajustes.about.autoUpdate") } class="group inline-flex">
+			<span class={ "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors", templ.KV("border-brand bg-brand", v.AutoUpdate), templ.KV("border-app bg-surface-2", !v.AutoUpdate) }>
+				<span class={ "absolute left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform", templ.KV("translate-x-4", v.AutoUpdate) }></span>
+			</span>
+		</button>
+	</form>
 }
 
 // ── 5b. Tokens de API (issue #221) ─────────────────────────────────────────
@@ -1154,22 +1236,7 @@ templ ajustesAdmin(v ajustesView) {
 			</div>
 			// Autoactualizar: el timer semanal (domingo 03:00) lee el fichero
 			// que crea o borra este formulario. Activado por defecto.
-			<form method="post" action="/settings/auto-update" class="flex h-9 items-center gap-2 rounded-lg border border-app bg-surface px-3">
-				if v.AutoUpdate {
-					<input type="hidden" name="enabled" value="0"/>
-				} else {
-					<input type="hidden" name="enabled" value="1"/>
-				}
-				<span class="flex flex-col leading-tight">
-					<span class="text-[13px] font-medium text-app">{ T(v.Lang, "ajustes.about.autoUpdate") }</span>
-					<span class="text-[10px] text-faint">{ T(v.Lang, "ajustes.about.autoUpdateWhen") }</span>
-				</span>
-				<button type="submit" role="switch" aria-checked={ boolStr(v.AutoUpdate) } aria-label={ T(v.Lang, "ajustes.about.autoUpdate") } class="group inline-flex">
-					<span class={ "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors", templ.KV("border-brand bg-brand", v.AutoUpdate), templ.KV("border-app bg-surface-2", !v.AutoUpdate) }>
-						<span class={ "absolute left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform", templ.KV("translate-x-4", v.AutoUpdate) }></span>
-					</span>
-				</button>
-			</form>
+			@ajustesAutoUpdate(v)
 			<details class="group">
 				<summary class="inline-flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-app bg-surface px-3 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-app group-open:border-brand group-open:bg-brand/10 group-open:text-brand-ink">
 					@iconUserPlus("h-4 w-4")
@@ -1448,7 +1515,7 @@ templ ajustesAudit(v ajustesView) {
 // estimaciones de ahorro y CO2 del histórico.
 templ ajustesPrices(v ajustesView) {
 	@ajustesSection("precios", T(v.Lang, "ajustes.sections.precios")) {
-		<form method="post" action="/settings/prices" class="flex flex-col gap-4">
+		<form method="post" action={ templ.URL(v.SiteBase + "/settings/prices") } class="flex flex-col gap-4">
 			<div class="grid gap-4 sm:grid-cols-3">
 				@ajPriceField(v, "price_import", T(v.Lang, "ajustes.prices.buy"), v.PriceImport, "€/kWh")
 				@ajPriceField(v, "price_export", T(v.Lang, "ajustes.prices.sell"), v.PriceExport, "€/kWh")

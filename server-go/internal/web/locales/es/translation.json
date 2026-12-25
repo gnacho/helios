@@ -925,7 +925,11 @@
     "now": "Ahora",
     "autosuficiencia": "Autosuficiencia",
     "export": "Vertido",
-    "share": "Producción de hoy por instalación"
+    "share": "Producción de hoy por instalación",
+    "siteSettingsToken": "El token de esta instalación no permite guardar ajustes: hace falta uno con permiso de escritura de un administrador de la instalación.",
+    "siteSettingsTokenDetail": "Crea o usa un token con alcance de escritura que pertenezca a un administrador de la instalación para editarla desde el hub.",
+    "siteSettingsVersion": "Esta instalación no admite ajustes remotos.",
+    "siteSettingsVersionDetail": "Actualiza la instalación a la versión que trae los ajustes remotos para editarla desde el hub."
   },
   "invhistorico": {
     "title": "Histórico por inversor",

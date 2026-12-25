@@ -923,7 +923,11 @@
     "now": "当前",
     "autosuficiencia": "自给率",
     "export": "上网",
-    "share": "今日各安装发电量"
+    "share": "今日各安装发电量",
+    "siteSettingsToken": "此安装的令牌无法保存设置：需要写入权限，并且属于该安装的管理员。",
+    "siteSettingsTokenDetail": "创建或使用一个具有写入权限且属于安装管理员的令牌，以便从集线器编辑它。",
+    "siteSettingsVersion": "此安装不支持远程设置。",
+    "siteSettingsVersionDetail": "将安装更新到支持远程设置的版本后，即可从集线器编辑它。"
   },
   "invhistorico": {
     "title": "按逆变器查看历史",
