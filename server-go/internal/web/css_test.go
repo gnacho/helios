@@ -685,3 +685,18 @@ func TestNoTemplatePaintsTextWithARawSeries(t *testing.T) {
 		}
 	}
 }
+
+// The accent bar of the active entry slides from the entry you left. The
+// server offset came from the Referer, which the patch request does not
+// carry, so the bar only faded in place; sidebar.js animates it now.
+func TestAccentBarSlidesBetweenEntries(t *testing.T) {
+	js, err := os.ReadFile(filepath.Join("assets", "js", "sidebar.js"))
+	if err != nil {
+		t.Fatalf("sidebar.js: %v", err)
+	}
+	for _, want := range []string{".vt-accent", "el.animate(", "reducedMotion()"} {
+		if !strings.Contains(string(js), want) {
+			t.Fatalf("sidebar.js ya no lleva %q: la barra de acento vuelve a saltar", want)
+		}
+	}
+}

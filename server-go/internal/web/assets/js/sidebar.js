@@ -1,5 +1,6 @@
 // sidebar.js - static helper (no app logic): keeps the expanded sidebar as
-// wide as its content and its fold animated (#395, #309).
+// wide as its content and its fold animated (#395, #309), and slides the
+// accent bar of the active entry from the entry you left.
 //
 // The aside is width: var(--sb-w, max-content). Without this script it is
 // already sized to its labels, which change with the language; the fold just
@@ -47,11 +48,62 @@
     }
   }
 
+  // ── Accent bar ──────────────────────────────────────────────────────
+  // The menu is repainted by a patch, so the bar of the new entry is a new
+  // element. The server used to send the offset from the Referer, but the
+  // patch request goes out after pushState and without a usable Referer, so
+  // the bar only faded in place. Here the last position is remembered and
+  // the new bar is animated from it. transform adds to the translate that
+  // centres the bar and ends at none, so it lands where the CSS puts it.
+  var accentKey = "helios-accent:" + key;
+  var lastAccent = null;
+  var lastTop = null;
+
+  function reducedMotion() {
+    return root.classList.contains("reduce-motion") ||
+      (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  function accentTop(el, a) {
+    return el.getBoundingClientRect().top - a.getBoundingClientRect().top;
+  }
+
+  function trackAccent(a) {
+    var el = a.querySelector('nav[data-sb="side"] .vt-accent');
+    if (!el) {
+      lastAccent = null;
+      return;
+    }
+    if (el === lastAccent) {
+      return;
+    }
+    var top = accentTop(el, a);
+    var from = lastTop;
+    if (from === null) {
+      try {
+        var saved = sessionStorage.getItem(accentKey);
+        if (saved !== null) { from = parseFloat(saved); }
+      } catch (e) { from = null; }
+    }
+    lastAccent = el;
+    lastTop = top;
+    try { sessionStorage.setItem(accentKey, String(top)); } catch (e) { /* private mode */ }
+    if (from === null || Math.abs(from - top) < 1 || reducedMotion() || !el.animate) {
+      return;
+    }
+    el.getAnimations().forEach(function (an) { an.cancel(); });
+    el.animate(
+      [{ transform: "translateY(" + (from - top) + "px)" }, { transform: "translateY(0)" }],
+      { duration: 320, easing: "cubic-bezier(0.25, 1, 0.5, 1)" }
+    );
+  }
+
   function init() {
     var a = aside();
     if (!a) {
       return;
     }
+    trackAccent(a);
     if (!expandedMarkup(a)) {
       var saved = 0;
       try { saved = parseInt(localStorage.getItem(key) || "0", 10); } catch (e) { saved = 0; }
@@ -64,6 +116,8 @@
     // once the expanded markup has landed.
     var queued = false;
     new MutationObserver(function () {
+      // Before the next paint, or the new bar flashes at its final place.
+      trackAccent(a);
       if (queued) { return; }
       queued = true;
       requestAnimationFrame(function () { queued = false; measure(); });
