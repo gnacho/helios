@@ -242,12 +242,12 @@ templ sidebar(p pageProps, collapsed bool) {
 		id="nav-primary"
 		class={ "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-app bg-surface transition-[width] duration-200 ease-out lg:flex",
 			templ.KV("w-16 items-center py-3", collapsed), templ.KV("w-[232px]", !collapsed) }
-		data-class={ sidebarClassExpr(collapsed) }
+		data-class={ sidebarClassExpr() }
 	>
 		<!--#nav-primary-->
 		if collapsed {
 			@logo(p, true)
-			<nav class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
+			<nav data-sb="rail" class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
 				for _, item := range navEntriesForProps(p) {
 					@iconNavLink(p, item)
 				}
@@ -258,7 +258,7 @@ templ sidebar(p pageProps, collapsed bool) {
 			</div>
 		} else {
 			@logo(p, false)
-			<nav class="flex-1 space-y-1 overflow-y-auto p-3" aria-label={ T(p.Lang, "nav.dashboard") }>
+			<nav data-sb="side" class="flex-1 space-y-1 overflow-y-auto p-3" aria-label={ T(p.Lang, "nav.dashboard") }>
 				for _, item := range navEntriesForProps(p) {
 					@navSideLink(p, item)
 				}
