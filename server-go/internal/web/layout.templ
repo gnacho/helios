@@ -365,18 +365,18 @@ templ sidebar(p pageProps, collapsed bool) {
 
 templ navSideLink(p pageProps, item navEntry) {
 	{{ label := navLabel(p, item.Key) }}
-	<a href={ templ.URL(item.Path) } data-on:click__prevent={ navPatchExpr(item.Path) } aria-label={ label } class={ "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150", templ.KV("bg-surface-2 text-brand-ink", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)), templ.KV("nav-in-down", navItemActive(p.Path, item) && p.NavDir == "down"), templ.KV("nav-in-up", navItemActive(p.Path, item) && p.NavDir == "up") }>
+	<a href={ templ.URL(item.Path) } data-on:click__prevent={ navPatchExpr(item.Path) } aria-label={ label } class={ "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150", templ.KV("bg-surface-2 text-brand-ink", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)) }>
 		@iconForNav(item.IconKey, "h-[18px] w-[18px] shrink-0")
 		<span class="flex-1 whitespace-nowrap pr-3">{ label }</span>
 		if navItemActive(p.Path, item) {
-			<span class="vt-accent bg-brand-gradient absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full" style={ navShiftStyle(p) }></span>
+			<span class="vt-accent bg-brand-gradient absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full"></span>
 		}
 	</a>
 }
 
 templ iconNavLink(p pageProps, item navEntry) {
 	{{ label := navLabel(p, item.Key) }}
-	<a href={ templ.URL(item.Path) } data-on:click__prevent={ navPatchExpr(item.Path) } aria-label={ label } class={ "group relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors", templ.KV("bg-surface-2 text-brand-ink", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)), templ.KV("nav-in-down", navItemActive(p.Path, item) && p.NavDir == "down"), templ.KV("nav-in-up", navItemActive(p.Path, item) && p.NavDir == "up") }>
+	<a href={ templ.URL(item.Path) } data-on:click__prevent={ navPatchExpr(item.Path) } aria-label={ label } class={ "group relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors", templ.KV("bg-surface-2 text-brand-ink", navItemActive(p.Path, item)), templ.KV("text-muted hover:bg-surface-2/50 hover:text-app", !navItemActive(p.Path, item)), templ.KV("vt-slide", navItemActive(p.Path, item)) }>
 		@iconForNav(item.IconKey, "h-[18px] w-[18px]")
 		<span class="pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded-md border border-app bg-surface px-2 py-1 text-xs text-app group-hover:block">{ label }</span>
 	</a>
@@ -596,7 +596,7 @@ templ bottomNavItem(p pageProps, item navEntry) {
 			data-on:click__prevent={ navPatchExpr(item.Path) }
 			data-active="true"
 			aria-label={ label }
-			class={ "vt-slide relative flex min-w-[64px] flex-1 flex-col items-center justify-center gap-1", templ.KV("nav-in-down", p.NavDir == "down"), templ.KV("nav-in-up", p.NavDir == "up") }
+			class="vt-slide relative flex min-w-[64px] flex-1 flex-col items-center justify-center gap-1"
 		>
 			@bottomNavItemInner(item, true, label)
 		</a>
