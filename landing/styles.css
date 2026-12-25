@@ -417,6 +417,14 @@ ol.statutes { list-style: none; display: grid; grid-template-columns: 1fr; gap: 
 .statutes-btn:hover { box-shadow: 0 8px 24px rgb(var(--amber) / 0.5); }
 .statutes-btn:hover::after { transform: translateX(4px); }
 
+/* ── Hub ── */
+.hub-shot { max-width: 900px; margin: 0 auto 40px; border-radius: var(--radius-card); overflow: hidden; box-shadow: var(--shadow-pop); }
+.hub-shot img { display: block; width: 100%; height: auto; }
+.hub-shot figcaption {
+  text-align: center; padding: 10px; color: rgb(var(--text-secondary)); font-size: 0.75rem;
+  background: rgb(var(--surface));
+}
+
 /* ── Slider ── */
 .slider { max-width: 900px; margin: 0 auto; }
 .slider-viewport { overflow: hidden; border-radius: var(--radius-card); box-shadow: var(--shadow-pop); }
