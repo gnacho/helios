@@ -8,6 +8,10 @@
 // Todo determinista por fecha: la misma hora de un día da los mismos valores.
 import WebSocket, { WebSocketServer } from 'ws'
 
+// La demo se ve en hora de Madrid: el reloj del mock tiene que ser el mismo,
+// aunque el contenedor esté en UTC (#417). Node relee TZ al asignarla.
+process.env.TZ = process.env.TZ || 'Europe/Madrid'
+
 const PORT = Number(process.env.PORT || 8094)
 const TOKEN = process.env.TOKEN || 'demo-token'
 const TICK_MS = Number(process.env.TICK_MS || 5000)
@@ -27,114 +31,185 @@ function daySeed(dateStr) {
   return h
 }
 
-// Perfil de potencia de cada inversor a lo largo del día (kW), en función de la
-// hora decimal y del día del año (más sol en verano).
-function daySolarTotal(date) {
-  const doy = (Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86400000
-  const season = Math.cos(TAU * (doy - 172) / 365)
-  const base = 32 + 16 * season // 16 kWh (dic) … 48 kWh (jul)
-  const noise = sinNoise(daySeed(date.toISOString().slice(0, 10)), 7, 4)
-  return clamp(base + noise, 6, 55)
+// ── Modelo del día (#417) ───────────────────────────────────────────────────
+// Una sola simulación por día en tramos de 5 min alimenta los estados en vivo,
+// las estadísticas de 5 min y los totales diarios, así que todo cuadra: el SOC
+// sale de integrar la potencia de la batería y la red es lo que falta o sobra.
+const SLOTS = 288
+const DT = 5 / 60 // h
+const BAT_KWH = 5.12
+const BAT_MIN = 20 // % reserva
+const BAT_MAX_KW = 2.6
+const PV_PEAK_KW = 6.0 // 4,4 + 2,7 kWp × 0,85
+const SOLIS_SHARE = 0.62
+
+function ymd(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
 }
-function solarCurve(h, maxKw) {
-  if (h < 6.5 || h > 21.5) return 0
-  const peak = 13.6
-  const width = 3.6
-  const w = width * (1 + 0.12 * Math.sin((h - 6) / 2))
-  let k = Math.exp(-((h - peak) ** 2) / (2 * w * w))
-  const clouds = Math.sin(h * 7.3) * 0.08
-  return clamp(maxKw * (k + clouds), 0, maxKw * 0.9)
+function prevDay(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00')
+  d.setDate(d.getDate() - 1)
+  return ymd(d)
 }
-function consumptionCurve(h) {
+function seasonOf(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00')
+  const doy = (d - new Date(d.getFullYear(), 0, 1)) / 86400000
+  return Math.cos(TAU * (doy - 172) / 365) // 1 en junio, -1 en diciembre
+}
+// Salida y puesta del sol aproximadas para Madrid (hora local).
+function sunTimes(dateStr) {
+  const s = seasonOf(dateStr)
+  return { rise: 7.65 - 0.8 * s, set: 19.95 + 1.85 * s }
+}
+function daySolarTotal(dateStr) {
+  const seed = daySeed(dateStr)
+  const base = 30 + 15 * seasonOf(dateStr) // ~15 kWh (dic) … ~45 kWh (jul)
+  // Uno de cada cuatro días, más o menos, viene nublado.
+  const cloudy = sinNoise(seed, 11, 1) > 0.5 ? 0.3 + 0.15 * (sinNoise(seed, 13, 1) + 1) / 2 : 1
+  return clamp((base + sinNoise(seed, 7, 4)) * cloudy, 3, 52)
+}
+function dayConsumptionTotal(dateStr) {
+  return clamp(12 + sinNoise(daySeed(dateStr), 2, 3), 7, 20)
+}
+function solarShape(h, rise, set) {
+  if (h <= rise || h >= set) return 0
+  return Math.sin(Math.PI * (h - rise) / (set - rise)) ** 1.6
+}
+function consumptionShape(h) {
   // Casa: pico mañana, valle tarde, pico noche.
   let v = 0.45
   v += 1.15 * Math.exp(-((h - 8.2) ** 2) / (2 * 1.1 ** 2))
   v += 0.55 * Math.exp(-((h - 14.2) ** 2) / (2 * 1.6 ** 2))
   v += 1.6 * Math.exp(-((h - 21.2) ** 2) / (2 * 1.7 ** 2))
-  return clamp(v, 0.25, 3.6)
+  return v
 }
-function batteryMode(h) {
-  if (h >= 11 && h <= 16.5) return 'Cargando'
-  if (h >= 19 && h <= 23.5) return 'Descargando'
+
+const simCache = new Map()
+// simulateDay(dateStr) → { slots: [{solar, solis, fox, cons, bat, soc, grid}], startSoc, endSoc }
+// bat > 0 carga, < 0 descarga (kW); grid > 0 importa, < 0 exporta (kW);
+// soc es el estado al principio del tramo. El SOC inicial es el final del día
+// anterior (simulado a su vez desde un 45 %), para que los días encadenen.
+function simulateDay(dateStr, startSoc) {
+  const key = dateStr + '|' + (startSoc ?? '')
+  const hit = simCache.get(key)
+  if (hit) return hit
+  if (startSoc === undefined) startSoc = simulateDay(prevDay(dateStr), 45).endSoc
+  const seed = daySeed(dateStr)
+  const { rise, set } = sunTimes(dateStr)
+  const solarKwh = daySolarTotal(dateStr)
+  const consKwh = dayConsumptionTotal(dateStr)
+  let solarNorm = 0
+  let consNorm = 0
+  for (let i = 0; i < SLOTS; i++) {
+    const h = (i + 0.5) * DT
+    solarNorm += solarShape(h, rise, set) * DT
+    consNorm += consumptionShape(h) * DT
+  }
+  const slots = []
+  let soc = startSoc
+  for (let i = 0; i < SLOTS; i++) {
+    const h = (i + 0.5) * DT
+    // Nubes suaves: atenúan, no suben de la curva.
+    const cloud = 1 - 0.35 * Math.max(0, Math.sin(h * 2.1 + seed % 7) * Math.sin(h * 0.9 + seed % 5))
+    const solar = Math.min(PV_PEAK_KW, solarShape(h, rise, set) / solarNorm * solarKwh * cloud)
+    const cons = consumptionShape(h) / consNorm * consKwh * (1 + sinNoise(seed + i, 1, 0.08))
+    const surplus = solar - cons
+    let bat = 0
+    if (surplus > 0.05) {
+      const room = (100 - soc) / 100 * BAT_KWH / DT / 0.95
+      bat = Math.min(surplus, BAT_MAX_KW, room)
+      soc += bat * DT * 0.95 / BAT_KWH * 100
+    } else if (surplus < -0.05) {
+      const avail = (soc - BAT_MIN) / 100 * BAT_KWH / DT
+      bat = -Math.min(-surplus, BAT_MAX_KW, Math.max(0, avail))
+      soc += bat * DT / BAT_KWH * 100
+    }
+    soc = clamp(soc, 0, 100)
+    const prevSoc = slots.length ? slots[slots.length - 1].socEnd : startSoc
+    slots.push({
+      solar, solis: solar * SOLIS_SHARE, fox: solar * (1 - SOLIS_SHARE),
+      cons, bat, soc: prevSoc, socEnd: soc, grid: cons - solar + bat,
+    })
+  }
+  const out = { slots, startSoc, endSoc: soc }
+  if (simCache.size > 64) simCache.clear()
+  simCache.set(key, out)
+  return out
+}
+function slotAt(dateStr, h) {
+  const sim = simulateDay(dateStr)
+  return sim.slots[clamp(Math.floor(h / DT), 0, SLOTS - 1)]
+}
+function batteryModeOf(batKw) {
+  if (batKw > 0.05) return 'Cargando'
+  if (batKw < -0.05) return 'Descargando'
   return 'Reposo'
 }
-function batteryPowerKw(h) {
-  const m = batteryMode(h)
-  if (m === 'Cargando') return round2(clamp(2.1 - Math.abs(h - 13.5) * 0.18, 0.35, 2.2))
-  if (m === 'Descargando') return round2(clamp(1.7 - Math.abs(h - 21) * 0.22, 0.3, 1.8))
-  return 0
+function sunState(h, dateStr = todayStr()) {
+  const { rise, set } = sunTimes(dateStr)
+  return h >= rise && h <= set ? 'above_horizon' : 'below_horizon'
 }
-function socAt(h, seed) {
-  // 40 % al amanecer → carga a 100 % hacia las 15:30 → descarga hacia ~30-55 % de noche
-  if (h <= 6.8) return 42 + sinNoise(seed, 3, 6)
-  if (h < 15.5) {
-    const t = (h - 6.8) / (15.5 - 6.8)
-    return 42 + sinNoise(seed, 3, 6) + 58 * Math.min(1, t * 1.15)
-  }
-  if (h < 19.5) return 100
-  const t = Math.min(1, (h - 19.5) / 4.5)
-  const floor = 28 + sinNoise(seed, 5, 10)
-  return 100 - (100 - floor) * t
-}
-function gridAt(h, seed, solisKw, foxKw, consKw, batKw) {
-  const production = solisKw + foxKw
-  const balance = production - consKw - batKw // + excedente → export, − → import
-  if (balance > 0.12) return { mag: round1(balance), dir: 'export' }
-  if (balance < -0.12) return { mag: round1(-balance), dir: 'import' }
-  return { mag: 0, dir: 'none' }
-}
-function sunState(h) {
-  return h >= 7.1 && h <= 21.2 ? 'above_horizon' : 'below_horizon'
-}
-function sunAttrs(h) {
-  const alt = sunState(h) === 'above_horizon'
-    ? 68 * Math.sin(Math.PI * (h - 7.1) / (21.2 - 7.1))
-    : -12 + 8 * Math.sin(Math.PI * (h - 21.2) / (24 - 21.2 + 7.1))
+function sunAttrs(h, dateStr = todayStr()) {
+  const { rise, set } = sunTimes(dateStr)
+  const noon = (rise + set) / 2
+  const maxAlt = 47 + 23 * seasonOf(dateStr)
+  const alt = sunState(h, dateStr) === 'above_horizon'
+    ? maxAlt * Math.sin(Math.PI * (h - rise) / (set - rise))
+    : -12
   return {
     elevation: round1(alt),
-    azimuth: round1(alt > 0 ? (h - 14.1) * 14 : 0),
-    next_rising: isoTime(7.1 + (h > 7.1 ? 24 : 0)),
-    next_setting: isoTime(21.2 + (h > 21.2 ? 24 : 0)),
+    azimuth: round1(alt > 0 ? 180 + (h - noon) * 15 : 0),
+    next_rising: isoTime(rise + (h > rise ? 24 : 0)),
+    next_setting: isoTime(set + (h > set ? 24 : 0)),
   }
 }
 function isoTime(h) {
   const d = new Date()
-  const hh = Math.floor(h) % 24
-  const mm = Math.floor((h - Math.floor(h)) * 60)
-  d.setHours(hh, mm, 0, 0)
-  return d.toISOString()
+  d.setHours(0, 0, 0, 0)
+  return new Date(d.getTime() + h * 3600000).toISOString()
 }
 function tempAt(h, seed) {
-  return round1(17 + 14 * Math.sin(Math.PI * (h - 6.5) / 14) + sinNoise(seed, 9, 1.5))
+  return round1(9 + 7 * Math.sin(Math.PI * (h - 8) / 12) + sinNoise(seed, 9, 1.5))
 }
 
-// ── Contadores de energía (kWh diarios) ─────────────────────────────────────
-// Total del día y reparto entre medidores. Determinista por fecha.
-function dayEnergy(date) {
-  const seed = daySeed(date.toISOString().slice(0, 10))
-  const solar = daySolarTotal(date)
-  const solis = solar * 0.62
-  const fox = solar * 0.38
-  const consumption = clamp(16 + sinNoise(seed, 2, 3.5), 9, 24)
-  const batCap = 5.12
-  const surplus = Math.max(0, solar - consumption)
-  const batCharge = clamp(Math.min(surplus, batCap) * 0.98, 0, batCap)
-  const batDischarge = clamp(batCharge * 0.92, 0, batCap)
-  const gridImport = Math.max(0, consumption - solar - batDischarge + batCharge * 0)
-  const gridExport = Math.max(0, solar - consumption - batCharge)
-  return {
+// ── Contadores de energía (kWh) ─────────────────────────────────────────────
+// Energía del día hasta la hora h (24 = día completo), integrada de la misma
+// simulación que las curvas.
+const energyCache = new Map()
+function dayEnergy(date, uptoH = 24) {
+  const dateStr = typeof date === 'string' ? date : ymd(date)
+  const full = uptoH >= 24
+  if (full && energyCache.has(dateStr)) return energyCache.get(dateStr)
+  const n = clamp(Math.floor(uptoH / DT), 0, SLOTS)
+  let solis = 0, fox = 0, cons = 0, imp = 0, exp = 0, chg = 0, dis = 0
+  const { slots } = simulateDay(dateStr)
+  for (let i = 0; i < n; i++) {
+    const x = slots[i]
+    solis += x.solis * DT; fox += x.fox * DT; cons += x.cons * DT
+    if (x.grid > 0) imp += x.grid * DT; else exp -= x.grid * DT
+    if (x.bat > 0) chg += x.bat * DT; else dis -= x.bat * DT
+  }
+  const e = {
     solis, fox,
-    consumo: consumption,
-    consumoRespaldo: round2(consumption * 0.62),
-    consumoVivienda: round2(consumption * 0.28),
-    consumoAlmacen: round2(consumption * 0.10),
-    redImport: round2(gridImport),
-    redExport: round2(gridExport),
-    batCharge: round2(batCharge),
-    batDischarge: round2(batDischarge),
-    solisDeep: round2(solar),       // energia_solis_diaria_um = total planta
+    consumo: round2(cons),
+    consumoRespaldo: round2(cons * 0.62),
+    consumoVivienda: round2(cons * 0.28),
+    consumoAlmacen: round2(cons * 0.10),
+    redImport: round2(imp),
+    redExport: round2(exp),
+    batCharge: round2(chg),
+    batDischarge: round2(dis),
+    solisDeep: round2(solis + fox), // energia_solis_diaria_um = total planta
     foxDeep: round2(fox),           // almacen_pinza_energy_produced_b
   }
+  if (full) {
+    if (energyCache.size > 5000) energyCache.clear()
+    energyCache.set(dateStr, e)
+  }
+  return e
+}
+function nowEnergy() {
+  return dayEnergy(todayStr(), hourDecimal())
 }
 
 // Contador acumulado (lifetime) al final de un día concreto.
@@ -153,7 +228,7 @@ function lifetimeAt(dateStr, entity, endOfDay) {
     value += totalFor(entity, e)
     d.setDate(d.getDate() + 1)
     if (lifetimeCache.size > 20000) lifetimeCache.clear()
-    lifetimeCache.set(d.toISOString().slice(0, 10) + '|' + entity, { value, dayEnd: false })
+    lifetimeCache.set(ymd(d) + '|' + entity, { value, dayEnd: false })
   }
   return value
 }
@@ -191,24 +266,23 @@ const todayBaseline = new Map() // entity → valor contador a 00:00 de hoy
 
 function powerOf(dateStr, h) {
   const seed = daySeed(dateStr)
-  const solisKw = solarCurve(h, 3.75)                    // 4,4 kWp × 0,85
-  const foxKw = solarCurve(h, 2.3)                       // 2,7 kWp × 0,85
-  const consKw = consumptionCurve(h)
-  const batKw = batteryPowerKw(h)
-  const g = gridAt(h, seed, solisKw, foxKw, consKw, batKw)
-  const batP = batteryPowerKw(h)
+  const x = slotAt(dateStr, h)
+  const batKw = round2(x.bat)
+  const soc = x.soc + (x.socEnd - x.soc) * ((h / DT) % 1)
+  const g = x.grid
   return {
-    solisKw: round2(solisKw),
-    foxW: round2(foxKw * 1000),
-    batKw: batP,
-    batState: batteryMode(h),
-    soc: round1(socAt(h, seed)),
-    gridMag: g.mag, gridDir: g.dir,
-    consRespaldoW: round2(consKw * 0.62 * 1000),
-    consViviendaW: round2(consKw * 0.28 * 1000),
-    consAlmacenW: round2(consKw * 0.10 * 1000),
+    solisKw: round2(x.solis),
+    foxW: round2(x.fox * 1000),
+    batKw,
+    batState: batteryModeOf(x.bat),
+    soc: round1(soc),
+    gridMag: Math.abs(g) > 0.12 ? round1(Math.abs(g)) : 0,
+    gridDir: g > 0.12 ? 'import' : g < -0.12 ? 'export' : 'none',
+    consRespaldoW: round2(x.cons * 0.62 * 1000),
+    consViviendaW: round2(x.cons * 0.28 * 1000),
+    consAlmacenW: round2(x.cons * 0.10 * 1000),
     temp: tempAt(h, seed),
-    ...batteryDetail(dateStr, h, socAt(h, seed), batP, batteryMode(h)),
+    ...batteryDetail(dateStr, h, soc, x.bat, batteryModeOf(x.bat)),
   }
 }
 
@@ -226,20 +300,12 @@ function batteryDetail(dateStr, h, soc, batKw, mode) {
   }
 }
 
-function fractionOfDay(dateStr) {
-  const now = new Date()
-  const start = new Date(dateStr + 'T00:00:00')
-  const end = new Date(dateStr + 'T23:59:59')
-  const span = end.getTime() - start.getTime()
-  return clamp((now.getTime() - start.getTime()) / span, 0, 1)
-}
-
 function initLive() {
   const dateStr = todayStr()
   const h = hourDecimal()
   const p = powerOf(dateStr, h)
   const seed = daySeed(dateStr)
-  const e = dayEnergy(new Date())
+  const e = nowEnergy()
   live.clear()
   const set = (id, state, attributes = {}) => {
     const lu = new Date().toISOString()
@@ -268,12 +334,11 @@ function initLive() {
   })
   set('sensor.sensor_temp_ext_temperature', p.temp, { unit_of_measurement: '°C', device_class: 'temperature' })
 
-  // Contadores de hoy: se acumulan con la fracción del día transcurrida.
+  // Contadores de hoy: lo integrado por la simulación hasta ahora.
   for (const ent of TOTAL_ENTITIES) {
-    const e2 = dayEnergy(new Date())
     const t0 = lifetimeAt(dateStr, ent, false)
     todayBaseline.set(ent, t0)
-    set(ent, round2(t0 + totalFor(ent, e2) * fractionOfDay(dateStr)), { unit_of_measurement: 'kWh', device_class: 'energy' })
+    set(ent, round2(t0 + totalFor(ent, e)), { unit_of_measurement: 'kWh', device_class: 'energy' })
   }
   // Contadores diarios con hora (acumulan desde 00:00 de hoy)
   const todayE = {
@@ -288,11 +353,10 @@ function initLive() {
     'sensor.vivienda_medidor_energy': e.consumoVivienda,
     'sensor.almacen_pinza_energy_a': e.consumoAlmacen,
   }
-  const f = fractionOfDay(dateStr)
   for (const [ent, daily] of Object.entries(todayE)) {
     if (live.has(ent)) continue
     const base = todayBaseline.has(ent) ? todayBaseline.get(ent) : 0
-    set(ent, round2(base + daily * f), { unit_of_measurement: 'kWh', device_class: 'energy' })
+    set(ent, round2(base + daily), { unit_of_measurement: 'kWh', device_class: 'energy' })
   }
 }
 
@@ -332,11 +396,10 @@ function tickLive() {
     diffs['sun.sun'] = { '+': { s: sunS, a: sunAttrs(h), lu: upd } }
   }
   // Contadores acumulando
-  const f = fractionOfDay(dateStr)
-  const e = dayEnergy(new Date())
+  const e = nowEnergy()
   for (const ent of TOTAL_ENTITIES) {
     const t0 = todayBaseline.get(ent) || 0
-    updPow(ent, round2(t0 + totalFor(ent, e) * f))
+    updPow(ent, round2(t0 + totalFor(ent, e)))
   }
   const todayE = {
     'sensor.solis_energia_hoy': e.solis,
@@ -348,7 +411,7 @@ function tickLive() {
     'sensor.consumo_total_diario': e.consumo,
   }
   for (const [ent, daily] of Object.entries(todayE)) {
-    if (live.has(ent)) updPow(ent, round2(daily * f))
+    if (live.has(ent)) updPow(ent, round2(daily))
   }
   return diffs
 }
@@ -361,9 +424,10 @@ function statsFor(id, startTime, endTime, period, types) {
   // period === '5minute' (o cualquiera): medias por bucket de 5 min
   const rows = []
   const start = new Date(startTime)
-  const end = new Date(endTime)
+  // Nunca horas que aún no han llegado (#417).
+  const end = new Date(Math.min(new Date(endTime).getTime(), Date.now()))
   for (let t = new Date(start); t < end; t.setMinutes(t.getMinutes() + 5)) {
-    const dStr = t.toISOString().slice(0, 10)
+    const dStr = ymd(t)
     const h = t.getHours() + t.getMinutes() / 60
     const p = powerOf(dStr, h)
     const mean = meanFor(id, p)
@@ -393,8 +457,9 @@ function dayStats(id, startTime, endTime, types) {
   const today = todayStr()
   const d = new Date(start)
   while (d < end) {
-    const dStr = d.toISOString().slice(0, 10)
-    const e = dayEnergy(d)
+    const dStr = ymd(d)
+    if (dStr > today) break
+    const e = dStr === today ? nowEnergy() : dayEnergy(dStr)
     let state = null
     let sum = null
     if (TOTAL_ENTITIES.includes(id)) {
