@@ -42,8 +42,13 @@ jobs:
           go-version-file: server-go/go.mod
           cache-dependency-path: server-go/go.sum
 
-      - name: Instala templ CLI
-        run: go install github.com/a-h/templ/cmd/templ@v0.3.1070
+      # La versión sale de go.mod y no se escribe aquí: el CLI que genera los
+      # *_templ.go y la librería contra la que compilan tienen que ser la misma,
+      # y fijarla en el workflow era una segunda fuente que derivaba en cuanto
+      # Dependabot subía la librería (#423).
+      - name: Instala templ CLI (versión según server-go/go.mod)
+        working-directory: server-go
+        run: go install "github.com/a-h/templ/cmd/templ@$(go list -m -f '{{.Version}}' github.com/a-h/templ)"
 
       - name: Verifica artefactos web al día (templ + css)
         run: make web-check TEMPL="$(go env GOPATH)/bin/templ"
