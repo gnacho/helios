@@ -5,6 +5,42 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.13.1] - 2026-12-25
+
+Versión de seguridad: plegar el menú o cambiar el tema podía devolver el
+contenido de una página a quien no tenía sesión. Además, varios retoques del
+hub.
+
+### Security
+
+- **Plegar el menú y cambiar el tema ya no enseñan nada sin sesión.** Esas dos
+  acciones repintan la página en la que estás, y el repintado no comprobaba la
+  sesión: una petición sin iniciar sesión recibía el contenido de la página
+  pedida. Afectaba a cualquier instalación y a cualquier hub desde la 1.1.0.
+  Ahora, sin sesión, se guarda la preferencia y no se devuelve nada. Con
+  sesión, el repintado ya lleva al usuario, así que el nombre del chip y las
+  entradas de administrador no desaparecen al plegar el menú. Recomendamos
+  actualizar.
+
+### Changed
+
+- **Ajustes vuelve abajo, junto a plegar menú.** En una instalación del hub,
+  los ajustes de la instalación salen de la lista y vuelven al pie del menú,
+  como en una instalación normal. En móvil siguen en la barra inferior.
+- **El menú lateral mide lo que sus etiquetas.** Ya no ocupa 232 px fijos: se
+  ajusta al idioma (unos 170 px en castellano) con el mismo margen a cada
+  lado, y el lema del logo pasa a dos líneas en vez de ensancharlo.
+- **"Resumen" en vez de "Resumen global".** En el selector de instalaciones y
+  en el tablero del hub. El selector mide ahora lo que el nombre más largo.
+- **La barra de color del menú se desliza** desde la entrada que dejas hasta
+  la nueva.
+- El chip de usuario tiene un estado al pasar el ratón más visible.
+
+### Fixed
+
+- El selector de instalaciones se abría por debajo de la barra de pestañas
+  del cargador.
+
 ## [1.13.0] - 2026-12-25
 
 Cada instalación se configura entera desde el hub, el cargador del hub hace
