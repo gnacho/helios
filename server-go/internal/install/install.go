@@ -439,6 +439,22 @@ func ResolveInstall(database *db.DB) Topology {
 	return Normalize(*cfg.Topology, base)
 }
 
+// foreignInverters reports a saved inverter list with no key in common with
+// the base profile.
+func foreignInverters(saved []InverterInput, base []Inverter) bool {
+	if len(saved) == 0 {
+		return false
+	}
+	for _, s := range saved {
+		for _, b := range base {
+			if s.Key == b.Key {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // Normalize completa una topología del admin con los huecos del perfil base.
 func Normalize(cfg TopologyInput, base Topology) Topology {
 	out := base
@@ -449,6 +465,16 @@ func Normalize(cfg TopologyInput, base Topology) Topology {
 			var b Inverter
 			if i < len(base.Inverters) {
 				b = base.Inverters[i]
+				// The base inverter at the same index only describes this one
+				// when it is the same inverter. Otherwise its name, model,
+				// panels, kWp, battery, daily cap and energy corrections belong
+				// to the reference install and must not leak in (#403). Units
+				// stay: they only fill a saved config that left them out.
+				if b.Key != inv.Key {
+					b.Name, b.Model, b.Panels = "", "", ""
+					b.Kwp, b.TempC, b.BatteryKwh, b.EnergyCap = 0, 0, 0, 0
+					b.GlitchOffsets = nil
+				}
 			}
 			if validInverterKey(inv.Key) {
 				b.Key = inv.Key
@@ -546,6 +572,15 @@ func Normalize(cfg TopologyInput, base Topology) Topology {
 	}
 	if cfg.Energy != nil {
 		out.Energy = *cfg.Energy
+	}
+	// Saved inverters that share no key with the base ones mean another
+	// install: the reference profile's Solis status sensor and outdoor
+	// temperature sensor are not there either (#403). Only the reference
+	// profile carries a status sensor; the generic one holds placeholders
+	// that are meant to be inherited.
+	if base.StatusAttrsID != nil && foreignInverters(cfg.Inverters, base.Inverters) {
+		out.StatusAttrsID = nil
+		out.WeatherTemp = ""
 	}
 	if cfg.Sun != "" {
 		out.Sun = cfg.Sun

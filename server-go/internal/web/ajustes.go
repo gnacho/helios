@@ -259,20 +259,55 @@ func updateStepIndex(step string) int {
 // parsePanelsStr ports the React parsePanels("10 × 440 W"). Uses Fields so
 // the multi-byte "×" separator is never split mid-rune.
 func parsePanelsStr(s string) (panels, watts int) {
-	f := strings.Fields(s)
-	if len(f) < 3 {
-		return 0, 0
-	}
-	panels, _ = strconv.Atoi(f[0])
-	for i, tok := range f[1:] {
-		if strings.HasPrefix(tok, "×") || tok == "x" || tok == "X" {
-			if i+2 < len(f) {
-				watts, _ = strconv.Atoi(strings.TrimSuffix(f[i+2], "W"))
-			}
-			break
+	groups := parsePanelGroups(s)
+	for i, g := range groups {
+		panels += g.Count
+		if i == 0 {
+			watts = g.Watts
+		} else if g.Watts != watts {
+			watts = 0
 		}
 	}
 	return panels, watts
+}
+
+// panelGroup is one run of identical panels: "14 × 450 W".
+type panelGroup struct{ Count, Watts int }
+
+// parsePanelGroups reads the panels field, which may mix models joined with
+// "+": "14 × 450 W + 10 × 550 W" (#403). A group without a count is skipped.
+func parsePanelGroups(s string) []panelGroup {
+	var out []panelGroup
+	for _, part := range strings.Split(s, "+") {
+		m := panelGroupRe.FindStringSubmatch(part)
+		if m == nil {
+			continue
+		}
+		n, _ := strconv.Atoi(m[1])
+		w, _ := strconv.Atoi(m[2])
+		if n > 0 {
+			out = append(out, panelGroup{Count: n, Watts: w})
+		}
+	}
+	return out
+}
+
+// panelGroupRe: "14 × 450 W", "6 x 450W", "10x550".
+var panelGroupRe = regexp.MustCompile(`^\s*(\d+)\s*[xX×*]\s*(\d+)`)
+
+// panelsText is the card line: one group reads "10 placas × 440 W", several
+// read "24 placas · 14 × 450 W + 10 × 550 W".
+func panelsText(lang string, groups []panelGroup) string {
+	total := 0
+	parts := make([]string, 0, len(groups))
+	for _, g := range groups {
+		total += g.Count
+		parts = append(parts, strconv.Itoa(g.Count)+" × "+strconv.Itoa(g.Watts)+" W")
+	}
+	if len(groups) == 1 {
+		return T(lang, "ajustes.install.panels", map[string]string{"count": strconv.Itoa(total), "watts": strconv.Itoa(groups[0].Watts)})
+	}
+	return T(lang, "ajustes.install.panelsMixed", map[string]string{"count": strconv.Itoa(total), "groups": strings.Join(parts, " + ")})
 }
 
 // f2s formats a float for a form value without trailing zeros.
@@ -303,17 +338,6 @@ func parseCsvForm(s string) []string {
 		}
 	}
 	return out
-}
-
-// inverterColor mirrors Ajustes.tsx card colors.
-func inverterColor(key string) string {
-	switch key {
-	case "solis":
-		return "var(--c-solis)"
-	case "fox":
-		return "var(--c-fox)"
-	}
-	return "var(--brand)"
 }
 
 // descKeyFor ports the ConnectionSection role -> i18n key mapping.
@@ -442,22 +466,25 @@ func buildInstallCards(lang string, t install.Topology) []invCardView {
 	cards := make([]invCardView, 0, len(t.Inverters)+1)
 	var totalKwp float64
 	totalPanels := 0
-	for _, inv := range t.Inverters {
-		panels, watts := parsePanelsStr(inv.Panels)
+	pal := newPalette()
+	for i, inv := range t.Inverters {
+		groups := parsePanelGroups(inv.Panels)
+		panels, _ := parsePanelsStr(inv.Panels)
 		totalKwp += inv.Kwp
 		totalPanels += panels
 		c := invCardView{
 			// Paridad con el React: name = model || name.
 			Name:    inv.Model,
 			KwpText: formatNumber(lang, inv.Kwp, 1),
-			Color:   inverterColor(inv.Key),
+			// The same colour the inverter has in the charts (#402).
+			Color: InverterColor(inv.Key, pal, i),
 		}
 		if c.Name == "" {
 			c.Name = inv.Name
 		}
 		if panels > 0 {
 			c.HasPanels = true
-			c.PanelsText = T(lang, "ajustes.install.panels", map[string]string{"count": strconv.Itoa(panels), "watts": strconv.Itoa(watts)})
+			c.PanelsText = panelsText(lang, groups)
 		}
 		if inv.HasBattery {
 			c.HasBattery = true
@@ -473,7 +500,7 @@ func buildInstallCards(lang string, t install.Topology) []invCardView {
 	cards = append(cards, invCardView{
 		Name:       T(lang, "ajustes.install.totalLabel"),
 		KwpText:    formatNumber(lang, totalKwp, 1),
-		Color:      "var(--brand)",
+		Color:      "var(--c-total)",
 		IsTotal:    true,
 		HasPanels:  totalPanels > 0,
 		PanelsText: strconv.Itoa(totalPanels) + " " + T(lang, "ajustes.install.panelsShort"),

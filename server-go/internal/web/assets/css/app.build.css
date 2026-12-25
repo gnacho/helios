@@ -1129,12 +1129,6 @@
       border-color: color-mix(in oklab, var(--color-brand) 30%, transparent);
     }
   }
-  .border-brand\/35 {
-    border-color: color-mix(in srgb, rgb(var(--accent-rgb)) 35%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-brand) 35%, transparent);
-    }
-  }
   .border-brand\/40 {
     border-color: color-mix(in srgb, rgb(var(--accent-rgb)) 40%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
@@ -1756,8 +1750,8 @@
   .accent-\[var\(--accent\)\] {
     accent-color: var(--accent);
   }
-  .accent-\[var\(--brand\)\] {
-    accent-color: var(--brand);
+  .accent-\[var\(--color-brand\)\] {
+    accent-color: var(--color-brand);
   }
   .opacity-0 {
     opacity: 0%;
@@ -2708,7 +2702,8 @@
     --c-red-vertido: #06B6D4;
     --c-solis: #0EA5E9;
     --c-fox: #8B5CF6;
-    --c-inv0: #10B981;
+    --c-inv0: #3B82F6;
+    --c-total: #10B981;
     --c-inv1: #F43F5E;
     --c-inv2: #06B6D4;
     --c-inv3: #F59E0B;
@@ -2722,7 +2717,8 @@
     --ct-red-vertido: #007794;
     --ct-solis: #0071B2;
     --ct-fox: #7B49E3;
-    --ct-inv0: #007E4B;
+    --ct-inv0: #1D4ED8;
+    --ct-total: #007E4B;
     --ct-inv1: #D21044;
     --ct-inv2: #007794;
     --ct-inv3: #AA5900;
@@ -2789,7 +2785,8 @@
     --c-red-vertido: #22D3EE;
     --c-solis: #38BDF8;
     --c-fox: #A78BFA;
-    --c-inv0: #34D399;
+    --c-inv0: #60A5FA;
+    --c-total: #34D399;
     --c-inv1: #FB7185;
     --c-inv2: #22D3EE;
     --c-inv3: #FBBF24;
@@ -2804,6 +2801,7 @@
     --ct-solis: var(--c-solis);
     --ct-fox: var(--c-fox);
     --ct-inv0: var(--c-inv0);
+    --ct-total: var(--c-total);
     --ct-inv1: var(--c-inv1);
     --ct-inv2: var(--c-inv2);
     --ct-inv3: var(--c-inv3);

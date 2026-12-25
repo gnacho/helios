@@ -542,6 +542,7 @@
       "sunTodayHa": "使用 Home Assistant 的位置：↑ {{sunrise}} · ↓ {{sunset}}",
       "panels": "{{count}} 块 × {{watts}} W",
       "panelsShort": "块",
+      "panelsMixed": "{{count}} 块 · {{groups}}",
       "inverters": "逆变器",
       "battery": "电池 {{name}} · {{kwh}} kWh",
       "theoretical": "理论容量",

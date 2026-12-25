@@ -294,9 +294,9 @@ templ ajustesInstallFields(v ajustesView, autosave bool) {
 }
 
 templ ajustesInvCard(v ajustesView, c invCardView) {
-	<div class={ "group rounded-xl border-2 bg-surface p-4 transition-colors", templ.KV("border-brand/35", c.IsTotal) } style={ "border-color: color-mix(in srgb, " + c.Color + " 35%, transparent)" }>
+	<div class="group rounded-xl border-2 bg-surface p-4 transition-colors" style={ "border-color: color-mix(in srgb, " + c.Color + " 35%, transparent)" }>
 		<div class="mb-3 flex h-10 items-center gap-2">
-			<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={ "background-color: color-mix(in srgb, " + c.Color + " 12%, transparent); color: " + c.Color }>
+			<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={ "background-color: color-mix(in srgb, " + c.Color + " 12%, transparent); color: " + colorInk(c.Color) }>
 				if c.IsTotal {
 					@iconSun("h-4 w-4")
 				} else {
@@ -1315,7 +1315,7 @@ templ ajustesUpdateConfirm(v ajustesView) {
 			<div class="mt-1 whitespace-pre-line text-xs leading-snug text-muted" data-text="$latestBody"></div>
 		</div>
 		<label class="flex cursor-pointer items-start gap-2.5 rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-xs leading-snug text-amber-700 dark:text-amber-400">
-			<input type="checkbox" data-bind="$ack" class="mt-0.5 h-4 w-4 rounded border-app accent-[var(--brand)]"/>
+			<input type="checkbox" data-bind="$ack" class="mt-0.5 h-4 w-4 rounded border-app accent-[var(--color-brand)]"/>
 			<span>{ T(v.Lang, "update.dialog.downNotice") }</span>
 		</label>
 		<div class="flex justify-end gap-2">
@@ -1439,7 +1439,7 @@ templ ajustesUsers(v ajustesView) {
 					if !usr.IsMe {
 						<form method="post" action={ templ.URL("/settings/users/" + usr.ID + "/delete") } class="flex items-center gap-1.5">
 							<label class="flex cursor-pointer items-center gap-1 text-[11px] text-faint">
-								<input type="checkbox" name="confirm" required class="h-3.5 w-3.5 accent-[var(--brand)]"/>
+								<input type="checkbox" name="confirm" required class="h-3.5 w-3.5 accent-[var(--color-brand)]"/>
 								{ T(v.Lang, "admin.users.delete") }
 							</label>
 							<button type="submit" title={ T(v.Lang, "admin.users.delete") } class="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/30 text-rose-500 transition-colors hover:bg-rose-500/10">

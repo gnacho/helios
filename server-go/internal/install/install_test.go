@@ -307,3 +307,36 @@ func TestLiveEntitiesSubscribesBatteryDetailIDs(t *testing.T) {
 		}
 	}
 }
+
+// A saved inverter that is not the reference one must not inherit its panels,
+// kWp, daily cap or energy corrections (#403). The same key still does.
+func TestNormalizeDoesNotLeakTheReferenceInverter(t *testing.T) {
+	out := Normalize(TopologyInput{Inverters: []InverterInput{
+		{Key: "deye", Name: "Deye", PowerID: "sensor.deye_pv_power", PowerUnit: "W"},
+		{Key: "second", PowerID: "sensor.second_power"},
+	}}, LegacyTopology)
+	d := out.Inverters[0]
+	if d.Kwp != 0 || d.Panels != "" || d.Model != "" || d.TempC != 0 || d.BatteryKwh != 0 {
+		t.Fatalf("deye heredó datos de la instalación de referencia: %+v", d)
+	}
+	if d.EnergyCap != 100 {
+		t.Fatalf("energyCap = %v, want 100 (no el 35 del Solis)", d.EnergyCap)
+	}
+	s := out.Inverters[1]
+	if len(s.GlitchOffsets) != 0 || s.Name != "Inverter 2" {
+		t.Fatalf("el segundo inversor heredó el Fox: name=%q offsets=%v", s.Name, s.GlitchOffsets)
+	}
+	if s.PowerUnit != UnitW {
+		t.Fatalf("la unidad sí se hereda: %q", s.PowerUnit)
+	}
+	if out.StatusAttrsID != nil || out.WeatherTemp != "" {
+		t.Fatalf("heredó sensores de la instalación de referencia: status=%v temp=%q", out.StatusAttrsID, out.WeatherTemp)
+	}
+	same := Normalize(TopologyInput{Inverters: []InverterInput{{Key: "solis", PowerID: "sensor.solis_potencia_actual"}}}, LegacyTopology)
+	if same.StatusAttrsID == nil || same.WeatherTemp == "" {
+		t.Fatal("con la misma clave conserva los sensores de la base")
+	}
+	if same.Inverters[0].Kwp != 4.4 || same.Inverters[0].Panels == "" {
+		t.Fatalf("con la misma clave debe heredar: %+v", same.Inverters[0])
+	}
+}

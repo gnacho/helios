@@ -544,6 +544,7 @@
       "sunTodayHa": "Usando la ubicación de Home Assistant: ↑ {{sunrise}} · ↓ {{sunset}}",
       "panels": "{{count}} placas × {{watts}} W",
       "panelsShort": "placas",
+      "panelsMixed": "{{count}} placas · {{groups}}",
       "inverters": "inversores",
       "battery": "Batería {{name}} · {{kwh}} kWh",
       "theoretical": "Capacidad teórica",
