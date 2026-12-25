@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"net/url"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -280,6 +281,12 @@ func f2s(v float64) string {
 	}
 	s := strconv.FormatFloat(v, 'f', -1, 64)
 	return s
+}
+
+// decimalPrice formats a price float for a form value with a comma decimal
+// separator (the local page and the hub must render the same).
+func decimalPrice(v float64) string {
+	return strings.Replace(strconv.FormatFloat(v, 'f', -1, 64), ".", ",", 1)
 }
 
 // csvJoin/parseCsvForm port the React arrToCsv/csvToArr round-trip.
@@ -648,21 +655,7 @@ func (u *UI) buildAjustes(r *http.Request, userID string) ajustesView {
 		v.ChargerEnabled = cfg.CarCharger.Enabled
 		v.Chargers = buildChargerForms(cfg, lang)
 		v.BydEnabled = cfg.Byd.Enabled
-		v.BydValues = map[string]string{
-			"name":           cfg.Byd.Name,
-			"socId":          cfg.Byd.SocID,
-			"rangeId":        cfg.Byd.RangeID,
-			"odometerId":     cfg.Byd.OdometerID,
-			"batteryPowerId": cfg.Byd.BatteryPowerID,
-			"chargingId":     cfg.Byd.ChargingID,
-			"pluggedId":      cfg.Byd.PluggedID,
-			"onlineId":       cfg.Byd.OnlineID,
-			"lockedId":       cfg.Byd.LockedID,
-			"startChargeId":  cfg.Byd.StartChargeID,
-			"stopChargeId":   cfg.Byd.StopChargeID,
-			"forcePollId":    cfg.Byd.ForcePollID,
-			"chargeToFullId": cfg.Byd.ChargeToFullID,
-		}
+		v.BydValues = bydValuesMap(cfg)
 		if isAdmin && extensions.BydActive(cfg) {
 			for _, a := range bydPressActions(lang) {
 				a.ClickExpr = "$action = '" + a.Action + "'; @post('/api/byd/action')"
@@ -765,9 +758,9 @@ func (u *UI) buildAjustes(r *http.Request, userID string) ajustesView {
 			})
 		}
 	}
-	v.PriceImport = strings.Replace(strconv.FormatFloat(u.Prices.PriceImport, 'f', -1, 64), ".", ",", 1)
-	v.PriceExport = strings.Replace(strconv.FormatFloat(u.Prices.PriceExport, 'f', -1, 64), ".", ",", 1)
-	v.Co2Factor = strings.Replace(strconv.FormatFloat(u.Prices.Co2PerKwh, 'f', -1, 64), ".", ",", 1)
+	v.PriceImport = decimalPrice(u.Prices.PriceImport)
+	v.PriceExport = decimalPrice(u.Prices.PriceExport)
+	v.Co2Factor = decimalPrice(u.Prices.Co2PerKwh)
 	v.RepoVersion = version.Version
 	v.GoVersion = strings.Split(strings.TrimPrefix(runtime.Version(), "go"), "-")[0]
 	up := int(time.Since(processStart).Seconds())
@@ -879,8 +872,19 @@ func (u *UI) handleAjustesTopology(w http.ResponseWriter, r *http.Request) {
 		ajustesRedirectFlag(w, r, "err", "topology")
 		return
 	}
-	f := r.PostForm
+	flag, ok := u.ApplyTopology(username, userID, r.PostForm)
+	if ok {
+		ajustesRedirectFlag(w, r, "saved", flag)
+		return
+	}
+	ajustesRedirectFlag(w, r, "err", flag)
+}
 
+// ApplyTopology saves the topology section from the form fields. It is shared
+// by the local PRG handler and POST /api/settings/topology (the JSON API maps
+// the returned flag to {"ok":true,"flag":...} or {"ok":false,"error":...}).
+// ok=false means the save failed and flag is the error key.
+func (u *UI) ApplyTopology(username, userID string, f url.Values) (string, bool) {
 	count, _ := strconv.Atoi(f.Get("inv.count"))
 	if count < 1 || count > 10 {
 		count = 1
@@ -1006,8 +1010,7 @@ func (u *UI) handleAjustesTopology(w http.ResponseWriter, r *http.Request) {
 
 	// Mismas reglas que PUT /api/config: validar antes de normalizar (#203).
 	if err := install.ValidateTopologyInput(input); err != nil {
-		ajustesRedirectFlag(w, r, "err", "topologyKey")
-		return
+		return "topologyKey", false
 	}
 
 	normalized := install.Normalize(input, u.Install.Get())
@@ -1024,12 +1027,11 @@ func (u *UI) handleAjustesTopology(w http.ResponseWriter, r *http.Request) {
 	cfg["topology"] = normalized
 	out, err := json.Marshal(cfg)
 	if err != nil || u.DB.KVSet("install_config", string(out)) != nil {
-		ajustesRedirectFlag(w, r, "err", "topology")
-		return
+		return "topology", false
 	}
 	u.Install.Set(install.ResolveInstall(u.DB))
 	u.DB.Audit(username, userID, "config.change", map[string]any{"keys": []string{"topology"}})
-	ajustesRedirectFlag(w, r, "saved", "topology")
+	return "topology", true
 }
 
 func atof(s string) float64 {
@@ -1049,20 +1051,27 @@ func (u *UI) handleAjustesExtensions(w http.ResponseWriter, r *http.Request) {
 		ajustesRedirectFlag(w, r, "err", "extensions")
 		return
 	}
-	f := r.PostForm
+	flag, ok := u.ApplyExtensions(username, userID, r.PostForm)
+	if ok {
+		ajustesRedirectFlag(w, r, "saved", flag)
+		return
+	}
+	ajustesRedirectFlag(w, r, "err", flag)
+}
 
+// ApplyExtensions saves the extensions + BYD config from the form fields
+// (shared by the local PRG handler and POST /api/settings/extensions).
+func (u *UI) ApplyExtensions(username, userID string, f url.Values) (string, bool) {
 	// Add/remove chargers: botones dedicados que re-renderizan el form con el
 	// estado nuevo (sin JS). El resto de submits guardan.
 	if f.Get("action") == "add-charger" {
 		u.extAddCharger(username, userID)
-		ajustesRedirectFlag(w, r, "saved", "extensions")
-		return
+		return "extensions", true
 	}
 	if f.Get("action") == "remove-charger" {
 		idx, _ := strconv.Atoi(f.Get("remove"))
 		u.extRemoveCharger(idx, username, userID)
-		ajustesRedirectFlag(w, r, "saved", "extensions")
-		return
+		return "extensions", true
 	}
 
 	count, _ := strconv.Atoi(f.Get("chg.count"))
@@ -1120,12 +1129,11 @@ func (u *UI) handleAjustesExtensions(w http.ResponseWriter, r *http.Request) {
 	cfg := extensions.NormalizeConfig(raw, extensions.GenericExtensions)
 	out, err := json.Marshal(cfg)
 	if err != nil || u.DB.KVSet("extensions_config", string(out)) != nil {
-		ajustesRedirectFlag(w, r, "err", "extensions")
-		return
+		return "extensions", false
 	}
 	u.ExtStore.Set(cfg)
 	u.DB.Audit(username, userID, "extensions.change", map[string]any{"enabled": cfg.Enabled})
-	ajustesRedirectFlag(w, r, "saved", "extensions")
+	return "extensions", true
 }
 
 // extAddCharger appends a default charger (React NEW_CHARGER parity).
@@ -1174,22 +1182,52 @@ var bydConfigFields = []string{
 	"forcePollId", "chargeToFullId",
 }
 
+// bydValuesMap extracts the BYD form values from the extension config (the
+// subset shown in the settings form), shared by the local page and the hub.
+func bydValuesMap(cfg extensions.Config) map[string]string {
+	return map[string]string{
+		"name":           cfg.Byd.Name,
+		"socId":          cfg.Byd.SocID,
+		"rangeId":        cfg.Byd.RangeID,
+		"odometerId":     cfg.Byd.OdometerID,
+		"batteryPowerId": cfg.Byd.BatteryPowerID,
+		"chargingId":     cfg.Byd.ChargingID,
+		"pluggedId":      cfg.Byd.PluggedID,
+		"onlineId":       cfg.Byd.OnlineID,
+		"lockedId":       cfg.Byd.LockedID,
+		"startChargeId":  cfg.Byd.StartChargeID,
+		"stopChargeId":   cfg.Byd.StopChargeID,
+		"forcePollId":    cfg.Byd.ForcePollID,
+		"chargeToFullId": cfg.Byd.ChargeToFullID,
+	}
+}
+
 // handleAjustesResumenHora guarda la hora del informe diario (KV global, admin).
 func (u *UI) handleAjustesResumenHora(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		ajustesRedirectFlag(w, r, "err", "resumenhora")
 		return
 	}
-	h, m, ok := alerts.ParseHoraMin(r.PostFormValue("hora"))
-	if !ok {
-		ajustesRedirectFlag(w, r, "err", "resumenhora")
+	flag, ok := u.ApplyResumenHora(r.PostForm)
+	if ok {
+		ajustesRedirectFlag(w, r, "saved", flag)
 		return
+	}
+	ajustesRedirectFlag(w, r, "err", flag)
+}
+
+// ApplyResumenHora stores the daily report hour (global KV). Shared by the
+// local PRG handler and POST /api/settings/summary-time; the admin guard is
+// enforced by each caller.
+func (u *UI) ApplyResumenHora(f url.Values) (string, bool) {
+	h, m, ok := alerts.ParseHoraMin(f.Get("hora"))
+	if !ok {
+		return "resumenhora", false
 	}
 	if err := u.DB.KVSet(alerts.KVResumenHora, alerts.FormatHoraMin(h, m)); err != nil {
-		ajustesRedirectFlag(w, r, "err", "resumenhora")
-		return
+		return "resumenhora", false
 	}
-	ajustesRedirectFlag(w, r, "saved", "resumenhora")
+	return "resumenhora", true
 }
 
 // handleAjustesPushPref toggles one push preference (wrapper of
@@ -1303,13 +1341,23 @@ func (u *UI) handleAjustesAutoUpdate(w http.ResponseWriter, r *http.Request) {
 		ajustesRedirectFlag(w, r, "err", "autoupdate")
 		return
 	}
-	on := r.PostFormValue("enabled") == "1"
-	if err := update.SetAuto(u.DataDir, on); err != nil {
-		ajustesRedirectFlag(w, r, "err", "autoupdate")
+	flag, ok := u.ApplyAutoUpdate(username, userID, r.PostForm)
+	if ok {
+		ajustesRedirectFlag(w, r, "saved", flag)
 		return
 	}
+	ajustesRedirectFlag(w, r, "err", flag)
+}
+
+// ApplyAutoUpdate turns the weekly automatic update on or off (shared by the
+// local PRG handler and POST /api/settings/auto-update).
+func (u *UI) ApplyAutoUpdate(username, userID string, f url.Values) (string, bool) {
+	on := f.Get("enabled") == "1"
+	if err := update.SetAuto(u.DataDir, on); err != nil {
+		return "autoupdate", false
+	}
 	_ = u.DB.Audit(username, userID, "config.change", map[string]any{"keys": []string{"auto_update"}, "enabled": on})
-	ajustesRedirectFlag(w, r, "saved", "autoupdate")
+	return "autoupdate", true
 }
 
 func (u *UI) handleAjustesUserCreate(w http.ResponseWriter, r *http.Request) {
@@ -1482,8 +1530,23 @@ func (u *UI) handleAjustesPrices(w http.ResponseWriter, r *http.Request) {
 		ajustesRedirectFlag(w, r, "err", "forbidden")
 		return
 	}
+	if err := r.ParseForm(); err != nil {
+		ajustesRedirectFlag(w, r, "err", "prices")
+		return
+	}
+	flag, ok := u.ApplyPrices(username, userID, r.PostForm)
+	if ok {
+		ajustesRedirectFlag(w, r, "saved", flag)
+		return
+	}
+	ajustesRedirectFlag(w, r, "err", flag)
+}
+
+// ApplyPrices stores the energy prices (KV) and applies them in memory (shared
+// by the local PRG handler and POST /api/settings/prices).
+func (u *UI) ApplyPrices(username, userID string, f url.Values) (string, bool) {
 	parse := func(name string) (float64, bool) {
-		raw := strings.TrimSpace(strings.ReplaceAll(r.PostFormValue(name), ",", "."))
+		raw := strings.TrimSpace(strings.ReplaceAll(f.Get(name), ",", "."))
 		v, err := strconv.ParseFloat(raw, 64)
 		// ParseFloat acepta "NaN" e "Inf": una comparación de rango normal es
 		// falsa para NaN y dejaba pasar el valor.
@@ -1496,8 +1559,7 @@ func (u *UI) handleAjustesPrices(w http.ResponseWriter, r *http.Request) {
 	exp, ok2 := parse("price_export")
 	co2, ok3 := parse("co2_factor")
 	if !ok1 || !ok2 || !ok3 {
-		ajustesRedirectFlag(w, r, "err", "prices")
-		return
+		return "prices", false
 	}
 	kv := map[string]float64{
 		"priceImportEur": imp,
@@ -1517,7 +1579,7 @@ func (u *UI) handleAjustesPrices(w http.ResponseWriter, r *http.Request) {
 	u.Prices.PriceImport = imp
 	u.Prices.PriceExport = exp
 	u.Prices.Co2PerKwh = co2
-	ajustesRedirectFlag(w, r, "saved", "prices")
+	return "prices", true
 }
 
 // handleAjustesInstall stores the installation name and location (KV). They
@@ -1543,6 +1605,21 @@ func (u *UI) handleAjustesInstall(w http.ResponseWriter, r *http.Request) {
 		name = strings.TrimSpace(r.PostFormValue("install_name"))
 		location = strings.TrimSpace(r.PostFormValue("install_location"))
 	}
+	u.ApplyInstall(username, userID, name, location)
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		// Autosave: refresh the sun line in place (the page does not reload).
+		lang := u.userLang(userID)
+		gen := datastar.NewSSE(w, r)
+		_ = gen.PatchElementTempl(ajustesSunNote(u.installSunNote(lang, location)), datastar.WithSelectorID("sun-note"), datastar.WithModeOuter())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ApplyInstall stores the installation name and location (KV), deriving the
+// lat/lon from the municipality list. Shared by the local handler and
+// POST /api/settings/install; the flag is the PRG key.
+func (u *UI) ApplyInstall(username, userID, name, location string) (string, bool) {
 	var lat, lon float64
 	hasCoords := false
 	if location != "" {
@@ -1562,12 +1639,17 @@ func (u *UI) handleAjustesInstall(w http.ResponseWriter, r *http.Request) {
 		}
 		u.DB.Audit(username, userID, "install.update", map[string]string{"name": name, "location": location})
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-		// Autosave: refresh the sun line in place (the page does not reload).
-		lang := u.userLang(userID)
-		gen := datastar.NewSSE(w, r)
-		_ = gen.PatchElementTempl(ajustesSunNote(u.installSunNote(lang, location)), datastar.WithSelectorID("sun-note"), datastar.WithModeOuter())
-		return
+	return "install", true
+}
+
+// ValidSettingsSection reports whether s is one of the editable installation
+// settings sections. It is the whitelist shared by the hub route
+// /hub/{site}/settings/{section} and by POST /api/settings/{section} (the api
+// package calls this same function, so the two cannot drift).
+func ValidSettingsSection(s string) bool {
+	switch s {
+	case "install", "topology", "extensions", "prices", "auto-update", "summary-time":
+		return true
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return false
 }
