@@ -180,7 +180,7 @@ function dayEnergy(date, uptoH = 24) {
   const dateStr = typeof date === 'string' ? date : ymd(date)
   const full = uptoH >= 24
   if (full && energyCache.has(dateStr)) return energyCache.get(dateStr)
-  const n = clamp(Math.floor(uptoH / DT), 0, SLOTS)
+  const n = clamp(Math.floor(uptoH / DT + 1e-6), 0, SLOTS)
   let solis = 0, fox = 0, cons = 0, imp = 0, exp = 0, chg = 0, dis = 0
   const { slots } = simulateDay(dateStr)
   for (let i = 0; i < n; i++) {
@@ -220,7 +220,7 @@ const lifetimeCache = new Map()
 // diarias no cuadraban con el contador del día).
 function lifetimeAt(dateStr, entity, endOfDay) {
   const startOfDay = lifetimeStart(dateStr, entity)
-  return endOfDay ? startOfDay + totalFor(entity, dayEnergy(dateStr)) : startOfDay
+  return endOfDay ? startOfDay + energyOf(entity, dayEnergy(dateStr)) : startOfDay
 }
 function lifetimeStart(dateStr, entity) {
   const key = dateStr + '|' + entity
@@ -242,7 +242,7 @@ function lifetimeStart(dateStr, entity) {
   // pending va de más reciente a más antiguo; el último ya está resuelto en value
   // como inicio de ese día. Sumar cada día para obtener el inicio del siguiente.
   for (let k = pending.length - 1; k >= 0; k--) {
-    value += totalFor(entity, dayEnergy(pending[k]))
+    value += energyOf(entity, dayEnergy(pending[k]))
     const next = k > 0 ? pending[k - 1] : dateStr
     if (lifetimeCache.size > 40000) lifetimeCache.clear()
     lifetimeCache.set(next + '|' + entity, value)
@@ -259,6 +259,20 @@ function baselineFor(entity) {
     'sensor.almacen_pinza_energy_a': 1410,
   }
   return bases[entity] || 0
+}
+// Energía del día (hasta donde llegue e) que acumula cada contador.
+function energyOf(id, e) {
+  if (TOTAL_ENTITIES.includes(id)) return totalFor(id, e)
+  switch (id) {
+    case 'sensor.solis_energia_hoy': return e.solis
+    case 'sensor.energia_fox_diaria': return e.fox
+    case 'sensor.energia_red_importada_solis': return e.redImport
+    case 'sensor.energia_red_exportada_solis': return e.redExport
+    case 'sensor.energia_bateria_carga_diaria': return e.batCharge
+    case 'sensor.energia_bateria_descarga_diaria': return e.batDischarge
+    case 'sensor.consumo_total_diario': return e.consumo
+    default: return null
+  }
 }
 function totalFor(entity, e) {
   switch (entity) {
@@ -284,7 +298,9 @@ const todayBaseline = new Map() // entity → valor contador a 00:00 de hoy
 function powerOf(dateStr, h) {
   const seed = daySeed(dateStr)
   const x = slotAt(dateStr, h)
-  const batKw = round2(x.bat)
+  // Helios lee la potencia como magnitud y saca la dirección del estado (live)
+  // o de la variación del SOC (series): nunca negativa (#417).
+  const batKw = round2(Math.abs(x.bat))
   const soc = x.soc + (x.socEnd - x.soc) * ((h / DT) % 1)
   const g = x.grid
   return {
@@ -448,9 +464,12 @@ function statsFor(id, startTime, endTime, period, types) {
     const h = t.getHours() + t.getMinutes() / 60
     const p = powerOf(dStr, h)
     const mean = meanFor(id, p)
-    if (mean === null) continue
+    // Contadores: suma acumulada al final del bucket, como HA (#417).
+    const e = energyOf(id, dayEnergy(dStr, h + 5 / 60))
+    if (mean === null && e === null) continue
+    const cum = e === null ? null : round2(lifetimeAt(dStr, id, false) + e)
     const row = { start: t.toISOString(), end: new Date(t.getTime() + 5 * 60000).toISOString() }
-    for (const ty of types) row[ty] = ty === 'mean' ? mean : mean
+    for (const ty of types) row[ty] = ty === 'mean' ? mean : ty === 'sum' ? cum : (cum ?? mean)
     rows.push(row)
   }
   return rows
@@ -467,6 +486,9 @@ function meanFor(id, p) {
     default: return null
   }
 }
+// Estadística diaria como la de HA: state = lectura del sensor al cerrar el día
+// (acumulado de por vida o contador del día, según la entidad) y sum = suma
+// acumulada creciente, de la que Helios saca cada día por diferencia (#417).
 function dayStats(id, startTime, endTime, types) {
   const rows = []
   const start = new Date(startTime)
@@ -477,37 +499,13 @@ function dayStats(id, startTime, endTime, types) {
     const dStr = ymd(d)
     if (dStr > today) break
     const e = dStr === today ? nowEnergy() : dayEnergy(dStr)
-    let state = null
-    let sum = null
-    if (TOTAL_ENTITIES.includes(id)) {
-      const t0 = lifetimeAt(dStr, id, false)
-      const daily = totalFor(id, e)
-      state = round2(t0 + daily)
-      sum = round2(daily)
-    } else {
-      const map = {
-        'sensor.solis_energia_hoy': e.solis,
-        'sensor.energia_fox_diaria': e.fox,
-        'sensor.energia_red_importada_solis': e.redImport,
-        'sensor.energia_red_exportada_solis': e.redExport,
-        'sensor.energia_bateria_carga_diaria': e.batCharge,
-        'sensor.energia_bateria_descarga_diaria': e.batDischarge,
-        'sensor.consumo_total_diario': e.consumo,
-        'sensor.medidor_respaldo_energy': e.consumoRespaldo,
-        'sensor.vivienda_medidor_energy': e.consumoVivienda,
-        'sensor.almacen_pinza_energy_a': e.consumoAlmacen,
-      }
-      if (!(id in map)) return []
-      state = round2(map[id])
-      sum = round2(map[id])
-    }
-    // El estado del contador a las 00:00 del día = cumulative del día ANTERIOR
-    if (id === 'sensor.medidor_respaldo_energy' || id === 'sensor.vivienda_medidor_energy' || id === 'sensor.almacen_pinza_energy_a') {
-      // state = valor acumulado al final del día (el del día previo es el del dayStats anterior)
-    }
+    const daily = energyOf(id, e)
+    if (daily === null) return []
+    const cum = round2(lifetimeAt(dStr, id, false) + daily)
+    const state = TOTAL_ENTITIES.includes(id) ? cum : round2(daily)
     const row = { start: d.toISOString(), end: new Date(d.getTime() + 86400000).toISOString() }
     for (const ty of types) {
-      row[ty] = ty === 'state' ? state : ty === 'sum' ? sum : null
+      row[ty] = ty === 'state' ? state : ty === 'sum' ? cum : null
     }
     rows.push(row)
     d.setDate(d.getDate() + 1)
