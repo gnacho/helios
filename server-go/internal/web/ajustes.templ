@@ -45,7 +45,9 @@ templ AjustesPage(v ajustesView) {
 				@ajustesSavedBanner(v)
 				<div class="flex w-full flex-col gap-5">
 					if v.HubOnly {
-						@ajustesHub(v)
+						if v.IsAdmin {
+							@ajustesHub(v)
+						}
 					} else {
 						@ajustesInstall(v)
 					}

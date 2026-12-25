@@ -49,6 +49,7 @@ Variables de entorno que lee `internal/config`:
 |---|---|
 | `PORT` | Puerto HTTP, 8080 por defecto. |
 | `HELIOS_DATA_DIR` | Directorio de datos. Acepta `DATA_DIR` como compatibilidad y cae a `~/.local/share/helios`. |
+| `HELIOS_DEFAULT_LANG` | Idioma de la pantalla de acceso y de los usuarios creados sin idioma (`en`, `es` o `zh-CN`). Por defecto `en`. Cada usuario conserva el que tenga guardado. |
 | `HELIOS_DB_PATH` | Ruta de la base. Por defecto `<data dir>/helios.db`. |
 | `HAOS_URL` | URL de Home Assistant. Si falta, `http://192.168.10.244:8123`. |
 | `HAOS_TOKEN` | Token de larga duración. Sin él no hay cliente de HA y la API solar queda deshabilitada. |
