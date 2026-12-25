@@ -214,21 +214,38 @@ function nowEnergy() {
 
 // Contador acumulado (lifetime) al final de un día concreto.
 const lifetimeCache = new Map()
+// Valor del contador a las 00:00 de dateStr (o a las 24:00 con endOfDay):
+// base de 2022 + energía de todos los días ANTERIORES (#417: antes contaba
+// también el propio día y la caché daba otro valor, así que las diferencias
+// diarias no cuadraban con el contador del día).
 function lifetimeAt(dateStr, entity, endOfDay) {
+  const startOfDay = lifetimeStart(dateStr, entity)
+  return endOfDay ? startOfDay + totalFor(entity, dayEnergy(dateStr)) : startOfDay
+}
+function lifetimeStart(dateStr, entity) {
   const key = dateStr + '|' + entity
   const cached = lifetimeCache.get(key)
-  if (cached !== undefined && (cached.dayEnd || endOfDay)) return cached.value
-  let value = baselineFor(entity)
-  const start = new Date('2022-01-01T00:00:00')
-  const end = new Date(dateStr + (endOfDay ? 'T23:59:59' : 'T00:00:00'))
-  if (end <= start) return 0
-  const d = new Date(start)
-  while (d <= end) {
-    const e = dayEnergy(d)
-    value += totalFor(entity, e)
-    d.setDate(d.getDate() + 1)
-    if (lifetimeCache.size > 20000) lifetimeCache.clear()
-    lifetimeCache.set(ymd(d) + '|' + entity, { value, dayEnd: false })
+  if (cached !== undefined) return cached
+  if (dateStr <= '2022-01-01') return baselineFor(entity)
+  // Busca hacia atrás el último día en caché y avanza desde ahí.
+  const d = new Date(dateStr + 'T12:00:00')
+  const pending = []
+  let value
+  for (;;) {
+    d.setDate(d.getDate() - 1)
+    const ds = ymd(d)
+    pending.push(ds)
+    const c = lifetimeCache.get(ds + '|' + entity)
+    if (c !== undefined) { value = c; pending.pop(); pending.push(ds); break }
+    if (ds <= '2022-01-01') { value = baselineFor(entity); break }
+  }
+  // pending va de más reciente a más antiguo; el último ya está resuelto en value
+  // como inicio de ese día. Sumar cada día para obtener el inicio del siguiente.
+  for (let k = pending.length - 1; k >= 0; k--) {
+    value += totalFor(entity, dayEnergy(pending[k]))
+    const next = k > 0 ? pending[k - 1] : dateStr
+    if (lifetimeCache.size > 40000) lifetimeCache.clear()
+    lifetimeCache.set(next + '|' + entity, value)
   }
   return value
 }
