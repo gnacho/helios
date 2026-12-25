@@ -772,6 +772,9 @@
   .w-full {
     width: 100%;
   }
+  .w-max {
+    width: max-content;
+  }
   .w-px {
     width: 1px;
   }
@@ -808,6 +811,9 @@
   .max-w-\[1600px\] {
     max-width: 1600px;
   }
+  .max-w-\[min\(320px\,calc\(100vw-2rem\)\)\] {
+    max-width: min(320px, calc(100vw - 2rem));
+  }
   .max-w-sm {
     max-width: var(--container-sm);
   }
@@ -826,9 +832,6 @@
   .min-w-\[92px\] {
     min-width: 92px;
   }
-  .min-w-\[220px\] {
-    min-width: 220px;
-  }
   .min-w-\[320px\] {
     min-width: 320px;
   }
@@ -837,6 +840,9 @@
   }
   .min-w-\[480px\] {
     min-width: 480px;
+  }
+  .min-w-\[max\(100\%\,9\.5rem\)\] {
+    min-width: max(100%, 9.5rem);
   }
   .min-w-full {
     min-width: 100%;

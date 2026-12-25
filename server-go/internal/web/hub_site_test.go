@@ -781,7 +781,7 @@ func TestHubSiteFrameTravelsWithThePage(t *testing.T) {
 	if !strings.Contains(patch, "selector #page-head") {
 		t.Fatal("el parche de navegación debe traer page-head")
 	}
-	if strings.Contains(patch, `aria-current="page"`) || !strings.Contains(patch, "Resumen global") {
+	if strings.Contains(patch, `aria-current="page"`) || !strings.Contains(patch, ">"+T("es", "hub.siteBoard")+"<") {
 		t.Fatal("en los ajustes del hub el selector no puede seguir marcando la instalación anterior")
 	}
 	// Going the other way it must appear.

@@ -539,9 +539,10 @@ templ siteSwitcher(p pageProps) {
 				}
 				@iconChevronDown("h-3.5 w-3.5 shrink-0 text-faint transition-transform group-open:rotate-180")
 			</summary>
-			<div class="absolute left-0 z-50 mt-1 min-w-[220px] overflow-hidden rounded-xl border border-app bg-surface py-1 shadow-lg md:left-auto md:right-0">
-				// El resumen global va primero: es la portada del hub y desde
-				// cualquier instalación es el sitio al que se vuelve.
+			<div class="absolute left-0 z-50 mt-1 w-max min-w-[max(100%,9.5rem)] max-w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-app bg-surface py-1 shadow-lg md:left-auto md:right-0">
+				// El resumen va primero: es la portada del hub y desde cualquier
+				// instalación es el sitio al que se vuelve. La lista mide lo que
+				// el nombre más largo (w-max), nunca menos que el botón (#395).
 				@siteSwitcherItem(p, siteSwitchItem{Name: T(p.Lang, "hub.siteBoard"), Href: "/hub", Active: p.Path == "/hub", Board: true})
 				<div class="my-1 border-t border-app"></div>
 				for _, s := range p.SiteSwitch {
