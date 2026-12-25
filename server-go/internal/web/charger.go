@@ -165,6 +165,9 @@ type chgLiveStat struct {
 }
 
 type chgSingleView struct {
+	// Base is "" on an installation and /hub/{site} in the hub: the prefix of
+	// the panel and curve endpoints.
+	Base   string
 	Key    string
 	Name   string
 	Lang   string
@@ -266,6 +269,7 @@ type chargerView struct {
 	ActiveIndex int
 	IsAdmin     bool
 	ImgErr      bool
+	ImgErrToken bool // the hub's token for the installation cannot write
 	// ReadOnly is the hub view of a remote installation: no stream, no
 	// signals, no controls, only the figures.
 	ReadOnly bool

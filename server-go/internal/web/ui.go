@@ -452,10 +452,10 @@ func panelSwapClick(pageURL, endpoint string) string {
 // On a phone the swipe changes the charger without a render, so the tab is read
 // from the address bar at click time: the href still carries the one that was
 // active when the page was painted.
-func chgPeriodSwapClick(u string) string {
+func chgPeriodSwapClick(base, u string) string {
 	pu, err := url.Parse(u)
 	if err != nil {
-		return panelSwapClick(u, "/ui/chg")
+		return panelSwapClick(u, base+"/ui/chg")
 	}
 	q := pu.Query()
 	q.Del("tab")
@@ -466,11 +466,11 @@ func chgPeriodSwapClick(u string) string {
 	prefix += "tab="
 	return "var tab = new URLSearchParams(location.search).get('tab') || '';" +
 		" history.pushState({}, '', '" + jsQuote(pu.Path+"?"+prefix) + "' + tab);" +
-		" @get('/ui/chg?" + jsQuote(prefix) + "' + tab)"
+		" @get('" + jsQuote(base) + "/ui/chg?" + jsQuote(prefix) + "' + tab)"
 }
 
-func chgTabSwapClick(key string) string {
-	return clickTab("/charger?tab="+url.QueryEscape(key), "@get('/ui/chg?tab="+jsQuote(key)+"')")
+func chgTabSwapClick(base, key string) string {
+	return clickTab(base+"/charger?tab="+url.QueryEscape(key), "@get('"+jsQuote(base)+"/ui/chg?tab="+jsQuote(key)+"')")
 }
 
 func invTabSwapClick(base, key string) string {
@@ -603,6 +603,9 @@ func (u *UI) mount(r chi.Router) {
 		r.Get("/hub/{site}/charger/image/{key}", u.handleHubSiteCargadorImagen)
 		r.Get("/hub/{site}/ui/charger/state", u.handleHubSiteChargerState)
 		r.Post("/hub/{site}/ui/charger/action", u.handleHubSiteChargerAction)
+		r.Get("/hub/{site}/ui/chg", u.handleHubSiteChgPatch)
+		r.Get("/hub/{site}/ui/chg-curve", u.handleHubSiteChgCurve)
+		r.Post("/hub/{site}/charger/charger-image", u.handleHubSiteChargerImageUpload)
 
 		// Ajustes form wrappers (PRG): llaman a los mismos servicios en
 		// proceso que los endpoints JSON (ver ajustes.go).
