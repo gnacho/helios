@@ -118,6 +118,9 @@ func (s *Server) Routes() chi.Router {
 		r.Get("/api/config", s.handleGetConfig)
 		r.Put("/api/config", s.handlePutConfig)
 
+		r.Get("/api/settings", s.handleGetSettings)
+		r.Post("/api/settings/{section}", s.handlePostSettings)
+
 		r.Get("/api/extensions", s.handleGetExtensions)
 		r.Put("/api/extensions", s.handlePutExtensions)
 		r.Get("/api/charger/state", s.handleChargerState)
