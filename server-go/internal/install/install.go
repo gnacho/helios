@@ -439,6 +439,22 @@ func ResolveInstall(database *db.DB) Topology {
 	return Normalize(*cfg.Topology, base)
 }
 
+// foreignInverters reports a saved inverter list with no key in common with
+// the base profile.
+func foreignInverters(saved []InverterInput, base []Inverter) bool {
+	if len(saved) == 0 {
+		return false
+	}
+	for _, s := range saved {
+		for _, b := range base {
+			if s.Key == b.Key {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // Normalize completa una topología del admin con los huecos del perfil base.
 func Normalize(cfg TopologyInput, base Topology) Topology {
 	out := base
@@ -556,6 +572,15 @@ func Normalize(cfg TopologyInput, base Topology) Topology {
 	}
 	if cfg.Energy != nil {
 		out.Energy = *cfg.Energy
+	}
+	// Saved inverters that share no key with the base ones mean another
+	// install: the reference profile's Solis status sensor and outdoor
+	// temperature sensor are not there either (#403). Only the reference
+	// profile carries a status sensor; the generic one holds placeholders
+	// that are meant to be inherited.
+	if base.StatusAttrsID != nil && foreignInverters(cfg.Inverters, base.Inverters) {
+		out.StatusAttrsID = nil
+		out.WeatherTemp = ""
 	}
 	if cfg.Sun != "" {
 		out.Sun = cfg.Sun

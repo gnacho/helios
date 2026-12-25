@@ -329,7 +329,13 @@ func TestNormalizeDoesNotLeakTheReferenceInverter(t *testing.T) {
 	if s.PowerUnit != UnitW {
 		t.Fatalf("la unidad sí se hereda: %q", s.PowerUnit)
 	}
+	if out.StatusAttrsID != nil || out.WeatherTemp != "" {
+		t.Fatalf("heredó sensores de la instalación de referencia: status=%v temp=%q", out.StatusAttrsID, out.WeatherTemp)
+	}
 	same := Normalize(TopologyInput{Inverters: []InverterInput{{Key: "solis", PowerID: "sensor.solis_potencia_actual"}}}, LegacyTopology)
+	if same.StatusAttrsID == nil || same.WeatherTemp == "" {
+		t.Fatal("con la misma clave conserva los sensores de la base")
+	}
 	if same.Inverters[0].Kwp != 4.4 || same.Inverters[0].Panels == "" {
 		t.Fatalf("con la misma clave debe heredar: %+v", same.Inverters[0])
 	}
