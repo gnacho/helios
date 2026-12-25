@@ -43,7 +43,7 @@ jobs:
           cache-dependency-path: server-go/go.sum
 
       - name: Instala templ CLI
-        run: go install github.com/a-h/templ/cmd/templ@v0.3.1070
+        run: go install github.com/a-h/templ/cmd/templ@"$(go list -C server-go -m -f '{{.Version}}' github.com/a-h/templ)"
 
       - name: Verifica artefactos web al día (templ + css)
         run: make web-check TEMPL="$(go env GOPATH)/bin/templ"
