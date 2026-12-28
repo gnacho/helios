@@ -740,11 +740,13 @@ func TestSingleFaviconAndFreshCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(svg), `fill="#FFF7ED"`) || !strings.Contains(string(svg), `id="cut"`) {
-		t.Fatal("favicon.svg no es el icono vigente (baldosa crema, rayo recortado)")
+	if !strings.Contains(string(svg), `id="he-sun"`) || !strings.Contains(string(svg), `id="he-ray"`) {
+		t.Fatal("favicon.svg no es el icono vigente (sol con rayo, fondo transparente)")
 	}
 	sw, _ := os.ReadFile(filepath.Join("assets", "root", "sw.js"))
-	if strings.Contains(string(sw), `"helios-assets-v1"`) {
-		t.Fatal("sw.js sigue con la caché de iconos antigua")
+	for _, old := range []string{`"helios-assets-v1"`, `"helios-assets-v2"`, `"helios-shell-v3"`} {
+		if strings.Contains(string(sw), old) {
+			t.Fatalf("sw.js sigue con la caché antigua (%s)", old)
+		}
 	}
 }

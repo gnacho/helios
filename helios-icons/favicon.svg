@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Helios">
+<defs>
+  <linearGradient id="he-sun" x1="160" y1="140" x2="350" y2="380" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#FDE047"/>
+    <stop offset=".5" stop-color="#FBBF24"/>
+    <stop offset="1" stop-color="#F97316"/>
+  </linearGradient>
+  <linearGradient id="he-ray" x1="60" y1="60" x2="452" y2="452" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#FDE047"/>
+    <stop offset="1" stop-color="#F97316"/>
+  </linearGradient>
+  <filter id="he-blur" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur stdDeviation="28"/>
+  </filter>
+</defs>
+<g transform="translate(256 256) scale(1.22) translate(-256 -256)">
+  
+  <g stroke="url(#he-ray)" stroke-width="34" stroke-linecap="round"><path d="M256.0 106.0 L256.0 60.0"/><path d="M362.1 149.9 L383.3 128.7"/><path d="M406.0 256.0 L452.0 256.0"/><path d="M362.1 362.1 L383.3 383.3"/><path d="M256.0 406.0 L256.0 452.0"/><path d="M149.9 362.1 L128.7 383.3"/><path d="M106.0 256.0 L60.0 256.0"/><path d="M149.9 149.9 L128.7 128.7"/></g>
+  <circle cx="256" cy="256" r="122" fill="url(#he-sun)"/>
+  <circle cx="256" cy="256" r="120" fill="none" stroke="#FFF7D6" stroke-opacity=".35" stroke-width="4"/>
+  <path d="M276 152 L190 276 H248 L228 362 L322 226 H262 Z" fill="#7C2D12" opacity=".25" transform="translate(5 8)"/>
+  <path d="M276 152 L190 276 H248 L228 362 L322 226 H262 Z" fill="#FFFBEB" stroke="#FFFBEB" stroke-width="8" stroke-linejoin="round"/>
+</g>
+</svg>
