@@ -63,9 +63,6 @@ type LiveCharger struct {
 	// same controls as the local page. Absent in versions that predate it,
 	// and the hub keeps the read-only page for those.
 	Controls *ChargerControls `json:"controls,omitempty"`
-	// DLB marks a charger with dynamic load balancing, shown as a chip next
-	// to the amperage controls.
-	DLB bool `json:"dlb,omitempty"`
 }
 
 // ChargerControls lists the actions a charger is configured for.
@@ -263,7 +260,6 @@ func ComputeOneChargerLive(h HA, c Charger) LiveCharger {
 
 		ScheduleHours: entityNumOrUndefined(h, c.ScheduleDurationID),
 		Controls:      ControlsOf(c),
-		DLB:           c.DLB,
 	}
 	if c.ScheduleArmID != "" {
 		if st, ok := h.GetState(c.ScheduleArmID); ok && st.State == "on" {

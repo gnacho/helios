@@ -40,13 +40,12 @@ func TestApplyActionSelectSwitchUsesConfiguredOptions(t *testing.T) {
 	}
 }
 
-func TestLiveSelectSwitchStateAndDLB(t *testing.T) {
+func TestLiveSelectSwitchState(t *testing.T) {
 	ch := Charger{
 		Key:             "main",
 		SwitchID:        "select.cargador_control",
 		SwitchOnOption:  "Cargar",
 		SwitchOffOption: "Parar",
-		DLB:             true,
 	}
 
 	f := newFake()
@@ -54,9 +53,6 @@ func TestLiveSelectSwitchStateAndDLB(t *testing.T) {
 	live := ComputeOneChargerLive(f, ch)
 	if live.SwitchOn == nil || !*live.SwitchOn {
 		t.Fatalf("Cargar: switchOn = %v", live.SwitchOn)
-	}
-	if !live.DLB {
-		t.Fatal("DLB no viaja en el estado en vivo")
 	}
 
 	f.set("select.cargador_control", "Parar")

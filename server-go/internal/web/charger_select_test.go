@@ -16,8 +16,8 @@ import (
 	"helios-server/internal/solar"
 )
 
-func TestChargerDLBChipRendered(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "chgdlb.db"))
+func TestChargerSelectSwitchRendered(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "chgselect.db"))
 	if err != nil {
 		t.Fatalf("db: %v", err)
 	}
@@ -27,14 +27,14 @@ func TestChargerDLBChipRendered(t *testing.T) {
 	cfg.CarCharger.Enabled = true
 	cfg.CarCharger.Chargers = []extensions.Charger{{
 		Key: "main", Name: "Pared", PowerID: "sensor.p", AmpID: "number.amp",
-		SwitchID: "select.ctrl", SwitchOnOption: "Cargar", SwitchOffOption: "Parar", DLB: true,
+		SwitchID: "select.ctrl", SwitchOnOption: "Cargar", SwitchOffOption: "Parar",
 	}}
 	extStore := extensions.NewStore()
 	extStore.Set(cfg)
 	ext := extensions.New(extStore, d, nil)
 
 	a := &auth.Auth{DB: d, SessionTTL: time.Hour, SessionSecret: "test-secret"}
-	if _, err := a.RegisterUser("nacho", "dlb-pass", "es", "admin"); err != nil {
+	if _, err := a.RegisterUser("nacho", "select-pass", "es", "admin"); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	fa := stubChargerHA{states: map[string]ha.EntityState{
@@ -47,7 +47,7 @@ func TestChargerDLBChipRendered(t *testing.T) {
 	u.Mount(r)
 	r.NotFound(u.NotFound)
 
-	cookie := sessionCookie(t, doLogin(t, r, "nacho", "dlb-pass"))
+	cookie := sessionCookie(t, doLogin(t, r, "nacho", "select-pass"))
 	req := httptest.NewRequest("GET", "/charger", nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
@@ -56,7 +56,7 @@ func TestChargerDLBChipRendered(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{">DLB<", "Balanceo dinámico de carga", "Apagar"} {
+	for _, want := range []string{"Apagar", "Encender"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("falta %q en la página del cargador", want)
 		}

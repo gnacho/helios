@@ -28,7 +28,6 @@ type Charger struct {
 	SwitchID             string    `json:"switchId"`
 	SwitchOnOption       string    `json:"switchOnOption,omitempty"`
 	SwitchOffOption      string    `json:"switchOffOption,omitempty"`
-	DLB                  bool      `json:"dlb,omitempty"`
 	AmpID                string    `json:"ampId"`
 	DelayID              string    `json:"delayId"`
 	DurationID           string    `json:"durationId"`
@@ -203,12 +202,6 @@ func NormalizeCharger(raw map[string]any, base Charger, index int) Charger {
 		out.ChargerInHouseMeters = b
 	} else {
 		out.ChargerInHouseMeters = true
-	}
-
-	if dlb, present := raw["dlb"]; !present || dlb == nil {
-		out.DLB = base.DLB
-	} else if b, ok := dlb.(bool); ok {
-		out.DLB = b
 	}
 
 	out.ChargingStates = stringListField(raw, "chargingStates", base.ChargingStates)

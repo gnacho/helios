@@ -210,8 +210,6 @@ type chgSingleView struct {
 	AmpsLabel string
 	AmpsAria  string
 	AmpChips  []ampChipView
-	HasDLB    bool
-	DLBHint   string
 	AmpsText  string
 
 	// Fila de programación, idéntica en ambos cargadores: hora de inicio,
@@ -1142,10 +1140,6 @@ func fillChgControls(sv *chgSingleView, lang, key string, ctl extensions.Charger
 		}
 		if hasLive && live.Amps != nil {
 			sv.AmpsText = strconv.FormatFloat(*live.Amps, 'f', -1, 64)
-		}
-		if hasLive && live.DLB {
-			sv.HasDLB = true
-			sv.DLBHint = T(lang, "cargador.dlbHint")
 		}
 	}
 
