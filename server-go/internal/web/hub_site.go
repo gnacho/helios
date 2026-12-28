@@ -597,47 +597,88 @@ func (u *UI) handleHubSiteCargador(w http.ResponseWriter, r *http.Request) {
 	today := startOfDay(time.Now())
 	from := today.AddDate(0, 0, -chargerHistoryFromDays).Format("2006-01-02")
 
-	// The three reads run together: the day curve + energy, the daily history
-	// with its charging windows, and the site's own production rows (for the
-	// solar share of each bar).
+	// Every charger of the site is read together (day curve + energy and daily
+	// history with its charging windows), plus the site's own production rows
+	// for the solar share of each bar. On a phone the pager swipes between
+	// chargers and needs the neighbour already painted, like the local page
+	// (#434).
+	type chargerRead struct {
+		day     hub.RemoteChargerDay
+		dayErr  error
+		chgHist hub.RemoteChargerHistory
+		histErr error
+	}
+	reads := make([]chargerRead, len(state.Chargers))
 	var (
 		wg       sync.WaitGroup
-		day      hub.RemoteChargerDay
-		dayErr   error
-		chgHist  hub.RemoteChargerHistory
-		histErr  error
 		solarHis []db.DailyRow
 		slowErr  error
 	)
-	wg.Add(3)
-	go func() { defer wg.Done(); day, dayErr = c.ChargerDay(r.Context(), charger.Key, solar.TodayStr()) }()
-	go func() {
-		defer wg.Done()
-		chgHist, histErr = c.ChargerHistory(r.Context(), from, solar.TodayStr(), charger.Key)
-	}()
+	for i := range state.Chargers {
+		chgKey := state.Chargers[i].Key
+		wg.Add(2)
+		go func(i int, chgKey string) {
+			defer wg.Done()
+			reads[i].day, reads[i].dayErr = c.ChargerDay(r.Context(), chgKey, solar.TodayStr())
+		}(i, chgKey)
+		go func(i int, chgKey string) {
+			defer wg.Done()
+			reads[i].chgHist, reads[i].histErr = c.ChargerHistory(r.Context(), from, solar.TodayStr(), chgKey)
+		}(i, chgKey)
+	}
+	wg.Add(1)
 	go func() { defer wg.Done(); solarHis, _, slowErr = slowReads(r.Context(), t) }()
 	wg.Wait()
-	if dayErr != nil {
-		u.renderHubSiteError(w, r, lang, t, dayErr)
-		return
-	}
-	if histErr != nil {
-		u.renderHubSiteError(w, r, lang, t, histErr)
-		return
-	}
 	if slowErr != nil {
 		u.renderHubSiteError(w, r, lang, t, slowErr)
 		return
+	}
+	activeIdx := 0
+	for i := range state.Chargers {
+		if state.Chargers[i].Key == charger.Key {
+			activeIdx = i
+			break
+		}
+	}
+	if err := reads[activeIdx].dayErr; err != nil {
+		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+	if err := reads[activeIdx].histErr; err != nil {
+		u.renderHubSiteError(w, r, lang, t, err)
+		return
+	}
+	allRead := true
+	for i := range reads {
+		if reads[i].dayErr != nil || reads[i].histErr != nil {
+			allRead = false
+			break
+		}
+	}
+	panelsData := make([]remoteChargerPanel, 0, len(state.Chargers))
+	if allRead {
+		for i := range state.Chargers {
+			panelsData = append(panelsData, remoteChargerPanel{
+				Live: state.Chargers[i], Day: reads[i].day, Hist: reads[i].chgHist,
+			})
+		}
+	} else {
+		// A secondary charger that cannot be read degrades to the old
+		// single-panel page instead of failing the whole view.
+		panelsData = append(panelsData, remoteChargerPanel{
+			Live: state.Chargers[activeIdx], Day: reads[activeIdx].day, Hist: reads[activeIdx].chgHist,
+		})
 	}
 
 	p := u.siteProps(r, userID, t, "/charger")
 	p.Title = T(lang, "nav.cargador") + " · " + t.Name
 	_, _, isAdmin := u.currentUserActor(r)
-	v := buildChargerReadOnly(lang, p, newPalette(), today, "/hub/"+siteKey(t), charger, state.Chargers, day, chgHist, solarHis, r.URL.Query())
-	// A hub admin drives the charger from here when the installation says
-	// which controls it has (older versions do not, and stay read-only).
-	if isAdmin && charger.Controls != nil {
-		enableRemoteChargerControls(&v, lang, "/hub/"+siteKey(t), charger, state.Chargers)
+	v := buildChargerReadOnly(lang, p, newPalette(), today, "/hub/"+siteKey(t), charger.Key, panelsData, state.Chargers, solarHis, r.URL.Query())
+	// A hub admin drives every charger the installation says it can: controls
+	// are enabled per panel, and an older installation without controls stays
+	// read-only.
+	if isAdmin {
+		enableRemoteChargerControls(&v, lang, "/hub/"+siteKey(t), charger.Key, state.Chargers)
 	}
 	switch r.URL.Query().Get("imgerr") {
 	case "1":
@@ -648,36 +689,52 @@ func (u *UI) handleHubSiteCargador(w http.ResponseWriter, r *http.Request) {
 	_ = ChargerPage(v).Render(r.Context(), w)
 }
 
-// enableRemoteChargerControls turns the read-only view into the driveable one:
-// the same controls as the local page, posting to the hub, and $chg signals
-// refreshed by polling the hub, which reads the installation.
-func enableRemoteChargerControls(v *chargerView, lang, base string, live extensions.LiveCharger, all []extensions.LiveCharger) {
-	sv := v.Active
-	if sv == nil {
+// enableRemoteChargerControls turns each read-only panel the installation lets
+// the hub drive into the driveable one: the same controls as the local page,
+// posting to the hub, and $chg signals refreshed by polling the hub, which
+// reads the installation. Panels whose charger reports no controls (older
+// versions) stay read-only.
+func enableRemoteChargerControls(v *chargerView, lang, base, activeKey string, all []extensions.LiveCharger) {
+	byKey := make(map[string]extensions.LiveCharger, len(all))
+	for _, c := range all {
+		byKey[c.Key] = c
+	}
+	enabled := false
+	for _, sv := range v.Panels {
+		live, ok := byKey[sv.Key]
+		if !ok || live.Controls == nil {
+			continue
+		}
+		sv.ReadOnly, sv.Remote = false, true
+		stSig := "$chg." + live.Key + ".state"
+		sv.ChipStateExpr = stSig
+		sv.ChipTextExpr = "$chg." + live.Key + ".stateText"
+		sv.ChipClassExpr = stSig + " == 'charging' ? '" + jsQuote(chgChipChargingCls) + "' : (" + stSig +
+			" == 'connected' ? '" + jsQuote(chgChipConnectedCls) + "' : '" + jsQuote(chgChipIdleCls) + "')"
+		fillChgControls(sv, lang, live.Key, *live.Controls, live, true, base+"/ui/charger/action")
+		// The current power follows the polled state like the button and chip.
+		if len(sv.Stats) > 0 {
+			sv.Stats[0].Signal = "$chg." + live.Key + ".powerText"
+		}
+		if live.TempC != nil {
+			sv.TempKnown = true
+			sv.TempText = fmtInt(lang, math.Round(*live.TempC)) + " °C"
+		}
+		enabled = true
+	}
+	if !enabled {
 		return
 	}
 	v.ReadOnly, v.Remote = false, true
-	sv.ReadOnly, sv.Remote = false, true
 	// Only reached for a hub admin: the photo upload goes with the controls.
 	v.IsAdmin = true
-	stSig := "$chg." + live.Key + ".state"
-	sv.ChipStateExpr = stSig
-	sv.ChipTextExpr = "$chg." + live.Key + ".stateText"
-	sv.ChipClassExpr = stSig + " == 'charging' ? '" + jsQuote(chgChipChargingCls) + "' : (" + stSig +
-		" == 'connected' ? '" + jsQuote(chgChipConnectedCls) + "' : '" + jsQuote(chgChipIdleCls) + "')"
-	fillChgControls(sv, lang, live.Key, *live.Controls, live, true, base+"/ui/charger/action")
-	// The current power follows the polled state like the button and chip.
-	if len(sv.Stats) > 0 {
-		sv.Stats[0].Signal = "$chg." + live.Key + ".powerText"
+	activeLive, ok := byKey[activeKey]
+	if !ok && len(all) > 0 {
+		activeLive = all[0]
 	}
-	if live.TempC != nil {
-		sv.TempKnown = true
-		sv.TempText = fmtInt(lang, math.Round(*live.TempC)) + " °C"
-	}
-
 	signals := map[string]any{
 		"chg": remoteChargerSignals(lang, all),
-		"ui": map[string]any{"busy": false, "error": "", "charger": live.Key, "action": "", "amps": nil,
+		"ui": map[string]any{"busy": false, "error": "", "charger": activeLive.Key, "action": "", "amps": nil,
 			"pending": "", "pendingAt": 0},
 		"schedTime":  "",
 		"schedHours": 4,
@@ -848,13 +905,51 @@ func pickRemoteCharger(chargers []extensions.LiveCharger, key string) extensions
 	return chargers[0]
 }
 
-// buildChargerReadOnly assembles the read-only charger view of a remote
-// installation. It reuses the same pure builders as the local page (chip, day
-// curve, history and stats) but leaves every control unset: the ReadOnly flag
-// on the view is what the template respects to hide them.
-func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time, base string, live extensions.LiveCharger, all []extensions.LiveCharger, day hub.RemoteChargerDay, chgHist hub.RemoteChargerHistory, solarRows []db.DailyRow, q url.Values) chargerView {
-	v := chargerView{pageProps: p, Palette: pal, ReadOnly: true, IsAdmin: false}
+// remoteChargerPanel is the fetched data of one charger of a remote site.
+type remoteChargerPanel struct {
+	Live extensions.LiveCharger
+	Day  hub.RemoteChargerDay
+	Hist hub.RemoteChargerHistory
+}
 
+// buildChargerReadOnly assembles the read-only charger view of a remote
+// installation. It builds one panel per charger the site answered for so the
+// mobile pager can swipe between them (#434), reusing the same pure builders
+// as the local page (chip, day curve, history and stats) and leaving every
+// control unset: the ReadOnly flag on the view is what the template respects
+// to hide them.
+func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time, base, activeKey string, panelsData []remoteChargerPanel, all []extensions.LiveCharger, solarRows []db.DailyRow, q url.Values) chargerView {
+	v := chargerView{pageProps: p, Palette: pal, ReadOnly: true, IsAdmin: false}
+	v.Panels = make([]*chgSingleView, 0, len(panelsData))
+	activeIndex := 0
+	for i, pd := range panelsData {
+		sv := buildChargerReadOnlyPanel(lang, pal, today, base, pd.Live, pd.Day, pd.Hist, solarRows, q)
+		if pd.Live.Key == activeKey {
+			activeIndex = i
+		}
+		v.Panels = append(v.Panels, sv)
+	}
+	v.ActiveIndex = activeIndex
+	v.Active = v.Panels[activeIndex]
+	// Every charger of the site gets its tab, the active one marked.
+	for _, c := range all {
+		name := c.Name
+		if name == "" {
+			name = c.Key
+		}
+		v.Tabs = append(v.Tabs, chgTabView{
+			Key:      c.Key,
+			Name:     name,
+			Active:   c.Key == activeKey,
+			Charging: c.Charging,
+		})
+	}
+	return v
+}
+
+// buildChargerReadOnlyPanel builds the panel of one remote charger from the
+// data the installation reported for it.
+func buildChargerReadOnlyPanel(lang string, pal Palette, today time.Time, base string, live extensions.LiveCharger, day hub.RemoteChargerDay, chgHist hub.RemoteChargerHistory, solarRows []db.DailyRow, q url.Values) *chgSingleView {
 	state := "idle"
 	if live.Charging {
 		state = "charging"
@@ -901,27 +996,7 @@ func buildChargerReadOnly(lang string, p pageProps, pal Palette, today time.Time
 	sv.HistHasData = st.Kwh > 0
 	sv.HistHasRows = st.DaysWithRow > 0
 	fillChgTotals(sv, lang, st)
-
-	v.Panels = []*chgSingleView{sv}
-	v.Active = sv
-	v.ActiveIndex = 0
-	// An installation with two chargers has to offer both. Only the chosen one
-	// is read in full (one round trip each would double the page), but every
-	// charger of the site gets its tab, or the second one is reachable by
-	// typing the query string and no other way.
-	for _, c := range all {
-		name := c.Name
-		if name == "" {
-			name = c.Key
-		}
-		v.Tabs = append(v.Tabs, chgTabView{
-			Key:      c.Key,
-			Name:     name,
-			Active:   c.Key == live.Key,
-			Charging: c.Charging,
-		})
-	}
-	return v
+	return sv
 }
 
 // handleHubSiteCargadorImagen serves GET /hub/{site}/charger/image/{key}: the
