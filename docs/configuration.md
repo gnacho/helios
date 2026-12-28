@@ -129,7 +129,9 @@ sometimes a schedule. The fields per charger are:
 | `energySessionId` | Energy of the current session, if the device reports it |
 | `stateId` | Charger state string (charging, connected, free...) |
 | `tempId` | Temperature sensor |
-| `switchId` | Switch that starts and stops the charge |
+| `switchId` | Switch that starts and stops the charge, or a `select` entity |
+| `switchOnOption`, `switchOffOption` | Option labels used when `switchId` is a `select` |
+| `dlb` | Show the DLB chip (dynamic load balancing) next to the amperage |
 | `ampId` | Current selector, a `number` entity or an `input_select` |
 | `delayId`, `durationId` | Start delay and duration, for portable units |
 | `scheduleStartId`, `scheduleDurationId`, `scheduleArmId`, `scheduleTimerId` | Wall box scheduling |

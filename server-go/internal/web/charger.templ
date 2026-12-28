@@ -278,6 +278,11 @@ templ chgHero(v chargerView, s *chgSingleView) {
 										{ chip.AmpsText }
 									</button>
 								}
+								if s.HasDLB {
+									<span title={ s.DLBHint } aria-label={ s.DLBHint } role="note" class="inline-flex h-9 cursor-help items-center justify-center rounded-xl border border-dashed border-app bg-surface px-3 text-xs font-semibold tracking-wide text-muted">
+										{ T(v.Lang, "cargador.dlb") }
+									</span>
+								}
 							</div>
 						</div>
 					}

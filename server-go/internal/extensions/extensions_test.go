@@ -618,6 +618,7 @@ func TestResolveConfigKeepsDelayDuration(t *testing.T) {
 	d := testDB(t)
 	raw := `{"enabled":true,"carCharger":{"enabled":true,"chargers":[
 		{"key":"c2","name":"Portatil","powerId":"sensor.p","ampId":"input_select.amps",
+		 "switchId":"select.cargador","switchOnOption":"Cargar","switchOffOption":"Parar","dlb":true,
 		 "delayId":"input_select.feyree_delay_h","durationId":"input_select.feyree_duration_h"}]}}`
 	if err := d.KVSet("extensions_config", raw); err != nil {
 		t.Fatalf("kv: %v", err)
@@ -633,6 +634,9 @@ func TestResolveConfigKeepsDelayDuration(t *testing.T) {
 	}
 	if ch.DurationID != "input_select.feyree_duration_h" {
 		t.Fatalf("durationId = %q (perdido al normalizar)", ch.DurationID)
+	}
+	if ch.SwitchOnOption != "Cargar" || ch.SwitchOffOption != "Parar" || !ch.DLB {
+		t.Fatalf("select options/DLB perdidos al normalizar: %+v", ch)
 	}
 
 	// The scheduling entities must be subscribed so the live value arrives.
