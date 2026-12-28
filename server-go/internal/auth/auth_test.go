@@ -142,3 +142,43 @@ func TestParseTrustedProxiesRejectsInvalidEntry(t *testing.T) {
 		t.Fatal("ParseTrustedProxies accepted an invalid entry")
 	}
 }
+
+// TestLoginLockLastsFiveMinutesFromFifthFailure: even when the 5 failures
+// happen at the very end of the counting window, the block lasts 5 minutes
+// from the 5th one (#432).
+func TestLoginLockLastsFiveMinutesFromFifthFailure(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "auth.db"))
+	if err != nil {
+		t.Fatalf("db: %v", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	ip := "198.51.100.30"
+	r := httptest.NewRequest("POST", "/login", nil)
+	r.RemoteAddr = ip + ":4321"
+	a := &Auth{DB: d, SessionTTL: time.Hour, SessionSecret: "test-secret"}
+	for i := 0; i < 4; i++ {
+		if err := a.RegisterLoginFail(r); err != nil {
+			t.Fatalf("fail %d: %v", i, err)
+		}
+	}
+	// The counting window is about to expire: the old code left the lock with
+	// almost no time left.
+	now := time.Now().UnixMilli()
+	if _, err := d.Exec(`UPDATE login_attempts SET locked_until = ? WHERE ip = ?`, now+1, ip); err != nil {
+		t.Fatalf("update window: %v", err)
+	}
+	if err := a.RegisterLoginFail(r); err != nil {
+		t.Fatalf("fifth fail: %v", err)
+	}
+	if !a.LoginRateLimited(r) {
+		t.Fatal("the 5th failure did not lock the IP")
+	}
+	var lockedUntil int64
+	if err := d.QueryRow(`SELECT locked_until FROM login_attempts WHERE ip = ?`, ip).Scan(&lockedUntil); err != nil {
+		t.Fatalf("read lock: %v", err)
+	}
+	if lockedUntil < now+4*60*1000 {
+		t.Fatalf("lock ends too soon: %d ms from now", lockedUntil-now)
+	}
+}

@@ -168,10 +168,15 @@ func (a *Auth) LoginRateLimited(r *http.Request) bool {
 	return attempts >= 5 && lockedUntil > time.Now().UnixMilli()
 }
 
+const (
+	loginWindowMs = 5 * 60 * 1000 // failures must land within 5 minutes
+	loginLockMs   = 5 * 60 * 1000 // and the 5th one locks the IP for 5 minutes
+)
+
 func (a *Auth) RegisterLoginFail(r *http.Request) error {
 	ip := a.clientIP(r)
 	now := time.Now().UnixMilli()
-	windowEnd := now + 5*60*1000
+	windowEnd := now + loginWindowMs
 
 	// Lazy retention: stale rows from other addresses are removed when a new
 	// failure is recorded.
@@ -185,9 +190,9 @@ func (a *Auth) RegisterLoginFail(r *http.Request) error {
 		  locked_until = CASE
 		    WHEN login_attempts.locked_until < ? THEN ?
 		    WHEN login_attempts.attempts + 1 >= 5 THEN ?
-		    ELSE ?
+		    ELSE login_attempts.locked_until
 		  END
-	`, ip, windowEnd, now, now, windowEnd, windowEnd, windowEnd)
+	`, ip, windowEnd, now, now, windowEnd, now+loginLockMs)
 	return err
 }
 

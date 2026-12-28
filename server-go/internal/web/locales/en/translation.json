@@ -768,6 +768,8 @@
     "subtitle": "Your home solar monitor",
     "username": "Username",
     "password": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "submit": "Sign in",
     "loading": "Signing in…",
     "error": "Incorrect username or password",

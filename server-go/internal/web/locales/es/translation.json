@@ -768,6 +768,8 @@
     "subtitle": "Monitor solar de tu casa",
     "username": "Usuario",
     "password": "Contraseña",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
     "submit": "Entrar",
     "loading": "Entrando…",
     "error": "Usuario o contraseña incorrectos",
