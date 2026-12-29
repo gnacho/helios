@@ -20,6 +20,18 @@ import (
 
 func hubTestUI(t *testing.T) *UI {
 	t.Helper()
+	// Las caches del hub son globales y van por URL; los httptest pueden
+	// reutilizar un puerto recien liberado por otro test, asi que un sitio con
+	// cargador o datos de otro test contaminaria al siguiente.
+	hubChargerCache.mu.Lock()
+	hubChargerCache.entries = map[string]hubChargerEntry{}
+	hubChargerCache.mu.Unlock()
+	hubSiteCache.mu.Lock()
+	hubSiteCache.entries = map[string]hubSiteSlow{}
+	hubSiteCache.mu.Unlock()
+	hubDayCache.mu.Lock()
+	hubDayCache.entries = map[string]hubDayEntry{}
+	hubDayCache.mu.Unlock()
 	u, _ := ajustesTestUI(t)
 	key := make([]byte, 32)
 	cipher, err := secrets.New(key)
