@@ -586,6 +586,7 @@ func (u *UI) mount(r chi.Router) {
 
 		// Hub: tablero agregado y registro de instalaciones (solo admin).
 		r.Get("/hub", u.handleHub)
+		r.Get("/hub/ui/board", u.handleHubBoardPatch)
 		r.Get("/hub/sites", u.handleHubSites)
 		r.Post("/hub/sites", u.handleHubSiteCreate)
 		r.Post("/hub/sites/{id}", u.handleHubSiteUpdate)
