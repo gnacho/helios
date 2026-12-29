@@ -10,7 +10,9 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
+	_ "time/tzdata"
 
 	"helios-server/internal/alerts"
 	"helios-server/internal/api"
@@ -45,6 +47,39 @@ func newHAClient(cfg *config.Config) (*ha.Client, error) {
 		return nil, err
 	}
 	return ha.NewClient(cfg.HAOSURL, cfg.HAOSToken), nil
+}
+
+// timeZoneSource es lo único que applyHATimeZone necesita de HA: el time_zone
+// configurado en /api/config.
+type timeZoneSource interface {
+	TimeZone() (string, error)
+}
+
+// applyHATimeZone alinea la zona horaria del proceso con Home Assistant (#426):
+// las claves de día, ventanas de backfill y etiquetas de las series usan
+// time.Local. Un TZ explícito en el entorno manda; si no, se instala el
+// time_zone de /api/config. Si algo falla se queda la zona del host y se dice.
+func applyHATimeZone(client timeZoneSource) {
+	host := time.Local.String()
+	if tz := strings.TrimSpace(os.Getenv("TZ")); tz != "" {
+		log.Printf("[tz] TZ=%s en el entorno: se usa la zona del host (%s)", tz, host)
+		return
+	}
+	if client == nil {
+		return
+	}
+	tz, err := client.TimeZone()
+	if err != nil {
+		log.Printf("[tz] no se pudo leer time_zone de Home Assistant: %v; se usa la zona del host (%s)", err, host)
+		return
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		log.Printf("[tz] time_zone de Home Assistant no válida (%q): %v; se usa la zona del host (%s)", tz, err, host)
+		return
+	}
+	time.Local = loc
+	log.Printf("[tz] zona horaria de Home Assistant: %s", tz)
 }
 
 func main() {
@@ -111,6 +146,7 @@ func main() {
 			log.Fatalf("[ha] %v", err)
 		}
 		client = haClient
+		applyHATimeZone(client)
 
 		hub = sse.NewHub(func() []byte {
 			payload := livePayload{
