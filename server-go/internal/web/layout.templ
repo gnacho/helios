@@ -13,6 +13,12 @@ templ head(p pageProps) {
 	<meta charset="utf-8"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1"/>
 	<title>{ p.DocTitle() }</title>
+	if p.HubOnly {
+		// El hub mezcla paginas a ancho completo (tablero) con paginas con
+		// sidebar (instalaciones): la recarga que cruza ese marco se anima
+		// con view transition cross-document (#444).
+		<style>@view-transition { navigation: auto; }</style>
+	}
 	<!-- Un solo icono para los dos temas: sol con rayo, fondo transparente (#430). -->
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
 	<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"/>
@@ -238,16 +244,38 @@ func bottomNavEntries(p pageProps) []navEntry {
 	return items
 }
 
-// logoNavExpr patches the page in place. El hub comparte ya el mismo marco en
-// el tablero y en las instalaciones (#444), asi que el logo tambien parchea.
+// logoNavExpr patches the page in place, except in a hub: its board is full
+// width while installation pages carry the sidebar, so crossing that frame is
+// a full reload animated with cross-document view transitions.
 func logoNavExpr(p pageProps) string {
+	if p.HubOnly {
+		return "window.location.assign('" + brandHref(p) + "')"
+	}
 	return navPatchExpr(brandHref(p))
 }
 
-// siteSwitchExpr closes the switcher and patches the target page in place:
-// with the shared shell (#444) the switcher no longer needs a full reload.
+// siteSwitchExpr closes the switcher and patches the target page in place.
+// Cambiar entre instalaciones comparte la barra lateral; cruzar entre el
+// tablero (ancho completo) y una instalacion recarga con view transition.
 func siteSwitchExpr(href string) string {
 	return "evt.currentTarget.closest('details')?.removeAttribute('open'); " + navPatchExpr(href)
+}
+
+// siteSwitchPatch dice si el destino comparte marco con la pagina actual.
+func siteSwitchPatch(p pageProps, s siteSwitchItem) bool {
+	if p.SiteBase == "" {
+		return s.Board
+	}
+	return !s.Board
+}
+
+// hubFullWidth marks the pages of a hub-only instance that belong to no
+// installation (board, installations, settings). Their menu would have a
+// single entry, so they drop the side navigation and take the whole width;
+// the top bar keeps the site switcher and the user menu (#444: el resumen a
+// pantalla completa).
+func hubFullWidth(p pageProps) bool {
+	return p.HubOnly && p.SiteBase == ""
 }
 
 // hubSettingsInMenu: on a hub-only instance the hub settings live behind the
@@ -263,8 +291,28 @@ func hubSettingsInMenu(p pageProps) bool {
 // shellLayout is the authenticated app frame: sidebar (≥lg), rail (md),
 // topbars and bottom nav (<md). p carries collapsed/chargerOn/user.
 templ shellLayout(p pageProps) {
-	@sideShellLayout(p) {
-		{ children... }
+	if hubFullWidth(p) {
+		@hubShellLayout(p) {
+			{ children... }
+		}
+	} else {
+		@sideShellLayout(p) {
+			{ children... }
+		}
+	}
+}
+
+// hubShellLayout is the frame of a hub page that belongs to no installation:
+// top bar only, content across the whole window.
+templ hubShellLayout(p pageProps) {
+	@Layout(p) {
+		@topbarDesktop(p)
+		@headerMobile(p)
+		<main id="page" class="mx-auto w-full max-w-[1600px] px-4 pb-8 pt-4 md:px-6 md:pt-6">
+			<!--#page-->
+			{ children... }
+			<!--/#page-->
+		</main>
 	}
 }
 
@@ -431,7 +479,26 @@ templ rail(p pageProps) {
 
 // topbarDesktop: title + date on the left, user on the right (md+).
 templ topbarDesktop(p pageProps) {
-	@topbarSide(p)
+	if hubFullWidth(p) {
+		<header class="sticky top-0 z-40 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] md:flex">
+			<div class="flex min-w-0 items-center gap-3" id="page-head">
+				<!--#page-head-->
+				<a href={ templ.SafeURL(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80">
+					@brandLogo("helios-logo-side", "h-8 w-8 shrink-0")
+					<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
+				</a>
+				@siteSwitcher(p)
+				<!--/#page-head-->
+			</div>
+			<div class="flex items-center gap-2">
+				@alertsBell(p, "desk")
+				@themeToggle(p)
+				@userChip(p)
+			</div>
+		</header>
+	} else {
+		@topbarSide(p)
+	}
 }
 
 templ topbarSide(p pageProps) {
@@ -459,12 +526,21 @@ templ headerMobile(p pageProps) {
 	<header id="header-mobile" class="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-app bg-app/85 px-4 backdrop-blur-[16px] md:hidden [view-transition-name:helios-header]">
 		<!--#header-mobile-->
 		<div class="flex min-w-0 items-center gap-2">
-			<a href={ templ.SafeURL(brandHref(p)) } data-on:click__prevent={ navPatchExpr(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class="flex items-center gap-2">
-				@brandLogo("helios-logo-header", "h-8 w-8")
-				if len(p.SiteSwitch) == 0 {
-					<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
-				}
-			</a>
+			if p.HubOnly {
+				<a href={ templ.SafeURL(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class="flex items-center gap-2">
+					@brandLogo("helios-logo-header", "h-8 w-8")
+					if len(p.SiteSwitch) == 0 {
+						<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
+					}
+				</a>
+			} else {
+				<a href={ templ.SafeURL(brandHref(p)) } data-on:click__prevent={ navPatchExpr(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class="flex items-center gap-2">
+					@brandLogo("helios-logo-header", "h-8 w-8")
+					if len(p.SiteSwitch) == 0 {
+						<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
+					}
+				</a>
+			}
 			@siteSwitcher(p)
 		</div>
 		<div class="flex items-center gap-2">
@@ -560,25 +636,41 @@ templ siteSwitcherMenu(p pageProps) {
 }
 
 templ siteSwitcherItem(p pageProps, s siteSwitchItem) {
-	<a
-		href={ templ.URL(s.Href) }
-		data-on:click__prevent={ siteSwitchExpr(s.Href) }
-		class={ "flex items-center justify-between gap-3 px-3 py-2 text-[13px] transition-colors hover:bg-app",
-			templ.KV("font-semibold text-app", s.Active), templ.KV("text-muted hover:text-app", !s.Active) }
-		aria-current={ pickStr(s.Active, "page", "false") }
-	>
-		<span class="flex min-w-0 items-center gap-2">
-			if s.Board {
-				@iconLayoutGrid("h-3.5 w-3.5 shrink-0")
-			}
-			<span class="truncate">{ s.Name }</span>
-		</span>
-		if s.Active {
-			@iconCheck("h-3.5 w-3.5 shrink-0 text-brand-ink")
-		} else if s.Push {
-			<span class="shrink-0 text-[11px] font-medium text-faint">{ T(p.Lang, "hub.sitePushShort") }</span>
+	{{ patch := siteSwitchPatch(p, s) }}
+	if patch {
+		<a
+			href={ templ.URL(s.Href) }
+			data-on:click__prevent={ siteSwitchExpr(s.Href) }
+			class={ "flex items-center justify-between gap-3 px-3 py-2 text-[13px] transition-colors hover:bg-app",
+				templ.KV("font-semibold text-app", s.Active), templ.KV("text-muted hover:text-app", !s.Active) }
+			aria-current={ pickStr(s.Active, "page", "false") }
+		>
+			@siteSwitcherItemBody(p, s)
+		</a>
+	} else {
+		<a
+			href={ templ.URL(s.Href) }
+			class={ "flex items-center justify-between gap-3 px-3 py-2 text-[13px] transition-colors hover:bg-app",
+				templ.KV("font-semibold text-app", s.Active), templ.KV("text-muted hover:text-app", !s.Active) }
+			aria-current={ pickStr(s.Active, "page", "false") }
+		>
+			@siteSwitcherItemBody(p, s)
+		</a>
+	}
+}
+
+templ siteSwitcherItemBody(p pageProps, s siteSwitchItem) {
+	<span class="flex min-w-0 items-center gap-2">
+		if s.Board {
+			@iconLayoutGrid("h-3.5 w-3.5 shrink-0")
 		}
-	</a>
+		<span class="truncate">{ s.Name }</span>
+	</span>
+	if s.Active {
+		@iconCheck("h-3.5 w-3.5 shrink-0 text-brand-ink")
+	} else if s.Push {
+		<span class="shrink-0 text-[11px] font-medium text-faint">{ T(p.Lang, "hub.sitePushShort") }</span>
+	}
 }
 
 // bottomNav: scrollable icon row (<md).

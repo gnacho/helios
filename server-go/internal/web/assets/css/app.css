@@ -466,15 +466,13 @@
 main {
   view-transition-name: helios-content;
 }
-::view-transition-group(root),
-::view-transition-image-pair(root),
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
 @media (max-width: 767px) {
   /* El shell queda estático: anulamos las 4 animaciones UA de cada grupo
    * (group/image-pair arrancan en opacity 0 en la hoja UA del navegador). */
+  ::view-transition-group(root),
+  ::view-transition-image-pair(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root),
   ::view-transition-group(helios-header),
   ::view-transition-image-pair(helios-header),
   ::view-transition-old(helios-header),

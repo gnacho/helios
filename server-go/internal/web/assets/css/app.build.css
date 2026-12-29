@@ -811,6 +811,9 @@
   .max-w-\[1440px\] {
     max-width: 1440px;
   }
+  .max-w-\[1600px\] {
+    max-width: 1600px;
+  }
   .max-w-\[min\(320px\,calc\(100vw-2rem\)\)\] {
     max-width: min(320px, calc(100vw - 2rem));
   }
@@ -2889,11 +2892,8 @@
 main {
   view-transition-name: helios-content;
 }
-::view-transition-group(root), ::view-transition-image-pair(root), ::view-transition-old(root), ::view-transition-new(root) {
-  animation: none;
-}
 @media (max-width: 767px) {
-  ::view-transition-group(helios-header), ::view-transition-image-pair(helios-header), ::view-transition-old(helios-header), ::view-transition-new(helios-header), ::view-transition-group(helios-nav), ::view-transition-image-pair(helios-nav), ::view-transition-old(helios-nav), ::view-transition-new(helios-nav) {
+  ::view-transition-group(root), ::view-transition-image-pair(root), ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(helios-header), ::view-transition-image-pair(helios-header), ::view-transition-old(helios-header), ::view-transition-new(helios-header), ::view-transition-group(helios-nav), ::view-transition-image-pair(helios-nav), ::view-transition-old(helios-nav), ::view-transition-new(helios-nav) {
     animation: none;
   }
   html[data-nav-dir='forward']::view-transition-old(helios-content) {
