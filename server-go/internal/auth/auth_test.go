@@ -163,9 +163,10 @@ func TestLoginLockLastsFiveMinutesFromFifthFailure(t *testing.T) {
 		}
 	}
 	// The counting window is about to expire: the old code left the lock with
-	// almost no time left.
+	// almost no time left. 30 s of margin (against the 5-minute window) keeps
+	// the 5th failure inside the window even on a slow -race run.
 	now := time.Now().UnixMilli()
-	if _, err := d.Exec(`UPDATE login_attempts SET locked_until = ? WHERE ip = ?`, now+1, ip); err != nil {
+	if _, err := d.Exec(`UPDATE login_attempts SET locked_until = ? WHERE ip = ?`, now+30*1000, ip); err != nil {
 		t.Fatalf("update window: %v", err)
 	}
 	if err := a.RegisterLoginFail(r); err != nil {
