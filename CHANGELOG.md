@@ -5,6 +5,26 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.14.1] - 2026-12-29
+
+La serie diaria respeta la unidad automática de la batería y la app toma la
+zona horaria de Home Assistant, así que los días y sus etiquetas cuadran
+aunque el host o el contenedor corran en UTC.
+
+### Fixed
+
+- **La serie diaria usa la unidad automática de la batería.** Con el sensor de
+  potencia en vatios y sin unidad configurada, la serie guardaba el valor en
+  vatios como si fueran kW (por ejemplo 500 en vez de 0,5 kW) y el balance
+  derivado salía mal. Ahora usa la misma unidad automática que el cálculo en
+  vivo, también en producción y pinzas. (#425, #439)
+- **Los días siguen la zona horaria de Home Assistant.** Al arrancar se lee
+  `time_zone` de `/api/config` y se usa para las claves de día, las ventanas
+  de backfill y las etiquetas de las series; antes un host o contenedor en UTC
+  etiquetaba todo una hora antes (dos en verano). Si `TZ` está definido en el
+  entorno manda ese valor; si Home Assistant no responde se queda la zona del
+  host con un aviso en el log. (#426, #440)
+
 ## [1.14.0] - 2026-12-29
 
 El cargador se puede gobernar con un selector de Home Assistant, el tablero
