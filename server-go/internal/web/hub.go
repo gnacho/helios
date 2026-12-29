@@ -377,6 +377,14 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 	_ = HubPage(v).Render(r.Context(), w)
 }
 
+// handleHubBoardPatch serves GET /hub/ui/board: el propio tablero se pide su
+// fragmento cada 30 s para que las cifras no se queden congeladas hasta
+// recargar (#436). Reutiliza handleHub para que el parche pinte exactamente lo
+// mismo que la carga inicial.
+func (u *UI) handleHubBoardPatch(w http.ResponseWriter, r *http.Request) {
+	u.patchPanel(w, r, "/hub", "hub-board", u.handleHub)
+}
+
 func (u *UI) handleHubSites(w http.ResponseWriter, r *http.Request) {
 	userID, _ := auth.UserIDFrom(r.Context())
 	if !u.isAdmin(userID) {

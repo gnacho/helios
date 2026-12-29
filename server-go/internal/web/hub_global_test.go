@@ -52,6 +52,42 @@ func TestHubUserChipOpensSettings(t *testing.T) {
 	}
 }
 
+// TestHubBoardRefreshesItself (#436): el tablero se pintaba una vez y las
+// cifras se quedaban congeladas hasta recargar. Ahora un intervalo pide su
+// fragmento y el fragmento parchea el contenedor, no la pagina entera.
+func TestHubBoardRefreshesItself(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+	if _, err := u.HubSites.Create(hub.SaveInput{Name: "Casa", URL: "http://casa", Token: "t", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	u.Board.SetFetch(func(context.Context, *http.Client, string, string) (*hub.Summary, error) {
+		return sampleSummary(), nil
+	})
+	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
+	if !strings.Contains(body, `id="hub-board"`) {
+		t.Fatal("el tablero debe llevar su contenedor #hub-board")
+	}
+	if !strings.Contains(body, "data-on-interval__duration.30s") || !strings.Contains(body, "/hub/ui/board") {
+		t.Fatal("el tablero debe pedir su fragmento periodicamente")
+	}
+	rec := ajustesGetPath(t, r, cookie, "/hub/ui/board")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("parche del tablero: %d", rec.Code)
+	}
+	patch := rec.Body.String()
+	for _, want := range []string{"datastar-patch-elements", "selector #hub-board", "mode inner", "Casa"} {
+		if !strings.Contains(patch, want) {
+			t.Errorf("el parche del tablero debe llevar %q", want)
+		}
+	}
+	if strings.Contains(patch, "<html") || strings.Contains(patch, `id="page"`) {
+		t.Error("el parche debe llevar solo el fragmento del tablero, no la pagina entera")
+	}
+}
+
 // TestBuildHubGlobal (#382): ratios come from the summed energy, live power
 // only from the sites that answer, and the share bar splits today's
 // production.

@@ -28,20 +28,28 @@ templ HubPage(v hubView) {
 					}
 				</section>
 			} else {
-				if v.Missing > 0 {
-					<p class="inline-flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-1.5 text-sm text-amber-700 dark:text-amber-400">
-						@iconTriangleAlert("h-4 w-4")
-						{ T(v.Lang, "hub.missing", map[string]string{"n": strconv.Itoa(v.Missing)}) }
-					</p>
-				}
-				// Una instalación por fila y a todo lo ancho: en una rejilla de
-				// tres columnas la tarjeta se queda sin sitio para la gráfica y
-				// obliga a comparar sitios en diagonal.
-				@hubGlobal(v.Lang, buildHubGlobal(v))
-				<div class="grid grid-cols-1 gap-4" data-signals={ hubBoardSignals() }>
-					for _, c := range v.Cards {
-						@hubCard(c, v.Lang)
+				// El tablero se repinta solo cada 30 s pidiendo su fragmento:
+				// sin esto las cifras se quedaban congeladas hasta recargar
+				// (#436). Los signals viven en el contenedor estable para que
+				// el parche interior no los reinicie.
+				<div id="hub-board" class="space-y-4" data-signals={ hubBoardSignals() } data-on-interval__duration.30s="@get('/hub/ui/board')">
+					<!--#hub-board-->
+					if v.Missing > 0 {
+						<p class="inline-flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-1.5 text-sm text-amber-700 dark:text-amber-400">
+							@iconTriangleAlert("h-4 w-4")
+							{ T(v.Lang, "hub.missing", map[string]string{"n": strconv.Itoa(v.Missing)}) }
+						</p>
 					}
+					// Una instalación por fila y a todo lo ancho: en una rejilla de
+					// tres columnas la tarjeta se queda sin sitio para la gráfica y
+					// obliga a comparar sitios en diagonal.
+					@hubGlobal(v.Lang, buildHubGlobal(v))
+					<div class="grid grid-cols-1 gap-4">
+						for _, c := range v.Cards {
+							@hubCard(c, v.Lang)
+						}
+					</div>
+					<!--/#hub-board-->
 				</div>
 			}
 		</div>
