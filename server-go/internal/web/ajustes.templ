@@ -924,6 +924,8 @@ templ ajChargerFields(v ajustesView, c chargerFormView) {
 			@ajField(T(v.Lang, "ajustes.extensions.f.stateId"), "chg."+strconv.Itoa(c.Idx)+".stateId", c.StateID, "")
 			@ajField(T(v.Lang, "ajustes.extensions.f.tempId"), "chg."+strconv.Itoa(c.Idx)+".tempId", c.TempID, "")
 			@ajField(T(v.Lang, "ajustes.extensions.f.switchId"), "chg."+strconv.Itoa(c.Idx)+".switchId", c.SwitchID, "")
+			@ajField(T(v.Lang, "ajustes.extensions.f.switchOnOption"), "chg."+strconv.Itoa(c.Idx)+".switchOnOption", c.SwitchOnOption, "Cargar")
+			@ajField(T(v.Lang, "ajustes.extensions.f.switchOffOption"), "chg."+strconv.Itoa(c.Idx)+".switchOffOption", c.SwitchOffOption, "Parar")
 			@ajField(T(v.Lang, "ajustes.extensions.f.ampId"), "chg."+strconv.Itoa(c.Idx)+".ampId", c.AmpID, "number.cargador_corriente")
 			@ajField(T(v.Lang, "ajustes.extensions.f.imageUrl"), "chg."+strconv.Itoa(c.Idx)+".imageUrl", c.ImageURL, "/chargers/coche.png")
 			@ajField(T(v.Lang, "ajustes.extensions.f.connectedStates"), "chg."+strconv.Itoa(c.Idx)+".connectedStates", c.ConnectedStates, "connected")

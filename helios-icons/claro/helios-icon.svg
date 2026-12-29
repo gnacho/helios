@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Helios">
-<defs>
-  <linearGradient id="sun" x1="150" y1="130" x2="360" y2="390" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="#FCD34D"/><stop offset="1" stop-color="#F97316"/></linearGradient>
-  <mask id="cut"><rect width="512" height="512" fill="#fff"/><g transform="translate(256 256) scale(0.78) translate(-256 -256)"><path d="M276 152 L190 276 H248 L228 362 L322 226 H262 Z" fill="#000" stroke="#000" stroke-width="10" stroke-linejoin="round"/></g></mask>
-</defs>
-<rect width="512" height="512" rx="112" fill="#FFF7ED"/>
-<g mask="url(#cut)"><circle cx="256" cy="256" r="112" fill="url(#sun)"/></g><g fill="url(#sun)"><circle cx="256.0" cy="92.0" r="15"/><circle cx="372.0" cy="140.0" r="15"/><circle cx="420.0" cy="256.0" r="15"/><circle cx="372.0" cy="372.0" r="15"/><circle cx="256.0" cy="420.0" r="15"/><circle cx="140.0" cy="372.0" r="15"/><circle cx="92.0" cy="256.0" r="15"/><circle cx="140.0" cy="140.0" r="15"/></g>
-</svg>

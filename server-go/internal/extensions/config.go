@@ -26,6 +26,8 @@ type Charger struct {
 	StateID              string    `json:"stateId"`
 	TempID               string    `json:"tempId"`
 	SwitchID             string    `json:"switchId"`
+	SwitchOnOption       string    `json:"switchOnOption,omitempty"`
+	SwitchOffOption      string    `json:"switchOffOption,omitempty"`
 	AmpID                string    `json:"ampId"`
 	DelayID              string    `json:"delayId"`
 	DurationID           string    `json:"durationId"`
@@ -112,7 +114,8 @@ func NormalizeCharger(raw map[string]any, base Charger, index int) Charger {
 
 	stringFields := []string{
 		"key", "name", "powerId", "energyTotalId", "energySessionId",
-		"stateId", "tempId", "switchId", "ampId", "delayId", "durationId",
+		"stateId", "tempId", "switchId", "switchOnOption", "switchOffOption",
+		"ampId", "delayId", "durationId",
 		"scheduleStartId", "scheduleDurationId", "scheduleArmId", "scheduleTimerId",
 		"imageUrl",
 	}
@@ -120,7 +123,8 @@ func NormalizeCharger(raw map[string]any, base Charger, index int) Charger {
 		"key": base.Key, "name": base.Name, "powerId": base.PowerID,
 		"energyTotalId": base.EnergyTotalID, "energySessionId": base.EnergySessionID,
 		"stateId": base.StateID, "tempId": base.TempID,
-		"switchId": base.SwitchID, "ampId": base.AmpID,
+		"switchId": base.SwitchID, "switchOnOption": base.SwitchOnOption,
+		"switchOffOption": base.SwitchOffOption, "ampId": base.AmpID,
 		"delayId": base.DelayID, "durationId": base.DurationID,
 		"scheduleStartId": base.ScheduleStartID, "scheduleDurationId": base.ScheduleDurationID,
 		"scheduleArmId": base.ScheduleArmID, "scheduleTimerId": base.ScheduleTimerID,
@@ -149,6 +153,8 @@ func NormalizeCharger(raw map[string]any, base Charger, index int) Charger {
 	out.StateID = vals["stateId"]
 	out.TempID = vals["tempId"]
 	out.SwitchID = vals["switchId"]
+	out.SwitchOnOption = vals["switchOnOption"]
+	out.SwitchOffOption = vals["switchOffOption"]
 	out.AmpID = vals["ampId"]
 	out.DelayID = vals["delayId"]
 	out.DurationID = vals["durationId"]

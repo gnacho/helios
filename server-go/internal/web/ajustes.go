@@ -95,6 +95,8 @@ type chargerFormView struct {
 	StateID              string
 	TempID               string
 	SwitchID             string
+	SwitchOnOption       string
+	SwitchOffOption      string
 	AmpID                string
 	ImageURL             string
 	ChargingStates       string
@@ -534,6 +536,8 @@ func buildChargerForms(cfg extensions.Config, lang string) []chargerFormView {
 			StateID:              c.StateID,
 			TempID:               c.TempID,
 			SwitchID:             c.SwitchID,
+			SwitchOnOption:       c.SwitchOnOption,
+			SwitchOffOption:      c.SwitchOffOption,
 			AmpID:                c.AmpID,
 			ImageURL:             c.ImageURL,
 			ChargingStates:       csvJoin(c.ChargingStates),
@@ -1141,6 +1145,8 @@ func (u *UI) ApplyExtensions(username, userID string, f url.Values) (string, boo
 			"stateId":              f.Get(p + "stateId"),
 			"tempId":               f.Get(p + "tempId"),
 			"switchId":             f.Get(p + "switchId"),
+			"switchOnOption":       f.Get(p + "switchOnOption"),
+			"switchOffOption":      f.Get(p + "switchOffOption"),
 			"ampId":                f.Get(p + "ampId"),
 			"delayId":              delayID,
 			"durationId":           durationID,

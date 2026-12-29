@@ -20,14 +20,15 @@ var (
 	ErrChargerDuration = errors.New("duración fuera de rango (1-12 h)")
 	ErrChargerAction   = errors.New("acción no soportada")
 	// Programación por software (cargadores sin dps de scheduling).
-	ErrChargerNoSchedule    = errors.New("el cargador no tiene programación configurada")
-	ErrChargerScheduleTime  = errors.New("hora de inicio no válida (HH:MM)")
-	ErrChargerScheduleHours = errors.New("duración fuera de rango (1-12 h)")
+	ErrChargerNoSchedule     = errors.New("el cargador no tiene programación configurada")
+	ErrChargerScheduleTime   = errors.New("hora de inicio no válida (HH:MM)")
+	ErrChargerScheduleHours  = errors.New("duración fuera de rango (1-12 h)")
 	ErrChargerScheduleActive = errors.New("ya hay una programación activa: detenla antes de programar otra")
 )
 
 var (
 	switchIDRe = regexp.MustCompile(`^switch\.[a-z0-9_]+$`)
+	selectIDRe = regexp.MustCompile(`^select\.[a-z0-9_]+$`)
 	ampIDRe    = regexp.MustCompile(`^(number|input_select|select)\.[a-z0-9_]+$`)
 	schedIDRe  = regexp.MustCompile(`^(number|input_number|input_select|select)\.[a-z0-9_]+$`)
 	dtIDRe     = regexp.MustCompile(`^input_datetime\.[a-z0-9_]+$`)
@@ -200,15 +201,30 @@ func ApplyAction(extHA HA, charger Charger, action string, amps *float64) (float
 	}
 	switch action {
 	case "on", "off":
-		if !switchIDRe.MatchString(charger.SwitchID) {
-			return 0, ErrChargerNoSwitch
-		}
-		service := "turn_off"
-		if action == "on" {
-			service = "turn_on"
-		}
-		if err := extHA.CallService("switch", service, map[string]any{"entity_id": charger.SwitchID}); err != nil {
-			return 0, err
+		if selectIDRe.MatchString(charger.SwitchID) {
+			option := strings.TrimSpace(charger.SwitchOffOption)
+			if action == "on" {
+				option = strings.TrimSpace(charger.SwitchOnOption)
+			}
+			if option == "" {
+				return 0, ErrChargerNoSwitch
+			}
+			if err := extHA.CallService("select", "select_option", map[string]any{
+				"entity_id": charger.SwitchID, "option": option,
+			}); err != nil {
+				return 0, err
+			}
+		} else {
+			if !switchIDRe.MatchString(charger.SwitchID) {
+				return 0, ErrChargerNoSwitch
+			}
+			service := "turn_off"
+			if action == "on" {
+				service = "turn_on"
+			}
+			if err := extHA.CallService("switch", service, map[string]any{"entity_id": charger.SwitchID}); err != nil {
+				return 0, err
+			}
 		}
 		// An explicit off ends any active schedule: the running session (timer)
 		// and the armed future window (nothing reconnects at its start time).

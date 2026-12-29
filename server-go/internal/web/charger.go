@@ -793,7 +793,7 @@ func (u *UI) waitChargerState(charger extensions.Charger, action string, amps *f
 	}
 	deadline := time.Now().Add(1500 * time.Millisecond)
 	for {
-		if st, ok := u.ExtHA.GetState(entity); ok && stateMatches(st.State, action, amps) {
+		if st, ok := u.ExtHA.GetState(entity); ok && chargerStateMatches(charger, st.State, action, amps) {
 			return true
 		}
 		if time.Now().After(deadline) {
@@ -801,6 +801,20 @@ func (u *UI) waitChargerState(charger extensions.Charger, action string, amps *f
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+// chargerStateMatches handles the select-based switch (its state is the
+// option label, not on/off) and falls back to stateMatches for switches and
+// numeric entities.
+func chargerStateMatches(charger extensions.Charger, state, action string, amps *float64) bool {
+	if (action == "on" || action == "off") && strings.HasPrefix(charger.SwitchID, "select.") {
+		want := strings.TrimSpace(charger.SwitchOnOption)
+		if action == "off" {
+			want = strings.TrimSpace(charger.SwitchOffOption)
+		}
+		return want != "" && strings.TrimSpace(state) == want
+	}
+	return stateMatches(state, action, amps)
 }
 
 // stateMatches tells whether a HA state already reflects the requested action.

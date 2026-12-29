@@ -4,10 +4,10 @@
 // they carry a versioned query string.
 const ctx = self;
 
-const SHELL = "helios-shell-v3";
+const SHELL = "helios-shell-v4";
 // Bump both when a root file (favicon, PWA icons) changes: they have no
 // versioned URL, so the old copy would be served forever (#405).
-const ASSETS = "helios-assets-v2";
+const ASSETS = "helios-assets-v3";
 const OFFLINE_URL = "/offline.html";
 // Root files served from the binary's embed (see handleRootFile).
 const ROOT_FILES = new Set([

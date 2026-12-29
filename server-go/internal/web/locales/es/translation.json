@@ -734,6 +734,8 @@
         "stateId": "Estado (entity_id)",
         "tempId": "Temperatura (entity_id)",
         "switchId": "Interruptor (entity_id)",
+        "switchOnOption": "Opción de encendido (select)",
+        "switchOffOption": "Opción de apagado (select)",
         "chargingStates": "Estados de carga (CSV)",
         "connectedStates": "Estados de conectado (CSV)",
         "chargerInHouseMeters": "Cargador en medidores de casa",

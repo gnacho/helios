@@ -734,6 +734,8 @@
         "stateId": "State (entity_id)",
         "tempId": "Temperature (entity_id)",
         "switchId": "Switch (entity_id)",
+        "switchOnOption": "On option (select)",
+        "switchOffOption": "Off option (select)",
         "chargingStates": "Charging states (CSV)",
         "connectedStates": "Connected states (CSV)",
         "chargerInHouseMeters": "Charger in house meters",
