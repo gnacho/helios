@@ -710,6 +710,9 @@ func TestHubSwitcherInSidebarBeforeMenu(t *testing.T) {
 	if !strings.Contains(board, "@view-transition") {
 		t.Fatal("el hub debe activar la view transition cross-document")
 	}
+	if !strings.Contains(board, `data-hub="1"`) {
+		t.Fatal("el body del hub debe llevar data-hub para el fallback de animación")
+	}
 
 	// En una instalacion el selector vive bajo el logo, antes del menu, y
 	// cambiar a otra instalacion comparte marco: patch.

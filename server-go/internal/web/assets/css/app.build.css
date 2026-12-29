@@ -2927,6 +2927,12 @@ main {
     transform: translateY(10px);
   }
 }
+html.no-cross-vt body[data-hub="1"] main {
+  animation: helios-vt-content-in 0.28s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+html.hub-leaving body[data-hub="1"] main {
+  animation: helios-vt-content-out 0.15s ease both;
+}
 @keyframes helios-vt-out-left {
   to {
     transform: translateX(-24%);

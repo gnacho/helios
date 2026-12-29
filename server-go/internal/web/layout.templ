@@ -101,7 +101,7 @@ templ Layout(p pageProps) {
 	<!DOCTYPE html>
 	<html lang={ p.Lang } class={ templ.KV("dark", p.Theme == "dark"), templ.KV("light", p.Theme == "light"), templ.KV("reduce-motion", p.ReduceMotion) } style={ rootStyle(p) }>
 		@head(p)
-		<body data-signals={ shellSignals(p) } class="flex min-h-dvh flex-col bg-app font-sans text-app antialiased">
+		<body data-hub={ hubAttr(p) } data-signals={ shellSignals(p) } class="flex min-h-dvh flex-col bg-app font-sans text-app antialiased">
 			{ children... }
 		</body>
 	</html>
@@ -244,14 +244,12 @@ func bottomNavEntries(p pageProps) []navEntry {
 	return items
 }
 
-// logoNavExpr patches the page in place, except in a hub: its board is full
-// width while installation pages carry the sidebar, so crossing that frame is
-// a full reload animated with cross-document view transitions.
-func logoNavExpr(p pageProps) string {
+// hubAttr marca el body del hub para el fallback de animacion entre marcos.
+func hubAttr(p pageProps) string {
 	if p.HubOnly {
-		return "window.location.assign('" + brandHref(p) + "')"
+		return "1"
 	}
-	return navPatchExpr(brandHref(p))
+	return ""
 }
 
 // siteSwitchExpr closes the switcher and patches the target page in place.
@@ -760,17 +758,30 @@ templ userChipLink(p pageProps) {
 // give the aside and never widens it; it wraps to a second line instead of
 // being cut (#395).
 templ logo(p pageProps, collapsed bool) {
-	<a href={ templ.SafeURL(brandHref(p)) } data-on:click__prevent={ logoNavExpr(p) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class={ "flex h-16 shrink-0 items-center gap-2.5 rounded-xl px-4 transition-opacity hover:opacity-80", templ.KV("justify-center px-0", collapsed) }>
-		@brandLogo("helios-logo-side", "h-9 w-9 shrink-0")
-		if !collapsed {
-			<div class="min-w-0 flex-1">
-				<p class="whitespace-nowrap font-display text-lg font-semibold leading-tight tracking-tight text-app">{ p.BrandName() }</p>
-				if p.Tagline() != "" {
-					<p class="line-clamp-2 w-0 min-w-full text-[11px] font-medium leading-tight text-faint">{ p.Tagline() }</p>
-				}
-			</div>
-		}
-	</a>
+	// En el hub el logo lleva al tablero, que no comparte marco con la
+	// instalacion: navegacion completa (animada por el cruce de views), no
+	// patch; el patch dejaria la barra lateral huerfana.
+	if p.HubOnly {
+		<a href={ templ.SafeURL(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class={ "flex h-16 shrink-0 items-center gap-2.5 rounded-xl px-4 transition-opacity hover:opacity-80", templ.KV("justify-center px-0", collapsed) }>
+			@logoBody(p, collapsed)
+		</a>
+	} else {
+		<a href={ templ.SafeURL(brandHref(p)) } data-on:click__prevent={ navPatchExpr(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class={ "flex h-16 shrink-0 items-center gap-2.5 rounded-xl px-4 transition-opacity hover:opacity-80", templ.KV("justify-center px-0", collapsed) }>
+			@logoBody(p, collapsed)
+		</a>
+	}
+}
+
+templ logoBody(p pageProps, collapsed bool) {
+	@brandLogo("helios-logo-side", "h-9 w-9 shrink-0")
+	if !collapsed {
+		<div class="min-w-0 flex-1">
+			<p class="whitespace-nowrap font-display text-lg font-semibold leading-tight tracking-tight text-app">{ p.BrandName() }</p>
+			if p.Tagline() != "" {
+				<p class="line-clamp-2 w-0 min-w-full text-[11px] font-medium leading-tight text-faint">{ p.Tagline() }</p>
+			}
+		</div>
+	}
 }
 
 // navLabel resolves singular/plural for the inverters entry.
