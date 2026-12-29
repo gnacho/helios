@@ -5,6 +5,33 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.15.0] - 2026-12-29
+
+El hub deja el menú lateral en el Resumen y en la gestión (a ancho completo) y
+lo mantiene en las instalaciones, con el selector de instalaciones siempre en
+la cabecera junto al título y el cambio de vista animado.
+
+### Changed
+
+- **El selector de instalaciones vive en la cabecera, junto al título de la
+  página.** Ya no cambia de sitio entre el Resumen y una instalación: en el
+  Resumen y en la gestión del hub queda junto a la marca y en las páginas de
+  instalación junto al título. (#444)
+- **En la barra lateral de una instalación se muestra su nombre en texto
+  plano, centrado y más grande, bajo el logo.** Antes había ahí un segundo
+  desplegable; en el rail colapsado queda solo el pin con su título. (#444)
+- **La barra lateral del hub quita la coletilla "Resumen de instalaciones".**
+  El nombre del hub basta como cabecera. (#442)
+
+### Added
+
+- **Cambiar entre instalaciones se hace sin recargar y Resumen <-> instalación
+  se funde.** Cambiar de una instalación a otra comparte barra lateral y se
+  resuelve con un parche Datastar que deja el marco quieto; cruzar entre el
+  Resumen (ancho completo) y una instalación recarga con view transition
+  cross-document en navegadores compatibles y con un fundido del contenido en
+  Firefox. Todo respeta la preferencia de reducir movimiento. (#444)
+
 ## [1.14.1] - 2026-12-29
 
 La serie diaria respeta la unidad automática de la batería y la app toma la
