@@ -178,3 +178,9 @@ func ajustesThemeOptionClassExpr(key string) string {
 func themeLabelClassExpr(key string) string {
 	return fmt.Sprintf("{'text-brand-ink': $shTheme === %[1]q, 'text-muted': $shTheme !== %[1]q}", key)
 }
+
+// loginShowPassExpr is the label of the password visibility button: it names
+// the action the next click will do (#432).
+func loginShowPassExpr(lang string) string {
+	return "$showPass ? '" + jsQuote(T(lang, "login.hidePassword")) + "' : '" + jsQuote(T(lang, "login.showPassword")) + "'"
+}

@@ -19,7 +19,7 @@ templ LoginPage(p pageProps) {
 						</p>
 					</div>
 				}
-				<form method="post" action="/login" class="flex flex-col gap-4">
+				<form method="post" action="/login" data-signals="{showPass:false}" class="flex flex-col gap-4">
 					<input type="hidden" name="next" value={ p.Next }/>
 					<div>
 						<label for="login-user" class="mb-1.5 block text-[13px] font-medium text-muted">{ T(p.Lang, "login.username") }</label>
@@ -29,7 +29,7 @@ templ LoginPage(p pageProps) {
 								id="login-user"
 								name="username"
 								autocomplete="username"
-								value={ p.DemoUser }
+								value={ p.LoginUser }
 								autofocus
 								required
 								class="h-10 w-full rounded-lg border border-app bg-surface pl-9 pr-3 text-sm text-app placeholder:text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -45,10 +45,23 @@ templ LoginPage(p pageProps) {
 								name="password"
 								type="password"
 								autocomplete="current-password"
-								value={ p.DemoPass }
+								value={ p.LoginPass }
 								required
-								class="h-10 w-full rounded-lg border border-app bg-surface pl-9 pr-3 text-sm text-app placeholder:text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+								data-attr:type="$showPass ? 'text' : 'password'"
+								class="h-10 w-full rounded-lg border border-app bg-surface pl-9 pr-11 text-sm text-app placeholder:text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 							/>
+							<button
+								type="button"
+								data-on:click="$showPass = !$showPass"
+								aria-label={ T(p.Lang, "login.showPassword") }
+								title={ T(p.Lang, "login.showPassword") }
+								data-attr:aria-label={ loginShowPassExpr(p.Lang) }
+								data-attr:title={ loginShowPassExpr(p.Lang) }
+								class="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-faint transition-colors hover:text-app focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							>
+								<span data-show="!$showPass" class="flex items-center justify-center">@iconEye("h-[17px] w-[17px]")</span>
+								<span data-show="$showPass" class="flex items-center justify-center">@iconEyeOff("h-[17px] w-[17px]")</span>
+							</button>
 						</div>
 					</div>
 					if p.Error != "" {

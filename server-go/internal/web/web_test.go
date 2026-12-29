@@ -116,12 +116,47 @@ func TestLoginSubmitOK(t *testing.T) {
 func TestLoginSubmitBad(t *testing.T) {
 	_, r, _ := testUI(t)
 	rec := doLogin(t, r, "nacho", "wrong-password")
-	if rec.Code != http.StatusSeeOther {
+	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	loc := rec.Header().Get("Location")
-	if !strings.HasPrefix(loc, "/login?err=1") {
-		t.Fatalf("location = %q", loc)
+	body := rec.Body.String()
+	for _, want := range []string{"Usuario o contraseña incorrectos", `value="nacho"`, `value="wrong-password"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("login fallido sin %q", want)
+		}
+	}
+}
+
+// TestLoginKeepsTypedCredentialsAndShowsPasswordToggle is #432: the form keeps
+// the exact typed values on a failed sign-in and offers an eye toggle.
+func TestLoginKeepsTypedCredentialsAndShowsPasswordToggle(t *testing.T) {
+	_, r, _ := testUI(t)
+	page := getPath(t, r, "/login").Body.String()
+	for _, want := range []string{
+		`data-signals="{showPass:false}"`,
+		`data-attr:type="$showPass ? 'text' : 'password'"`,
+		`data-on:click="$showPass = !$showPass"`,
+		`aria-label="Mostrar contraseña"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("login sin toggle de contraseña: falta %q", want)
+		}
+	}
+
+	rec := doLogin(t, r, " NaCho ", `Clave "rara"`)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{`value=" NaCho "`, `value="Clave &#34;rara&#34;"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("no conserva lo escrito: falta %q", want)
+		}
+	}
+
+	legacy := getPath(t, r, "/login?err=1").Body.String()
+	if !strings.Contains(legacy, "Usuario o contraseña incorrectos") {
+		t.Fatal("GET /login?err=1 no muestra el error")
 	}
 }
 
@@ -134,8 +169,14 @@ func TestLoginRateLimited(t *testing.T) {
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("status = %d (esperado 429)", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "Demasiados intentos") {
-		t.Fatalf("body sin mensaje de rate limit: %s", rec.Body.String()[:min(300, len(rec.Body.String()))])
+	body := rec.Body.String()
+	if !strings.Contains(body, "Demasiados intentos") {
+		t.Fatalf("body sin mensaje de rate limit: %s", body[:min(300, len(body))])
+	}
+	for _, want := range []string{`value="nacho"`, `value="password1"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("el 429 no conserva lo escrito: falta %q", want)
+		}
 	}
 }
 

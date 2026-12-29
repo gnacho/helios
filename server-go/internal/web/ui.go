@@ -85,6 +85,10 @@ type pageProps struct {
 	// DemoUser / DemoPass prefill the login form on a public demo (#415).
 	DemoUser string
 	DemoPass string
+	// LoginUser / LoginPass carry what the visitor typed when the sign-in
+	// fails or the IP is rate limited, so the form does not clear them (#432).
+	LoginUser string
+	LoginPass string
 
 	Username string
 	// IsAdmin gates the admin-only entries of the shell (the hub's user menu).
@@ -862,7 +866,11 @@ func (u *UI) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusFound)
 		return
 	}
-	u.renderLogin(w, r, loginRender{status: http.StatusOK})
+	errorKey := ""
+	if r.URL.Query().Get("err") != "" {
+		errorKey = "login.error"
+	}
+	u.renderLogin(w, r, loginRender{status: http.StatusOK, errorKey: errorKey})
 }
 
 type loginRender struct {
@@ -878,9 +886,13 @@ func (u *UI) renderLogin(w http.ResponseWriter, r *http.Request, lr loginRender)
 	p.Title = p.BrandName()
 	p.Next = safeNext(r.URL.Query().Get("next"))
 	p.DemoUser, p.DemoPass = u.DemoUser, u.DemoPass
+	p.LoginUser, p.LoginPass = u.DemoUser, u.DemoPass
 	if r.Method == http.MethodPost {
 		_ = r.ParseForm()
 		p.Next = safeNext(r.PostFormValue("next"))
+		// Keep what was typed, exactly as typed (#432).
+		p.LoginUser = r.PostFormValue("username")
+		p.LoginPass = r.PostFormValue("password")
 	}
 	if lr.errorKey != "" {
 		p.Error = T(p.Lang, lr.errorKey)
@@ -891,12 +903,12 @@ func (u *UI) renderLogin(w http.ResponseWriter, r *http.Request, lr loginRender)
 }
 
 func (u *UI) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
-	if u.Auth.LoginRateLimited(r) {
-		u.renderLogin(w, r, loginRender{status: http.StatusTooManyRequests, errorKey: "login.rateLimited"})
-		return
-	}
 	if err := r.ParseForm(); err != nil {
 		u.renderLogin(w, r, loginRender{status: http.StatusBadRequest, errorKey: "login.error"})
+		return
+	}
+	if u.Auth.LoginRateLimited(r) {
+		u.renderLogin(w, r, loginRender{status: http.StatusTooManyRequests, errorKey: "login.rateLimited"})
 		return
 	}
 	username := r.PostFormValue("username")
@@ -906,7 +918,9 @@ func (u *UI) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	user, err := u.Auth.HandleLogin(w, r, username, password)
 	if err != nil || user == nil {
 		_ = u.Auth.RegisterLoginFail(r)
-		http.Redirect(w, r, "/login?err=1&next="+url.QueryEscape(next), http.StatusSeeOther)
+		// Direct render instead of a redirect: the form keeps the typed
+		// username and password and the error is visible (#432).
+		u.renderLogin(w, r, loginRender{status: http.StatusUnauthorized, errorKey: "login.error"})
 		return
 	}
 	_ = u.Auth.LoginOk(r)

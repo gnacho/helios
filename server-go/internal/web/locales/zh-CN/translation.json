@@ -768,6 +768,8 @@
     "subtitle": "您的家庭太阳能监控",
     "username": "用户名",
     "password": "密码",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
     "submit": "登录",
     "loading": "登录中…",
     "error": "用户名或密码错误",
