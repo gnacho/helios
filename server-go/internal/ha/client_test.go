@@ -430,3 +430,39 @@ func TestCallReturnsErrorWhenWSCloses(t *testing.T) {
 		t.Fatal("Call colgado (no recibió el cierre)")
 	}
 }
+
+// TestClientTimeZoneReadsConfig (#426): la zona sale de /api/config con el
+// token de HA.
+func TestClientTimeZoneReadsConfig(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/config" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"time_zone":"Europe/Madrid","location_name":"Casa"}`))
+	}))
+	defer srv.Close()
+
+	tz, err := NewClient(srv.URL, "tok").TimeZone()
+	if err != nil {
+		t.Fatalf("TimeZone: %v", err)
+	}
+	if tz != "Europe/Madrid" {
+		t.Fatalf("TimeZone = %q, want Europe/Madrid", tz)
+	}
+}
+
+func TestClientTimeZoneRejectsBadResponse(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "no", http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	if _, err := NewClient(srv.URL, "tok").TimeZone(); err == nil {
+		t.Fatal("HTTP 500 should fail")
+	}
+}

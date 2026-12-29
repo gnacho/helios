@@ -1,12 +1,10 @@
 package main
 
 import (
+	"context"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
-
-	"helios-server/internal/ha"
 )
 
 func TestNewHTTPServerHasResourceLimits(t *testing.T) {
@@ -32,6 +30,17 @@ func TestNewHTTPServerHasResourceLimits(t *testing.T) {
 	}
 }
 
+type fakeTimeZone struct {
+	tz    string
+	err   error
+	calls int
+}
+
+func (f *fakeTimeZone) TimeZone() (string, error) {
+	f.calls++
+	return f.tz, f.err
+}
+
 // TestApplyHATimeZoneFromHA (#426): la zona de Home Assistant se instala en
 // time.Local para que días, backfill y etiquetas no vayan una hora antes en un
 // host UTC.
@@ -40,18 +49,13 @@ func TestApplyHATimeZoneFromHA(t *testing.T) {
 	t.Cleanup(func() { time.Local = oldLocal })
 	t.Setenv("TZ", "")
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/config" || r.Header.Get("Authorization") != "Bearer tok" {
-			http.Error(w, "bad", http.StatusUnauthorized)
-			return
-		}
-		_, _ = w.Write([]byte(`{"time_zone":"Europe/Madrid","location_name":"Casa"}`))
-	}))
-	defer srv.Close()
-
-	applyHATimeZone(ha.NewClient(srv.URL, "tok"))
+	f := &fakeTimeZone{tz: "Europe/Madrid"}
+	applyHATimeZone(f)
 	if got := time.Local.String(); got != "Europe/Madrid" {
 		t.Fatalf("time.Local = %q, want Europe/Madrid", got)
+	}
+	if f.calls != 1 {
+		t.Fatalf("TimeZone calls = %d, want 1", f.calls)
 	}
 }
 
@@ -60,14 +64,13 @@ func TestApplyHATimeZoneRespectsTZ(t *testing.T) {
 	t.Cleanup(func() { time.Local = oldLocal })
 	t.Setenv("TZ", "UTC")
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"time_zone":"Europe/Madrid"}`))
-	}))
-	defer srv.Close()
-
-	applyHATimeZone(ha.NewClient(srv.URL, "tok"))
+	f := &fakeTimeZone{tz: "Europe/Madrid"}
+	applyHATimeZone(f)
 	if time.Local != oldLocal {
 		t.Fatalf("TZ should override HA timezone, got %q", time.Local.String())
+	}
+	if f.calls != 0 {
+		t.Fatalf("TZ set should not ask HA, calls = %d", f.calls)
 	}
 }
 
@@ -76,13 +79,21 @@ func TestApplyHATimeZoneFallsBackOnError(t *testing.T) {
 	t.Cleanup(func() { time.Local = oldLocal })
 	t.Setenv("TZ", "")
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "no", http.StatusInternalServerError)
-	}))
-	defer srv.Close()
-
-	applyHATimeZone(ha.NewClient(srv.URL, "tok"))
+	f := &fakeTimeZone{err: context.Canceled}
+	applyHATimeZone(f)
 	if time.Local != oldLocal {
 		t.Fatalf("failed HA config should keep the host zone, got %q", time.Local.String())
+	}
+}
+
+func TestApplyHATimeZoneRejectsBadLocation(t *testing.T) {
+	oldLocal := time.Local
+	t.Cleanup(func() { time.Local = oldLocal })
+	t.Setenv("TZ", "")
+
+	f := &fakeTimeZone{tz: "No/Existe"}
+	applyHATimeZone(f)
+	if time.Local != oldLocal {
+		t.Fatalf("invalid location should keep the host zone, got %q", time.Local.String())
 	}
 }

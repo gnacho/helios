@@ -49,11 +49,17 @@ func newHAClient(cfg *config.Config) (*ha.Client, error) {
 	return ha.NewClient(cfg.HAOSURL, cfg.HAOSToken), nil
 }
 
+// timeZoneSource es lo único que applyHATimeZone necesita de HA: el time_zone
+// configurado en /api/config.
+type timeZoneSource interface {
+	TimeZone() (string, error)
+}
+
 // applyHATimeZone alinea la zona horaria del proceso con Home Assistant (#426):
 // las claves de día, ventanas de backfill y etiquetas de las series usan
 // time.Local. Un TZ explícito en el entorno manda; si no, se instala el
 // time_zone de /api/config. Si algo falla se queda la zona del host y se dice.
-func applyHATimeZone(client *ha.Client) {
+func applyHATimeZone(client timeZoneSource) {
 	host := time.Local.String()
 	if tz := strings.TrimSpace(os.Getenv("TZ")); tz != "" {
 		log.Printf("[tz] TZ=%s en el entorno: se usa la zona del host (%s)", tz, host)
