@@ -144,10 +144,11 @@ func (p pageProps) BrandName() string {
 	return T(p.Lang, "common.appName")
 }
 
-// Tagline is the line under the brand in the sidebar.
+// Tagline es la línea bajo la marca en la barra lateral. El hub no lleva
+// coletilla: su nombre ya dice lo que es (#442).
 func (p pageProps) Tagline() string {
 	if p.HubOnly {
-		return T(p.Lang, "common.hubTagline")
+		return ""
 	}
 	return T(p.Lang, "common.tagline")
 }

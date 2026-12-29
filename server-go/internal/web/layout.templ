@@ -664,7 +664,9 @@ templ logo(p pageProps, collapsed bool) {
 		if !collapsed {
 			<div class="min-w-0 flex-1">
 				<p class="whitespace-nowrap font-display text-lg font-semibold leading-tight tracking-tight text-app">{ p.BrandName() }</p>
-				<p class="line-clamp-2 w-0 min-w-full text-[11px] font-medium leading-tight text-faint">{ p.Tagline() }</p>
+				if p.Tagline() != "" {
+					<p class="line-clamp-2 w-0 min-w-full text-[11px] font-medium leading-tight text-faint">{ p.Tagline() }</p>
+				}
 			</div>
 		}
 	</a>

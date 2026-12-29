@@ -103,6 +103,27 @@ func TestHubLoginAndSidebarSayHub(t *testing.T) {
 	}
 }
 
+// TestHubSidebarHasNoTagline (#442): la barra lateral del hub solo enseña su
+// marca; la frase de "Resumen de instalaciones" ya no aparece.
+func TestHubSidebarHasNoTagline(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+	page := ajustesGetPath(t, r, cookie, "/settings").Body.String()
+	if !strings.Contains(page, "Helios Hub") {
+		t.Fatal("falta la marca del hub en la barra lateral")
+	}
+	for _, gone := range []string{"Resumen de instalaciones", "Installations overview", "站点总览"} {
+		if strings.Contains(page, gone) {
+			t.Fatalf("el sidebar del hub no debe llevar la coletilla %q", gone)
+		}
+	}
+	if strings.Contains(page, ">Monitor Solar<") {
+		t.Fatal("el hub no debe usar la coletilla de la instalación")
+	}
+}
+
 func TestInstallationIdentityUnchanged(t *testing.T) {
 	u := hubTestUI(t)
 	r := hubRouter(u)
@@ -152,14 +173,17 @@ func TestBrandHelpers(t *testing.T) {
 	if empty.DocTitle() != "Helios Hub" {
 		t.Fatalf("título vacío = %q", empty.DocTitle())
 	}
-	// En inglés y chino la marca no se traduce, la coletilla sí.
-	for _, lang := range []string{"en", "zh-CN"} {
+	// El hub no lleva coletilla en ningún idioma; la instalación conserva la suya.
+	for _, lang := range []string{"es", "en", "zh-CN"} {
 		p := pageProps{Lang: lang, HubOnly: true}
 		if p.BrandName() != "Helios Hub" {
 			t.Fatalf("marca en %s = %q", lang, p.BrandName())
 		}
-		if p.Tagline() == "" || p.Tagline() == (pageProps{Lang: lang}).Tagline() {
-			t.Fatalf("coletilla en %s = %q", lang, p.Tagline())
+		if p.Tagline() != "" {
+			t.Fatalf("coletilla de hub en %s = %q, want vacía", lang, p.Tagline())
+		}
+		if inst := (pageProps{Lang: lang}).Tagline(); inst == "" {
+			t.Fatalf("la instalación perdió su coletilla en %s", lang)
 		}
 	}
 }
