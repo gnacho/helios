@@ -732,6 +732,8 @@
         "stateId": "状态 (entity_id)",
         "tempId": "温度 (entity_id)",
         "switchId": "开关 (entity_id)",
+        "switchOnOption": "开启选项 (select)",
+        "switchOffOption": "关闭选项 (select)",
         "chargingStates": "充电状态 (CSV)",
         "connectedStates": "连接状态 (CSV)",
         "chargerInHouseMeters": "充电器计入家中电表",

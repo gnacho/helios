@@ -283,7 +283,13 @@ func ComputeOneChargerLive(h HA, c Charger) LiveCharger {
 		out.PowerKnown = true
 	}
 	if sw != nil {
-		on := *sw == "on"
+		on := false
+		if selectIDRe.MatchString(c.SwitchID) {
+			want := strings.TrimSpace(c.SwitchOnOption)
+			on = want != "" && strings.TrimSpace(*sw) == want
+		} else {
+			on = *sw == "on"
+		}
 		out.SwitchOn = &on
 	}
 	return out
