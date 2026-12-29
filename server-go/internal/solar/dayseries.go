@@ -45,7 +45,25 @@ const (
 // la red salen de la suma acumulada de los contadores de energía (mismo criterio
 // que los días consolidados) y las pinzas quedan como respaldo y detalle.
 func (s *Solar) BuildDaySeries(stats ha.Stats, dateStr string, liveTargets map[string]float64) DaySeries {
+	return s.buildDaySeries(stats, dateStr, liveTargets, nil)
+}
+
+// buildDaySeries es BuildDaySeries con autoW: sensores de potencia cuya unidad
+// configurada está vacía y que Home Assistant publica en vatios (#425).
+func (s *Solar) buildDaySeries(stats ha.Stats, dateStr string, liveTargets map[string]float64, autoW map[string]bool) DaySeries {
 	t := s.Store.Get()
+
+	// isW dice si el sensor viene en vatios: manda la unidad configurada y, si
+	// está vacía, la que resolvió Home Assistant para esta lectura.
+	isW := func(id string, unit install.PowerUnit) bool {
+		switch unit {
+		case install.UnitW:
+			return true
+		case install.UnitKW:
+			return false
+		}
+		return autoW[id]
+	}
 
 	// Índice minuto-del-día -> valores por sensor.
 	buckets := map[int]map[string]float64{}
@@ -130,10 +148,6 @@ func (s *Solar) BuildDaySeries(stats ha.Stats, dateStr string, liveTargets map[s
 		return d, ok
 	}
 
-	consDiv := 1.0
-	if t.Consumption.PowerUnit == install.UnitW {
-		consDiv = 1000
-	}
 	consMeterIDs := t.Consumption.PowerIDs
 
 	points := make([]DayPoint, 0, len(minutes))
@@ -151,7 +165,7 @@ func (s *Solar) BuildDaySeries(stats ha.Stats, dateStr string, liveTargets map[s
 			kw := 0.0
 			if raw, ok := b[inv.PowerID]; ok && inv.PowerID != "" {
 				kw = raw
-				if inv.PowerUnit == install.UnitW {
+				if isW(inv.PowerID, inv.PowerUnit) {
 					kw = raw / 1000
 				}
 			} else if inv.BackupPowerID != "" {
@@ -184,7 +198,11 @@ func (s *Solar) BuildDaySeries(stats ha.Stats, dateStr string, liveTargets map[s
 		} else {
 			for _, id := range consMeterIDs {
 				if v, ok := b[id]; ok {
-					consumption += v / consDiv
+					if isW(id, t.Consumption.PowerUnit) {
+						consumption += v / 1000
+					} else {
+						consumption += v
+					}
 				}
 			}
 		}
@@ -224,7 +242,7 @@ func (s *Solar) BuildDaySeries(stats ha.Stats, dateStr string, liveTargets map[s
 			consGapIdx = append(consGapIdx, pointIdx)
 		}
 
-		batteryPower, soc := batteryBucket(bats, b, prevSocs)
+		batteryPower, soc := batteryBucket(bats, b, prevSocs, autoW)
 
 		var gridPtr *float64
 		measured := gridFromCounters
@@ -519,7 +537,11 @@ func bucketMinute(t time.Time) (int, bool) {
 // de su propio delta de SOC frente a prevSocs[i], que se actualiza in place.
 // El SOC agregado sale ponderado por capacidad; si ninguna declara capacidad,
 // media aritmética.
-func batteryBucket(bats []install.BatteryConfig, b map[string]float64, prevSocs []*float64) (batteryPower, soc float64) {
+func batteryBucket(bats []install.BatteryConfig, b map[string]float64, prevSocs []*float64, autoW ...map[string]bool) (batteryPower, soc float64) {
+	var aw map[string]bool
+	if len(autoW) > 0 {
+		aw = autoW[0]
+	}
 	socNum, socWeight, socSum, socCount := 0.0, 0.0, 0.0, 0
 	for i, bat := range bats {
 		if !bat.Enabled {
@@ -528,7 +550,7 @@ func batteryBucket(bats []install.BatteryConfig, b map[string]float64, prevSocs 
 		var batMag, socPrev float64
 		if v, ok := b[bat.PowerID]; ok {
 			batMag = v
-			if bat.PowerUnit == install.UnitW {
+			if bat.PowerUnit == install.UnitW || aw[bat.PowerID] {
 				batMag = v / 1000
 			}
 		}

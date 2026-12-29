@@ -7,6 +7,7 @@ import (
 
 	"helios-server/internal/db"
 	"helios-server/internal/ha"
+	"helios-server/internal/install"
 )
 
 type DayKpis struct {
@@ -112,6 +113,28 @@ func (s *Solar) GetDaySeries(haReader HAReader, dateStr string) (DaySeries, erro
 func (s *Solar) getDaySeriesUncached(haReader HAReader, dateStr string) (DaySeries, error) {
 	t := s.Store.Get()
 
+	// Sensores de potencia sin unidad configurada que Home Assistant publica en
+	// vatios: la serie les aplica el mismo divisor que el cálculo en vivo (#425).
+	autoW := map[string]bool{}
+	if haReader != nil {
+		addAutoW := func(id string, unit install.PowerUnit) {
+			if id != "" && unit == "" && powerDivisor(haReader, id, unit) > 1 {
+				autoW[id] = true
+			}
+		}
+		for _, inv := range t.Inverters {
+			addAutoW(inv.PowerID, inv.PowerUnit)
+		}
+		for _, id := range t.Consumption.PowerIDs {
+			addAutoW(id, t.Consumption.PowerUnit)
+		}
+		for _, bat := range t.BatteryList() {
+			if bat.Enabled {
+				addAutoW(bat.PowerID, bat.PowerUnit)
+			}
+		}
+	}
+
 	day := time.Now()
 	if dateStr != "" {
 		parsed, err := time.ParseInLocation("2006-01-02", dateStr, time.Local)
@@ -171,7 +194,7 @@ func (s *Solar) getDaySeriesUncached(haReader HAReader, dateStr string) (DaySeri
 		}
 	}
 
-	return s.BuildDaySeries(stats, dateStr, liveTargets), nil
+	return s.buildDaySeries(stats, dateStr, liveTargets, autoW), nil
 }
 
 // GetKpis devuelve los KPIs del día (hoy en vivo, días pasados de daily o HAOS).
