@@ -138,7 +138,7 @@ templ chgSingle(v chargerView, s *chgSingleView) {
 					<span class="h-2 w-2 rounded-full" style={ "background-color: " + s.Pal.Consumo }></span> { T(v.Lang, "cargador.fromGrid") }
 				</span>
 			</div>
-			<div class="px-1">
+			<div class="overflow-x-auto px-1 pb-2 lg:overflow-visible">
 				if !s.HistHasData {
 					<div class="flex h-[220px] items-center justify-center px-6 text-center text-sm text-faint">
 						if s.HistHasRows {
