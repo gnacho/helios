@@ -238,15 +238,22 @@ func TestHubSiteSettingsNonAdminBlocked(t *testing.T) {
 		t.Fatalf("un usuario sin rol admin envió un formulario a la instalación: %+v", site.forms)
 	}
 	// The menu entry only exists for an admin (the site switcher still links to
-	// this same page of other installations, which is expected).
+	// this same page of other installations, which is expected). El selector
+	// vive antes del menu, asi que se mira desde <nav> en adelante.
+	menuOnly := func(html string) string {
+		if i := strings.Index(html, "<nav data-sb="); i >= 0 {
+			return html[i:]
+		}
+		return html
+	}
 	nav := fragment(ajustesGetPath(t, r, user, "/hub/montesol/settings").Body.String(), "nav-primary")
-	if strings.Contains(nav, `href="/hub/montesol/settings"`) {
+	if strings.Contains(menuOnly(nav), `href="/hub/montesol/settings"`) {
 		t.Fatalf("un usuario sin rol admin no debe ver la entrada Ajustes del menú")
 	}
 	// An admin does see it.
 	admin := doLoginAs(t, r, "nacho", "password1")
 	adminNav := fragment(ajustesGetPath(t, r, admin, "/hub/montesol/settings").Body.String(), "nav-primary")
-	if !strings.Contains(adminNav, `href="/hub/montesol/settings"`) {
+	if !strings.Contains(menuOnly(adminNav), `href="/hub/montesol/settings"`) {
 		t.Fatalf("un admin del hub debe ver la entrada Ajustes del menú")
 	}
 }

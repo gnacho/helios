@@ -238,21 +238,16 @@ func bottomNavEntries(p pageProps) []navEntry {
 	return items
 }
 
-// logoNavExpr patches the page in place, except in a hub: its board has a
-// different frame than the installation pages, so the logo reloads.
+// logoNavExpr patches the page in place. El hub comparte ya el mismo marco en
+// el tablero y en las instalaciones (#444), asi que el logo tambien parchea.
 func logoNavExpr(p pageProps) string {
-	if p.HubOnly {
-		return "window.location.assign('" + brandHref(p) + "')"
-	}
 	return navPatchExpr(brandHref(p))
 }
 
-// hubFullWidth marks the pages of a hub-only instance that belong to no
-// installation (board, installations, settings). Their menu would have a
-// single entry, so they drop the side navigation and take the whole width;
-// the top bar keeps the site switcher and the user menu.
-func hubFullWidth(p pageProps) bool {
-	return p.HubOnly && p.SiteBase == ""
+// siteSwitchExpr closes the switcher and patches the target page in place:
+// with the shared shell (#444) the switcher no longer needs a full reload.
+func siteSwitchExpr(href string) string {
+	return "evt.currentTarget.closest('details')?.removeAttribute('open'); " + navPatchExpr(href)
 }
 
 // hubSettingsInMenu: on a hub-only instance the hub settings live behind the
@@ -268,28 +263,8 @@ func hubSettingsInMenu(p pageProps) bool {
 // shellLayout is the authenticated app frame: sidebar (≥lg), rail (md),
 // topbars and bottom nav (<md). p carries collapsed/chargerOn/user.
 templ shellLayout(p pageProps) {
-	if hubFullWidth(p) {
-		@hubShellLayout(p) {
-			{ children... }
-		}
-	} else {
-		@sideShellLayout(p) {
-			{ children... }
-		}
-	}
-}
-
-// hubShellLayout is the frame of a hub page that belongs to no installation:
-// top bar only, content across the whole window.
-templ hubShellLayout(p pageProps) {
-	@Layout(p) {
-		@topbarDesktop(p)
-		@headerMobile(p)
-		<main id="page" class="mx-auto w-full max-w-[1600px] px-4 pb-8 pt-4 md:px-6 md:pt-6">
-			<!--#page-->
-			{ children... }
-			<!--/#page-->
-		</main>
+	@sideShellLayout(p) {
+		{ children... }
 	}
 }
 
@@ -334,6 +309,11 @@ templ sidebar(p pageProps, collapsed bool) {
 		<!--#nav-primary-->
 		if collapsed {
 			@logo(p, true)
+			if len(p.SiteSwitch) > 0 {
+				<div class="mt-2 flex w-full justify-center">
+					@sidebarSwitcher(p, true)
+				</div>
+			}
 			<nav data-sb="rail" class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
 				for _, item := range navEntriesForProps(p) {
 					@iconNavLink(p, item)
@@ -345,6 +325,11 @@ templ sidebar(p pageProps, collapsed bool) {
 			</div>
 		} else {
 			@logo(p, false)
+			if len(p.SiteSwitch) > 0 {
+				<div class="px-3 pb-2">
+					@sidebarSwitcher(p, false)
+				</div>
+			}
 			<nav data-sb="side" class="flex-1 space-y-1 overflow-y-auto p-3" aria-label={ T(p.Lang, "nav.dashboard") }>
 				for _, item := range navEntriesForProps(p) {
 					@navSideLink(p, item)
@@ -427,6 +412,11 @@ templ rail(p pageProps) {
 	<aside data-nav="rail" id="nav-rail" class="fixed inset-y-0 left-0 z-40 hidden w-16 flex-col items-center border-r border-app bg-surface py-3 md:flex lg:hidden">
 		<!--#nav-rail-->
 		@logo(p, true)
+		if len(p.SiteSwitch) > 0 {
+			<div class="mt-2 flex w-full justify-center">
+				@sidebarSwitcher(p, true)
+			</div>
+		}
 		<nav class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
 			for _, item := range navEntriesForProps(p) {
 				@iconNavLink(p, item)
@@ -441,26 +431,7 @@ templ rail(p pageProps) {
 
 // topbarDesktop: title + date on the left, user on the right (md+).
 templ topbarDesktop(p pageProps) {
-	if hubFullWidth(p) {
-		<header class="sticky top-0 z-40 hidden h-14 items-center justify-between border-b border-app bg-app/80 px-6 backdrop-blur-[16px] md:flex">
-			<div class="flex min-w-0 items-center gap-3" id="page-head">
-				<!--#page-head-->
-				<a href={ templ.SafeURL(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80">
-					@brandLogo("helios-logo-side", "h-8 w-8 shrink-0")
-					<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
-				</a>
-				@siteSwitcher(p)
-				<!--/#page-head-->
-			</div>
-			<div class="flex items-center gap-2">
-				@alertsBell(p, "desk")
-				@themeToggle(p)
-				@userChip(p)
-			</div>
-		</header>
-	} else {
-		@topbarSide(p)
-	}
+	@topbarSide(p)
 }
 
 templ topbarSide(p pageProps) {
@@ -471,7 +442,6 @@ templ topbarSide(p pageProps) {
 				<h1 class="font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-app">{ navLabel(p, titleKeyFor(p.Path)) }</h1>
 				<p class="text-[11px] capitalize leading-tight text-faint">{ p.DateText }</p>
 			</div>
-			@siteSwitcher(p)
 			<!--/#page-head-->
 		</div>
 		<div class="flex items-center gap-2">
@@ -489,23 +459,12 @@ templ headerMobile(p pageProps) {
 	<header id="header-mobile" class="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-app bg-app/85 px-4 backdrop-blur-[16px] md:hidden [view-transition-name:helios-header]">
 		<!--#header-mobile-->
 		<div class="flex min-w-0 items-center gap-2">
-			// En el hub el logo lleva al tablero, que tiene otro marco: carga
-			// la página entera en vez de parchear la de la instalación.
-			if p.HubOnly {
-				<a href={ templ.SafeURL(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class="flex items-center gap-2">
-					@brandLogo("helios-logo-header", "h-8 w-8")
-					if len(p.SiteSwitch) == 0 {
-						<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
-					}
-				</a>
-			} else {
 			<a href={ templ.SafeURL(brandHref(p)) } data-on:click__prevent={ navPatchExpr(brandHref(p)) } aria-label={ T(p.Lang, navLabelKeyForBrand(p)) } class="flex items-center gap-2">
 				@brandLogo("helios-logo-header", "h-8 w-8")
 				if len(p.SiteSwitch) == 0 {
 					<span class="font-display text-base font-semibold text-app">{ p.BrandName() }</span>
 				}
 			</a>
-			}
 			@siteSwitcher(p)
 		</div>
 		<div class="flex items-center gap-2">
@@ -517,9 +476,9 @@ templ headerMobile(p pageProps) {
 	</header>
 }
 
-// siteSwitcher names the installation being read and jumps to the same page of
-// another one. It is a plain details/summary: no script, works with the
-// keyboard, and closes when the browser navigates away.
+// siteSwitcher is the mobile header version: the sidebar is not visible
+// below md, so the installation being read and the way to another one stay in
+// the header there.
 templ siteSwitcher(p pageProps) {
 	if len(p.SiteSwitch) > 0 {
 		<details class="group relative">
@@ -538,22 +497,72 @@ templ siteSwitcher(p pageProps) {
 				@iconChevronDown("h-3.5 w-3.5 shrink-0 text-faint transition-transform group-open:rotate-180")
 			</summary>
 			<div class="absolute left-0 z-50 mt-1 w-max min-w-[max(100%,9.5rem)] max-w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-app bg-surface py-1 shadow-lg md:left-auto md:right-0">
-				// El resumen va primero: es la portada del hub y desde cualquier
-				// instalación es el sitio al que se vuelve. La lista mide lo que
-				// el nombre más largo (w-max), nunca menos que el botón (#395).
-				@siteSwitcherItem(p, siteSwitchItem{Name: T(p.Lang, "hub.siteBoard"), Href: "/hub", Active: p.Path == "/hub", Board: true})
-				<div class="my-1 border-t border-app"></div>
-				for _, s := range p.SiteSwitch {
-					@siteSwitcherItem(p, s)
-				}
+				@siteSwitcherMenu(p)
 			</div>
 		</details>
+	}
+}
+
+// sidebarSwitcher sits under the brand logo, before the menu, in the hub
+// sidebar (#444). In the collapsed rail it shrinks to its icon and opens the
+// same menu to the right.
+templ sidebarSwitcher(p pageProps, rail bool) {
+	if rail {
+		<details class="group relative">
+			<summary
+				class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg border border-app bg-surface text-brand-ink transition-colors hover:border-brand/40"
+				title={ T(p.Lang, "hub.siteSwitch") }
+				aria-label={ T(p.Lang, "hub.siteSwitch") }
+			>
+				if p.SiteName != "" {
+					@iconMapPin("h-[18px] w-[18px] shrink-0")
+				} else {
+					@iconLayoutGrid("h-[18px] w-[18px] shrink-0")
+				}
+			</summary>
+			<div class="absolute left-full top-0 z-50 ml-2 w-max min-w-[9.5rem] max-w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-app bg-surface py-1 shadow-lg">
+				@siteSwitcherMenu(p)
+			</div>
+		</details>
+	} else {
+		<details class="group relative">
+			<summary
+				class="flex h-9 w-full cursor-pointer list-none items-center gap-1.5 rounded-lg border border-app bg-surface px-2.5 text-[13px] font-semibold text-app transition-colors hover:border-brand/40"
+				title={ T(p.Lang, "hub.siteSwitch") }
+				aria-label={ T(p.Lang, "hub.siteSwitch") }
+			>
+				if p.SiteName != "" {
+					@iconMapPin("h-3.5 w-3.5 shrink-0 text-brand-ink")
+					<span class="min-w-0 flex-1 truncate text-left">{ p.SiteName }</span>
+				} else {
+					@iconLayoutGrid("h-3.5 w-3.5 shrink-0 text-brand-ink")
+					<span class="min-w-0 flex-1 truncate text-left">{ T(p.Lang, "hub.siteBoard") }</span>
+				}
+				@iconChevronDown("h-3.5 w-3.5 shrink-0 text-faint transition-transform group-open:rotate-180")
+			</summary>
+			<div class="absolute left-0 z-50 mt-1 w-max min-w-full max-w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-app bg-surface py-1 shadow-lg">
+				@siteSwitcherMenu(p)
+			</div>
+		</details>
+	}
+}
+
+// siteSwitcherMenu lists the global summary and every installation. El
+// resumen va primero: es la portada del hub y desde cualquier instalacion es
+// el sitio al que se vuelve. La lista mide lo que el nombre mas largo (w-max),
+// nunca menos que el boton (#395).
+templ siteSwitcherMenu(p pageProps) {
+	@siteSwitcherItem(p, siteSwitchItem{Name: T(p.Lang, "hub.siteBoard"), Href: "/hub", Active: p.Path == "/hub", Board: true})
+	<div class="my-1 border-t border-app"></div>
+	for _, s := range p.SiteSwitch {
+		@siteSwitcherItem(p, s)
 	}
 }
 
 templ siteSwitcherItem(p pageProps, s siteSwitchItem) {
 	<a
 		href={ templ.URL(s.Href) }
+		data-on:click__prevent={ siteSwitchExpr(s.Href) }
 		class={ "flex items-center justify-between gap-3 px-3 py-2 text-[13px] transition-colors hover:bg-app",
 			templ.KV("font-semibold text-app", s.Active), templ.KV("text-muted hover:text-app", !s.Active) }
 		aria-current={ pickStr(s.Active, "page", "false") }

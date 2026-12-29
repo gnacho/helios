@@ -377,22 +377,27 @@ func (u *UI) handleNavPatch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "error al renderizar", http.StatusInternalServerError)
 		return
 	}
-	u.patchRegions(w, r, rec.Body.String())
+	u.patchRegions(w, r, rec.Body.String(), true)
 }
 
 // patchRegions sends the marked chrome regions of a rendered page as a Datastar
-// patch stream. Navigation and the shell toggles (#272) share it.
-func (u *UI) patchRegions(w http.ResponseWriter, r *http.Request, html string) {
+// patch stream. Navigation and the shell toggles (#272) share it. En
+// navegacion el shell se parchea primero y #page al final con view transition:
+// la barra lateral se queda quieta y solo anima el contenido (#444).
+func (u *UI) patchRegions(w http.ResponseWriter, r *http.Request, html string, animate bool) {
 	gen := datastar.NewSSE(w, r)
-	// header-mobile carries the installation switcher on a narrow screen, and
-	// page-head carries it on a wide one: both have to travel with the page,
-	// or the switcher keeps naming the installation you just left.
-	for _, region := range []string{"page", "page-head", "header-mobile", "nav-primary", "nav-rail", "nav-bottom"} {
+	for _, region := range []string{"page-head", "header-mobile", "nav-primary", "nav-rail", "nav-bottom", "page"} {
 		body := fragment(html, region)
 		if body == "" {
 			continue
 		}
-		if err := gen.PatchElementTempl(templ.Raw(body), datastar.WithSelectorID(region), datastar.WithModeInner()); err != nil {
+		var err error
+		if region == "page" && animate {
+			err = gen.PatchElementTempl(templ.Raw(body), datastar.WithSelectorID(region), datastar.WithModeInner(), datastar.WithViewTransitions())
+		} else {
+			err = gen.PatchElementTempl(templ.Raw(body), datastar.WithSelectorID(region), datastar.WithModeInner())
+		}
+		if err != nil {
 			return
 		}
 	}

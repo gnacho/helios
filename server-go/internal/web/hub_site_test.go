@@ -675,6 +675,64 @@ func TestHubSiteSwitcher(t *testing.T) {
 	}
 }
 
+// TestHubSwitcherInSidebarBeforeMenu (#444): el selector vive debajo del logo
+// y antes del menu en la barra lateral; el tablero comparte shell y cambiar
+// de instalacion es un patch con view transition, no una recarga.
+func TestHubSwitcherInSidebarBeforeMenu(t *testing.T) {
+	u := hubTestUI(t)
+	u.HubMode = true
+	r := hubRouter(u)
+	cookie := doLoginAs(t, r, "nacho", "password1")
+
+	site := remoteSite(t)
+	defer site.Close()
+	other := remoteSite(t)
+	defer other.Close()
+	for name, url := range map[string]string{"Montesol": site.URL, "Casa": other.URL} {
+		if _, err := u.HubSites.Create(hub.SaveInput{Name: name, URL: url, Token: "t", Enabled: true}); err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+	}
+
+	board := ajustesGetPath(t, r, cookie, "/hub").Body.String()
+	nav := betweenMarkers(board, "nav-primary")
+	sw := strings.Index(nav, "Cambiar de instalación")
+	menu := strings.Index(nav, `<nav data-sb="side"`)
+	if sw < 0 || menu < 0 || sw > menu {
+		t.Fatalf("el selector debe ir bajo el logo y antes del menu (selector=%d menu=%d)", sw, menu)
+	}
+	if !strings.Contains(nav, ">Resumen<") {
+		t.Fatal("en el tablero el selector debe abrir en Resumen")
+	}
+	if !strings.Contains(nav, `href="/hub/montesol"`) || !strings.Contains(nav, `href="/hub/casa"`) {
+		t.Fatal("el selector del tablero debe listar las instalaciones")
+	}
+	if !strings.Contains(nav, "ui/nav?path=%2Fhub%2Fmontesol") {
+		t.Fatal("cambiar de instalación debe ser un patch, no una recarga")
+	}
+
+	sitePage := ajustesGetPath(t, r, cookie, "/hub/montesol").Body.String()
+	navSite := betweenMarkers(sitePage, "nav-primary")
+	if !strings.Contains(navSite, ">Montesol<") || !strings.Contains(navSite, `href="/hub"`) {
+		t.Fatal("en una instalación el selector debe llevar su nombre y la vuelta al resumen")
+	}
+
+	var b strings.Builder
+	pp := pageProps{Lang: "es", HubOnly: true, Path: "/hub", SiteSwitch: []siteSwitchItem{{Name: "Montesol", Href: "/hub/montesol"}}}
+	if err := sidebar(pp, true).Render(context.Background(), &b); err != nil {
+		t.Fatal(err)
+	}
+	rail := b.String()
+	if !strings.Contains(rail, `title="Cambiar de instalación"`) || !strings.Contains(rail, `href="/hub/montesol"`) {
+		t.Fatal("el rail colapsado debe llevar el selector compacto")
+	}
+
+	patch := ajustesGetPath(t, r, cookie, "/ui/nav?path=/settings").Body.String()
+	if !strings.Contains(patch, "useViewTransition true") {
+		t.Fatal("el parche de navegación debe animar el contenido con view transition")
+	}
+}
+
 // An installation that cannot be opened still has a story to tell: the hub
 // shows when it last read it and what it said. A push installation is the
 // clearest case, because its detail can never be read but its figures arrive
@@ -747,7 +805,7 @@ func TestHubSiteFrameTravelsWithThePage(t *testing.T) {
 
 	// The heading of each page of an installation is that page, not "Hub".
 	for path, want := range map[string]string{
-		"/hub/montesol":           "Resumen",
+		"/hub/montesol":           "Hoy",
 		"/hub/montesol/history":   "Histórico",
 		"/hub/montesol/inverters": "Inversor",
 		"/hub":                    "Hub",
@@ -765,21 +823,26 @@ func TestHubSiteFrameTravelsWithThePage(t *testing.T) {
 		}
 	}
 
-	// The switcher lives inside page-head, so a navigation patch carries it.
-	head := betweenMarkers(ajustesGetPath(t, r, cookie, "/hub/montesol").Body.String(), "page-head")
-	if !strings.Contains(head, "Cambiar de instalación") {
-		t.Fatal("el selector debe viajar dentro de page-head")
+	// El selector vive en la barra lateral (nav-primary), debajo del logo y
+	// antes del menú; un patch de navegación también lo repinta (#444).
+	page := ajustesGetPath(t, r, cookie, "/hub/montesol").Body.String()
+	nav := betweenMarkers(page, "nav-primary")
+	if !strings.Contains(nav, "Cambiar de instalación") {
+		t.Fatal("el selector debe viajar dentro de nav-primary")
+	}
+	if strings.Contains(betweenMarkers(page, "page-head"), "Cambiar de instalación") {
+		t.Fatal("la cabecera ya no debe llevar el selector")
 	}
 
 	// And the patch itself proves it: going to the hub's own settings from an
-	// installation must repaint a head whose switcher no longer names it.
+	// installation must repaint a sidebar whose switcher no longer names it.
 	rec := ajustesGetPath(t, r, cookie, "/ui/nav?path=/settings")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("parche de navegación: status %d", rec.Code)
 	}
 	patch := rec.Body.String()
-	if !strings.Contains(patch, "selector #page-head") {
-		t.Fatal("el parche de navegación debe traer page-head")
+	if !strings.Contains(patch, "selector #page-head") || !strings.Contains(patch, "selector #nav-primary") {
+		t.Fatal("el parche de navegación debe traer page-head y nav-primary")
 	}
 	if strings.Contains(patch, `aria-current="page"`) || !strings.Contains(patch, ">"+T("es", "hub.siteBoard")+"<") {
 		t.Fatal("en los ajustes del hub el selector no puede seguir marcando la instalación anterior")
@@ -830,8 +893,7 @@ func TestHubNavPatchRefusesLocalPages(t *testing.T) {
 	}
 	// And the logo goes to the global board, not to a dashboard that is not there.
 	body := ajustesGetPath(t, r, cookie, "/hub").Body.String()
-	// Con carga completa: el tablero tiene otro marco que la instalación.
-	if !strings.Contains(body, `<a href="/hub" aria-label=`) || strings.Contains(body, `href="/" `) {
+	if !strings.Contains(body, `<a href="/hub"`) || strings.Contains(body, `href="/" `) {
 		t.Fatal("el logo del hub debe llevar al resumen global")
 	}
 }

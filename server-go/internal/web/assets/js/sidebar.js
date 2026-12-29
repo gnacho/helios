@@ -14,7 +14,7 @@
   "use strict";
   var root = document.documentElement;
   var key = "helios-sb-w:" + (root.lang || "") + ":" +
-    (location.pathname.indexOf("/hub/") === 0 ? "hub" : "site");
+    (location.pathname.indexOf("/hub") === 0 ? "hub" : "site");
 
   function aside() {
     return document.getElementById("nav-primary");

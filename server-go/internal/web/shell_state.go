@@ -127,7 +127,7 @@ func (u *UI) patchShellWithCookie(w http.ResponseWriter, r *http.Request, path, 
 		http.Error(w, "error al renderizar", http.StatusInternalServerError)
 		return
 	}
-	u.patchRegions(w, r, rec.Body.String())
+	u.patchRegions(w, r, rec.Body.String(), false)
 }
 
 // setCookieOn replaces one cookie of a cloned request, keeping the rest.

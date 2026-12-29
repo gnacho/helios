@@ -811,9 +811,6 @@
   .max-w-\[1440px\] {
     max-width: 1440px;
   }
-  .max-w-\[1600px\] {
-    max-width: 1600px;
-  }
   .max-w-\[min\(320px\,calc\(100vw-2rem\)\)\] {
     max-width: min(320px, calc(100vw - 2rem));
   }
@@ -828,6 +825,9 @@
   }
   .min-w-10 {
     min-width: calc(var(--spacing) * 10);
+  }
+  .min-w-\[9\.5rem\] {
+    min-width: 9.5rem;
   }
   .min-w-\[64px\] {
     min-width: 64px;
@@ -2886,11 +2886,14 @@
     }
   }
 }
+main {
+  view-transition-name: helios-content;
+}
+::view-transition-group(root), ::view-transition-image-pair(root), ::view-transition-old(root), ::view-transition-new(root) {
+  animation: none;
+}
 @media (max-width: 767px) {
-  main {
-    view-transition-name: helios-content;
-  }
-  ::view-transition-group(root), ::view-transition-image-pair(root), ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(helios-header), ::view-transition-image-pair(helios-header), ::view-transition-old(helios-header), ::view-transition-new(helios-header), ::view-transition-group(helios-nav), ::view-transition-image-pair(helios-nav), ::view-transition-old(helios-nav), ::view-transition-new(helios-nav) {
+  ::view-transition-group(helios-header), ::view-transition-image-pair(helios-header), ::view-transition-old(helios-header), ::view-transition-new(helios-header), ::view-transition-group(helios-nav), ::view-transition-image-pair(helios-nav), ::view-transition-old(helios-nav), ::view-transition-new(helios-nav) {
     animation: none;
   }
   html[data-nav-dir='forward']::view-transition-old(helios-content) {
@@ -2904,6 +2907,24 @@
   }
   html[data-nav-dir='back']::view-transition-new(helios-content) {
     animation: helios-vt-in-left 0.3s ease-in-out both;
+  }
+}
+::view-transition-old(helios-content) {
+  animation: helios-vt-content-out 0.18s ease both;
+}
+::view-transition-new(helios-content) {
+  animation: helios-vt-content-in 0.28s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+@keyframes helios-vt-content-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes helios-vt-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
 }
 @keyframes helios-vt-out-left {
