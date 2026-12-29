@@ -3,6 +3,7 @@ package solar
 import (
 	"testing"
 
+	"helios-server/internal/ha"
 	"helios-server/internal/install"
 )
 
@@ -60,6 +61,31 @@ func TestLiveBatteryPowerUnidadDeclarada(t *testing.T) {
 	f2.setAttrs("sun.sun", map[string]any{"elevation": float64(30)})
 	if live := batteryTopo(install.UnitKW).ComputeLive(f2); live.BatteryPower != 0.055 {
 		t.Fatalf("batteryPower con kW = %v (esperado 0.055 kW)", live.BatteryPower)
+	}
+}
+
+// La serie diaria debe usar la misma unidad automática que el cálculo en vivo:
+// una batería en W sin powerUnit configurado guardaba ±500 kW (#425).
+func TestDaySeriesBatteryAutoUnitW(t *testing.T) {
+	f := newFake()
+	f.set("sensor.bat_potencia", "0")
+	f.setAttrs("sensor.bat_potencia", map[string]any{"unit_of_measurement": "W"})
+	f.set("sensor.bat_soc", "50")
+	f.stats = ha.Stats{
+		"sensor.bat_potencia": {statsRow(720, 500)},
+		"sensor.bat_soc":      {statsRow(715, 40), statsRow(720, 50)},
+	}
+
+	s := batteryTopo("")
+	res, err := s.getDaySeriesUncached(f, "2026-10-22")
+	if err != nil {
+		t.Fatalf("day series: %v", err)
+	}
+	if len(res.Points) != 2 {
+		t.Fatalf("points = %d (esperado 2)", len(res.Points))
+	}
+	if got := res.Points[1].BatteryPower; got != 0.5 {
+		t.Fatalf("batteryPower = %v (esperado 0.5 kW, no 500)", got)
 	}
 }
 

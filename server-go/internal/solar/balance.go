@@ -132,25 +132,32 @@ func readGrid(g install.GridConfig, h HAReader) (grid float64, down bool) {
 // declarada en la topología y, si no hay, la que publica Home Assistant: un
 // sensor en vatios dividía por uno y multiplicaba por 1000 el balance entero
 // (#237).
-// sensorPowerKw convierte la lectura cruda de un sensor de potencia a kW. Con
-// unidad vacía usa la que publica Home Assistant (#237).
-func sensorPowerKw(h HAReader, id string, unit install.PowerUnit, raw float64) float64 {
+// powerDivisor devuelve por cuánto dividir la lectura cruda para tener kW:
+// 1000 si la unidad configurada es W o, sin unidad configurada, si Home
+// Assistant publica el sensor en W (#237, #425).
+func powerDivisor(h HAReader, id string, unit install.PowerUnit) float64 {
 	switch unit {
 	case install.UnitW:
-		return raw / 1000
+		return 1000
 	case install.UnitKW:
-		return raw
+		return 1
 	}
-	if id != "" {
+	if id != "" && h != nil {
 		if st, ok := h.GetState(id); ok {
 			if u, ok := st.Attributes["unit_of_measurement"].(string); ok {
 				if strings.EqualFold(strings.TrimSpace(u), "W") {
-					return raw / 1000
+					return 1000
 				}
 			}
 		}
 	}
-	return raw
+	return 1
+}
+
+// sensorPowerKw convierte la lectura cruda de un sensor de potencia a kW. Con
+// unidad vacía usa la que publica Home Assistant (#237).
+func sensorPowerKw(h HAReader, id string, unit install.PowerUnit, raw float64) float64 {
+	return raw / powerDivisor(h, id, unit)
 }
 
 // HouseConsumption convierte las lecturas en el consumo de la casa. metersKw es
