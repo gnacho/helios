@@ -5,6 +5,65 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.14.0] - 2026-12-29
+
+El cargador se puede gobernar con un selector de Home Assistant, el tablero
+y las páginas del hub se mantienen al día solos y el inicio de sesión deja
+ver la contraseña y bloquea de verdad tras cinco fallos. El icono de Helios
+estrena el sol con rayo en la app, el hub y la web.
+
+### Added
+
+- **Selector de Home Assistant como interruptor del cargador.** El campo
+  del interruptor en Ajustes > Cargador acepta también una entidad `select`.
+  Los campos opcionales de opción encendida y apagada indican qué valor
+  significa encendido (por ejemplo `Cargar` y `Parar`). La página del
+  cargador, los controles del hub y los ajustes de la instalación desde el
+  hub usan esas opciones para mandar el comando y para leer si está en
+  marcha. (#428, #429)
+- **El tablero del hub se refresca solo.** La página Resumen del hub repinta
+  cada 30 segundos sus cifras, estados, flujos y curvas del día sin recargar
+  y sin martillear a las instalaciones. Antes se quedaba congelada con lo que
+  había al abrirla. (#436, #437)
+- **Ver la contraseña al iniciar sesión.** Un botón de ojo dentro del campo
+  alterna entre contraseña oculta y visible. (#432, #433)
+- **Credenciales de la demo en el login.** En la demo pública, la pantalla de
+  inicio de sesión muestra el usuario y la contraseña de la cuenta
+  compartida. (#415, #416)
+
+### Changed
+
+- **Icono nuevo de Helios.** Un sol con rayo sustituye al anterior en el
+  login, la cabecera, la pestaña, los iconos de app instalada (PWA e iOS), el
+  hub y la landing. El service worker cambia de caché para que las apps
+  instaladas descarguen el icono nuevo. (#430, #431)
+- **Dependencias actualizadas.** templ 0.3.1118, golang.org/x/crypto 0.62.0,
+  golang.org/x/image y modernc.org/sqlite en el servidor; TypeScript 7.1.2
+  en la landing. (#421, #422)
+
+### Fixed
+
+- **Los campos de acceso no se borran si la contraseña falla.** Un intento
+  fallido vuelve a pintar el login con el usuario y la contraseña escritos
+  tal cual y el error visible; también en el aviso de bloqueo y en la ruta
+  antigua `/login?err=1`. (#432, #433)
+- **Cargador del hub en el móvil: deslizar entre cargadores.** La página del
+  cargador del hub pinta todos los paneles del sitio y permite arrastrar
+  entre ellos, también después de cambiar de pestaña o de periodo. Con un
+  solo cargador la página ya no desborda en horizontal ni pierde el menú.
+  (#434, #435)
+- **La demo pública simula sus gráficas de día completo.** El mock de la demo
+  calcula cada día de forma coherente, con los contadores de vida y la
+  potencia de batería como magnitud, y añade sensores de detalle de batería.
+  (#413, #414, #417, #418)
+
+### Security
+
+- **El bloqueo tras cinco fallos dura cinco minutos completos.** El quinto
+  fallo fijaba el bloqueo al final de la ventana de conteo, así que cinco
+  fallos rápidos cerca del final podían bloquear casi nada. Ahora el bloqueo
+  empieza a contar desde el quinto fallo. (#432, #433)
+
 ## [1.13.3] - 2026-12-25
 
 La autonomía de la batería ya no cuenta la energía que queda por debajo de
