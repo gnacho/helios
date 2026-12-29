@@ -2093,7 +2093,7 @@ func sidebarSiteName(p pageProps, rail bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, "<div class=\"flex items-center gap-1.5 rounded-lg px-3 py-1 text-[13px] font-semibold text-muted\" title=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, "<div class=\"flex items-center justify-center gap-1.5 rounded-lg px-3 py-1 text-[17px] font-semibold text-muted\" title=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2110,7 +2110,7 @@ func sidebarSiteName(p pageProps, rail bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = iconMapPin("h-3.5 w-3.5 shrink-0 text-brand-ink").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = iconMapPin("h-[18px] w-[18px] shrink-0 text-brand-ink").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
