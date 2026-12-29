@@ -729,6 +729,39 @@ func (c *Client) StatisticsDuringPeriod(startTime, endTime string, statisticIDs 
 	return stats, nil
 }
 
+// TimeZone lee la zona horaria configurada en Home Assistant (/api/config).
+// Instalarla en time.Local mantiene las claves de día, ventanas de backfill y
+// etiquetas de series alineadas con HA aunque el host corra en UTC (#426).
+func (c *Client) TimeZone() (string, error) {
+	req, err := http.NewRequest("GET", c.httpURL+"/api/config", nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("config HTTP %d", res.StatusCode)
+	}
+
+	var cfg struct {
+		TimeZone string `json:"time_zone"`
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&cfg); err != nil {
+		return "", fmt.Errorf("decode config: %w", err)
+	}
+	tz := strings.TrimSpace(cfg.TimeZone)
+	if tz == "" {
+		return "", errors.New("time_zone vacío en /api/config")
+	}
+	return tz, nil
+}
+
 // HistoryDuringPeriod uses the REST endpoint (no websocket equivalent).
 func (c *Client) HistoryDuringPeriod(startTime, endTime, entityID string) ([]HistoryRow, error) {
 	url := fmt.Sprintf("%s/api/history/period/%s?filter_entity_id=%s&end_time=%s&minimal_response",

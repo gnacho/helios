@@ -47,6 +47,14 @@ Save it as `/etc/systemd/system/helios.service`, or keep whatever name your
 installation already uses. The author's own container calls it
 `helios-go.service`.
 
+### Time zone
+
+At startup Helios reads `time_zone` from Home Assistant (`/api/config`) and
+uses it for day boundaries, backfill windows and series labels, so the data
+matches the recorder even when the host or container runs in UTC. Set `TZ` in
+the envfile (for example `TZ=Europe/Madrid`) to override it, or on a hub with
+no Home Assistant.
+
 ## Build
 
 The Makefile lives at the repository root, not inside `server-go/`:
