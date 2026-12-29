@@ -355,9 +355,9 @@ templ sidebar(p pageProps, collapsed bool) {
 		<!--#nav-primary-->
 		if collapsed {
 			@logo(p, true)
-			if len(p.SiteSwitch) > 0 {
+			if p.SiteName != "" {
 				<div class="mt-2 flex w-full justify-center">
-					@sidebarSwitcher(p, true)
+					@sidebarSiteName(p, true)
 				</div>
 			}
 			<nav data-sb="rail" class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
@@ -371,9 +371,9 @@ templ sidebar(p pageProps, collapsed bool) {
 			</div>
 		} else {
 			@logo(p, false)
-			if len(p.SiteSwitch) > 0 {
-				<div class="px-3 pb-2">
-					@sidebarSwitcher(p, false)
+			if p.SiteName != "" {
+				<div class="pb-2">
+					@sidebarSiteName(p, false)
 				</div>
 			}
 			<nav data-sb="side" class="flex-1 space-y-1 overflow-y-auto p-3" aria-label={ T(p.Lang, "nav.dashboard") }>
@@ -458,9 +458,9 @@ templ rail(p pageProps) {
 	<aside data-nav="rail" id="nav-rail" class="fixed inset-y-0 left-0 z-40 hidden w-16 flex-col items-center border-r border-app bg-surface py-3 md:flex lg:hidden">
 		<!--#nav-rail-->
 		@logo(p, true)
-		if len(p.SiteSwitch) > 0 {
+		if p.SiteName != "" {
 			<div class="mt-2 flex w-full justify-center">
-				@sidebarSwitcher(p, true)
+				@sidebarSiteName(p, true)
 			</div>
 		}
 		<nav class="mt-4 flex flex-1 flex-col items-center gap-1" aria-label={ T(p.Lang, "nav.dashboard") }>
@@ -507,6 +507,7 @@ templ topbarSide(p pageProps) {
 				<h1 class="font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-app">{ navLabel(p, titleKeyFor(p.Path)) }</h1>
 				<p class="text-[11px] capitalize leading-tight text-faint">{ p.DateText }</p>
 			</div>
+			@siteSwitcher(p)
 			<!--/#page-head-->
 		</div>
 		<div class="flex items-center gap-2">
@@ -577,47 +578,27 @@ templ siteSwitcher(p pageProps) {
 	}
 }
 
-// sidebarSwitcher sits under the brand logo, before the menu, in the hub
-// sidebar (#444). In the collapsed rail it shrinks to its icon and opens the
-// same menu to the right.
-templ sidebarSwitcher(p pageProps, rail bool) {
+// sidebarSiteName is the installation being read, as plain text under the
+// brand logo (#444): el desplegable para cambiar vive en la cabecera, junto al
+// titulo de la pagina, y no se mueve de sitio entre el resumen y la
+// instalacion. En el rail colapsado queda solo el icono con su titulo.
+templ sidebarSiteName(p pageProps, rail bool) {
 	if rail {
-		<details class="group relative">
-			<summary
-				class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg border border-app bg-surface text-brand-ink transition-colors hover:border-brand/40"
-				title={ T(p.Lang, "hub.siteSwitch") }
-				aria-label={ T(p.Lang, "hub.siteSwitch") }
-			>
-				if p.SiteName != "" {
-					@iconMapPin("h-[18px] w-[18px] shrink-0")
-				} else {
-					@iconLayoutGrid("h-[18px] w-[18px] shrink-0")
-				}
-			</summary>
-			<div class="absolute left-full top-0 z-50 ml-2 w-max min-w-[9.5rem] max-w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-app bg-surface py-1 shadow-lg">
-				@siteSwitcherMenu(p)
-			</div>
-		</details>
+		<span
+			class="flex h-9 w-9 items-center justify-center text-brand-ink"
+			title={ p.SiteName }
+			aria-label={ p.SiteName }
+		>
+			@iconMapPin("h-[18px] w-[18px] shrink-0")
+		</span>
 	} else {
-		<details class="group relative">
-			<summary
-				class="flex h-9 w-full cursor-pointer list-none items-center gap-1.5 rounded-lg border border-app bg-surface px-2.5 text-[13px] font-semibold text-app transition-colors hover:border-brand/40"
-				title={ T(p.Lang, "hub.siteSwitch") }
-				aria-label={ T(p.Lang, "hub.siteSwitch") }
-			>
-				if p.SiteName != "" {
-					@iconMapPin("h-3.5 w-3.5 shrink-0 text-brand-ink")
-					<span class="min-w-0 flex-1 truncate text-left">{ p.SiteName }</span>
-				} else {
-					@iconLayoutGrid("h-3.5 w-3.5 shrink-0 text-brand-ink")
-					<span class="min-w-0 flex-1 truncate text-left">{ T(p.Lang, "hub.siteBoard") }</span>
-				}
-				@iconChevronDown("h-3.5 w-3.5 shrink-0 text-faint transition-transform group-open:rotate-180")
-			</summary>
-			<div class="absolute left-0 z-50 mt-1 w-max min-w-full max-w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-app bg-surface py-1 shadow-lg">
-				@siteSwitcherMenu(p)
-			</div>
-		</details>
+		<div
+			class="flex items-center gap-1.5 rounded-lg px-3 py-1 text-[13px] font-semibold text-muted"
+			title={ p.SiteName }
+		>
+			@iconMapPin("h-3.5 w-3.5 shrink-0 text-brand-ink")
+			<span class="min-w-0 truncate">{ p.SiteName }</span>
+		</div>
 	}
 }
 

@@ -678,7 +678,7 @@ func TestHubSiteSwitcher(t *testing.T) {
 // TestHubSwitcherInSidebarBeforeMenu (#444): el selector vive debajo del logo
 // y antes del menu en la barra lateral; el tablero comparte shell y cambiar
 // de instalacion es un patch con view transition, no una recarga.
-func TestHubSwitcherInSidebarBeforeMenu(t *testing.T) {
+func TestHubSwitcherStaysInTheHeader(t *testing.T) {
 	u := hubTestUI(t)
 	u.HubMode = true
 	r := hubRouter(u)
@@ -714,36 +714,38 @@ func TestHubSwitcherInSidebarBeforeMenu(t *testing.T) {
 		t.Fatal("el body del hub debe llevar data-hub para el fallback de animación")
 	}
 
-	// En una instalacion el selector vive bajo el logo, antes del menu, y
-	// cambiar a otra instalacion comparte marco: patch.
+	// En una instalacion el desplegable vive en la cabecera, junto al titulo
+	// (mismo sitio que en el resumen); la barra lateral lleva el nombre de la
+	// instalacion como texto plano, sin otro desplegable.
 	sitePage := ajustesGetPath(t, r, cookie, "/hub/montesol").Body.String()
-	nav := betweenMarkers(sitePage, "nav-primary")
-	sw := strings.Index(nav, "Cambiar de instalación")
-	menu := strings.Index(nav, `<nav data-sb="side"`)
-	if sw < 0 || menu < 0 || sw > menu {
-		t.Fatalf("el selector debe ir bajo el logo y antes del menu (selector=%d menu=%d)", sw, menu)
+	head = betweenMarkers(sitePage, "page-head")
+	if !strings.Contains(head, "Cambiar de instalación") || !strings.Contains(head, ">Montesol<") {
+		t.Fatal("la cabecera de la instalación debe llevar el selector junto al título")
 	}
-	if !strings.Contains(nav, ">Montesol<") || !strings.Contains(nav, `href="/hub/casa"`) {
-		t.Fatal("en una instalación el selector debe llevar su nombre y listar las demás")
-	}
-	if !strings.Contains(nav, "ui/nav?path=%2Fhub%2Fcasa") {
+	if !strings.Contains(head, `href="/hub/casa"`) || !strings.Contains(head, "ui/nav?path=%2Fhub%2Fcasa") {
 		t.Fatal("cambiar entre instalaciones debe ser un patch")
 	}
-	if !strings.Contains(nav, `<a href="/hub" class=`) {
+	if !strings.Contains(head, `<a href="/hub" class=`) {
 		t.Fatal("la vuelta al resumen cruza de marco y debe ser navegación completa")
 	}
-	if strings.Contains(betweenMarkers(sitePage, "page-head"), "Cambiar de instalación") {
-		t.Fatal("la cabecera de la instalación ya no debe llevar el selector")
+	nav := betweenMarkers(sitePage, "nav-primary")
+	if strings.Contains(nav, "Cambiar de instalación") || strings.Contains(nav, "<details") {
+		t.Fatal("la barra lateral no debe llevar desplegable de instalaciones")
+	}
+	sw := strings.Index(nav, `title="Montesol"`)
+	menu := strings.Index(nav, `<nav data-sb="side"`)
+	if sw < 0 || menu < 0 || sw > menu {
+		t.Fatalf("el nombre de la instalación debe ir bajo el logo y antes del menu (nombre=%d menu=%d)", sw, menu)
 	}
 
 	var b strings.Builder
-	pp := pageProps{Lang: "es", HubOnly: true, Path: "/hub/montesol", SiteSwitch: []siteSwitchItem{{Name: "Montesol", Href: "/hub/montesol"}}}
+	pp := pageProps{Lang: "es", HubOnly: true, Path: "/hub/montesol", SiteName: "Montesol", SiteSwitch: []siteSwitchItem{{Name: "Montesol", Href: "/hub/montesol"}}}
 	if err := sidebar(pp, true).Render(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
 	rail := b.String()
-	if !strings.Contains(rail, `title="Cambiar de instalación"`) || !strings.Contains(rail, `href="/hub/montesol"`) {
-		t.Fatal("el rail colapsado debe llevar el selector compacto")
+	if !strings.Contains(rail, `title="Montesol"`) || strings.Contains(rail, "Cambiar de instalación") || strings.Contains(rail, "<details") {
+		t.Fatal("el rail colapsado debe llevar el nombre de la instalación sin desplegable")
 	}
 
 	patch := ajustesGetPath(t, r, cookie, "/ui/nav?path=/settings").Body.String()
@@ -842,15 +844,14 @@ func TestHubSiteFrameTravelsWithThePage(t *testing.T) {
 		}
 	}
 
-	// El selector vive en la barra lateral (nav-primary), debajo del logo y
-	// antes del menú; un patch de navegación también lo repinta (#444).
+	// El selector vive en la cabecera junto al título (page-head) y la barra
+	// lateral muestra el nombre en texto plano; un patch repinta las dos (#444).
 	page := ajustesGetPath(t, r, cookie, "/hub/montesol").Body.String()
-	nav := betweenMarkers(page, "nav-primary")
-	if !strings.Contains(nav, "Cambiar de instalación") {
-		t.Fatal("el selector debe viajar dentro de nav-primary")
+	if !strings.Contains(betweenMarkers(page, "page-head"), "Cambiar de instalación") {
+		t.Fatal("el selector debe viajar dentro de page-head")
 	}
-	if strings.Contains(betweenMarkers(page, "page-head"), "Cambiar de instalación") {
-		t.Fatal("la cabecera ya no debe llevar el selector")
+	if strings.Contains(betweenMarkers(page, "nav-primary"), "Cambiar de instalación") {
+		t.Fatal("la barra lateral no debe llevar el selector")
 	}
 
 	// And the patch itself proves it: going to the hub's own settings from an
