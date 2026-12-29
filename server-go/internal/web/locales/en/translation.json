@@ -24,8 +24,7 @@
     "edit": "Edit",
     "password": "Password",
     "appName": "Helios",
-    "hubName": "Helios Hub",
-    "hubTagline": "Installations overview"
+    "hubName": "Helios Hub"
   },
   "nav": {
     "dashboard": "Today",

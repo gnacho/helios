@@ -24,8 +24,7 @@
     "edit": "Editar",
     "password": "Contraseña",
     "appName": "Helios",
-    "hubName": "Helios Hub",
-    "hubTagline": "Resumen de instalaciones"
+    "hubName": "Helios Hub"
   },
   "nav": {
     "dashboard": "Hoy",

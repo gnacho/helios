@@ -24,8 +24,7 @@
     "edit": "编辑",
     "password": "密码",
     "appName": "Helios",
-    "hubName": "Helios Hub",
-    "hubTagline": "站点总览"
+    "hubName": "Helios Hub"
   },
   "nav": {
     "dashboard": "今日",
