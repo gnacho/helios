@@ -91,7 +91,7 @@ func TestHubLoginAndSidebarSayHub(t *testing.T) {
 		t.Fatal("el título del tablero no nombra al hub")
 	}
 	// El tablero va a pantalla completa, sin barra lateral: la marca del hub
-	// la lleva la barra superior.
+	// la lleva la barra superior (#444: Resumen a full screen).
 	if !strings.Contains(board, `font-semibold text-app">Helios Hub<`) {
 		t.Fatal("la barra superior del tablero no nombra al hub")
 	}

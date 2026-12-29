@@ -12,9 +12,33 @@
 // per language and frame, so a page loaded folded also expands smoothly.
 (function () {
   "use strict";
+  // Hub frame crossing fallback: en navegadores sin view transitions
+  // cross-document (Firefox) el cruce entre el tablero a ancho completo y una
+  // instalacion con barra lateral funde <main> en vez de cambiar de golpe.
+  // Con soporte nativo lo anima la hoja (@view-transition) y no se engancha.
+  if (document.body && document.body.getAttribute("data-hub") === "1" && !("onpagereveal" in window)) {
+    document.documentElement.classList.add("no-cross-vt");
+    document.addEventListener("click", function (ev) {
+      if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+        return;
+      }
+      var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+      if (!a || a.target === "_blank" || a.hasAttribute("data-on:click__prevent")) {
+        return;
+      }
+      var href = a.getAttribute("href") || "";
+      if (!(href === "/hub" || href.indexOf("/hub/") === 0 || href === "/settings" || href.indexOf("/settings/") === 0)) {
+        return;
+      }
+      ev.preventDefault();
+      document.documentElement.classList.add("hub-leaving");
+      var url = a.href;
+      setTimeout(function () { window.location.href = url; }, 150);
+    }, true);
+  }
   var root = document.documentElement;
   var key = "helios-sb-w:" + (root.lang || "") + ":" +
-    (location.pathname.indexOf("/hub/") === 0 ? "hub" : "site");
+    (location.pathname.indexOf("/hub") === 0 ? "hub" : "site");
 
   function aside() {
     return document.getElementById("nav-primary");

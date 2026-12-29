@@ -459,14 +459,14 @@
   }
 }
 
-/* Transición móvil entre vistas: el contenido (<main>) se desliza y el shell
- * (header móvil + bottom nav) permanece estático. Se capturan como grupos de
- * view-transition PROPIO (helios-header/helios-nav) para no depender de cómo el
- * navegador capture el grupo root con position:fixed (falla en dispositivos). */
+/* Transición entre vistas: solo el contenido (<main>) anima; el shell (sidebar,
+ * topbar, header móvil + bottom nav) permanece estático. Los grupos propios
+ * evitan depender de cómo capture el navegador el grupo root con
+ * position:fixed (falla en dispositivos). */
+main {
+  view-transition-name: helios-content;
+}
 @media (max-width: 767px) {
-  main {
-    view-transition-name: helios-content;
-  }
   /* El shell queda estático: anulamos las 4 animaciones UA de cada grupo
    * (group/image-pair arrancan en opacity 0 en la hoja UA del navegador). */
   ::view-transition-group(root),
@@ -495,6 +495,32 @@
   html[data-nav-dir='back']::view-transition-new(helios-content) {
     animation: helios-vt-in-left 0.3s ease-in-out both;
   }
+}
+::view-transition-old(helios-content) {
+  animation: helios-vt-content-out 0.18s ease both;
+}
+::view-transition-new(helios-content) {
+  animation: helios-vt-content-in 0.28s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+@keyframes helios-vt-content-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes helios-vt-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+/* Fallback para navegadores sin view transitions cross-document (Firefox): el
+ * hub funde <main> al cruzar entre el tablero y una instalacion. */
+html.no-cross-vt body[data-hub="1"] main {
+  animation: helios-vt-content-in 0.28s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+html.hub-leaving body[data-hub="1"] main {
+  animation: helios-vt-content-out 0.15s ease both;
 }
 
 @keyframes helios-vt-out-left {
