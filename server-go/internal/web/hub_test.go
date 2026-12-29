@@ -93,7 +93,7 @@ func TestHubPageCardsAndNav(t *testing.T) {
 	body := rec.Body.String()
 	// The card now opens the installation inside the hub instead of sending
 	// the browser to its own site: that is the whole point of the detail view.
-	for _, want := range []string{"Casa", "En línea", "7,5", "9,2", "81,3", "Abrir instalación", `href="/hub/casa"`} {
+	for _, want := range []string{"Casa", "En línea", "7,5", "9,2", "Autoconsumo 81", "Abrir instalación", `href="/hub/casa"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("falta %q en el tablero", want)
 		}
