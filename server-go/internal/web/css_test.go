@@ -748,3 +748,22 @@ func TestSingleFaviconAndFreshCache(t *testing.T) {
 		t.Fatal("sw.js sigue con la caché de iconos antigua")
 	}
 }
+
+// The charger history chart carries min-w-[480px]: without its own horizontal
+// scroll wrapper it overflows the card and widens the whole document on mobile
+// when the page has a single charger (no pager clipping it) (#434).
+func TestChargerHistoryChartHasScrollWrapper(t *testing.T) {
+	tpl, err := os.ReadFile("charger.templ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(tpl)
+	i := strings.Index(s, "@chgHistSVG(")
+	if i < 0 {
+		t.Fatal("charger.templ ya no pinta el histórico del cargador")
+	}
+	section := strings.LastIndex(s[:i], "<section")
+	if section < 0 || !strings.Contains(s[section:i], "overflow-x-auto") {
+		t.Fatal("el histórico del cargador no está dentro de un contenedor overflow-x-auto")
+	}
+}
