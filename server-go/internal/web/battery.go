@@ -342,7 +342,7 @@ func buildBatFlowChartIn(g chartGeom, lang string, points []solar.DayPoint, pal 
 	cImport := pal.Consumo
 	cExport := pal.Fox
 	cCharge := pal.RedCompra
-	cDischarge := pal.RedVertido
+	cDischarge := pal.Bateria // green: the battery series must match its own color
 
 	today := startOfDay(time.Now())
 	day = startOfDay(day)
