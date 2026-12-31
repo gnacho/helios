@@ -283,10 +283,11 @@
     "compare": "对比",
     "today": "今天",
     "thisMonth": "本月",
-    "total": "累计",
+    "total": "累计总量",
+    "totalSub": "自安装以来",
     "totalSince": "自投运以来 · 2023年3月14日",
-    "performance": "效率",
-    "vsYesterday": "较昨日 +8%",
+    "performance": "今日效率",
+    "vsYesterday": "较昨日",
     "last14": "最近 14 天",
     "last14sub": "每日电量 · kWh",
     "last14aria": "最近 14 天发电量",
@@ -319,6 +320,16 @@
     "compareAria": "逆变器对比",
     "tabAria": "逆变器选择器",
     "alertsAria": "通知"
+  },
+  "energia": {
+    "title": "今日能量平衡",
+    "subtitle": "电网与电池 · 每小时 kWh",
+    "aria": "每小时电网输入、输出及电池充放电",
+    "import": "输入",
+    "export": "输出",
+    "charge": "电池充电",
+    "discharge": "电池放电",
+    "noData": "今日暂无电网或电池数据。"
   },
   "historico": {
     "heatmapTitleCons": "全年 · 每日用电",

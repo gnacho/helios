@@ -312,7 +312,11 @@ func (u *UI) handleHubSiteDashboard(w http.ResponseWriter, r *http.Request) {
 	if sub == "/ui/day-chart" {
 		ik, in := chartInvKeys(m)
 		chart := dayChartWithBase(BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in), p.SiteBase)
-		patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartSVGInner(chart)}})
+		energy := BuildEnergyBalance(lang, m.Series.Points, pal)
+		patchCharts(w, r, []chartPatch{
+			{sel: "day-chart", comp: dayChartSVGInner(chart)},
+			{sel: "energy-chart", comp: energyBalanceInner(energy)},
+		})
 		return
 	}
 	// The hub has no location of its own to compute sun times with, so the

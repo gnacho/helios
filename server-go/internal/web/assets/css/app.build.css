@@ -844,6 +844,9 @@
   .min-w-\[480px\] {
     min-width: 480px;
   }
+  .min-w-\[560px\] {
+    min-width: 560px;
+  }
   .min-w-\[max\(100\%\,9\.5rem\)\] {
     min-width: max(100%, 9.5rem);
   }
@@ -1006,6 +1009,9 @@
     margin-block-start: calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse));
     margin-block-end: calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse)));
   }
+  .gap-x-2\.5 {
+    column-gap: calc(var(--spacing) * 2.5);
+  }
   .gap-x-3 {
     column-gap: calc(var(--spacing) * 3);
   }
@@ -1029,6 +1035,9 @@
   }
   .gap-y-3 {
     row-gap: calc(var(--spacing) * 3);
+  }
+  .gap-y-4 {
+    row-gap: calc(var(--spacing) * 4);
   }
   .self-start {
     align-self: flex-start;
@@ -1589,6 +1598,9 @@
   }
   .text-\[22px\] {
     font-size: 22px;
+  }
+  .text-\[26px\] {
+    font-size: 26px;
   }
   .text-\[28px\] {
     font-size: 28px;
@@ -2304,6 +2316,9 @@
     .sm\:gap-5 {
       gap: calc(var(--spacing) * 5);
     }
+    .sm\:gap-x-5 {
+      column-gap: calc(var(--spacing) * 5);
+    }
     .sm\:p-4 {
       padding: calc(var(--spacing) * 4);
     }
@@ -2508,9 +2523,6 @@
     }
     .xl\:inline {
       display: inline;
-    }
-    .xl\:grid-cols-4 {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .xl\:grid-cols-5 {
       grid-template-columns: repeat(5, minmax(0, 1fr));

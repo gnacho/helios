@@ -264,6 +264,78 @@ func TestInvMetasOf(t *testing.T) {
 	}
 }
 
+func TestInvSingleDayChartKeepsSingleIDAndGridSlot(t *testing.T) {
+	view := inversoresView{pageProps: pageProps{Lang: "es"}, Palette: newPalette()}
+	s := &invSingleView{
+		Hero: invHeroModel{
+			Name: "Deye", ModelText: "SUN-10K", Color: "#0EA5E9", NowText: "0,00",
+			NowSignal: "$inv.deye.nowText", Panels: "14 × 450 W + 10 × 550 W",
+			HasBattery: true, BatteryKwhText: "20", BatteryHref: "/battery",
+			TempText: "41", Chip: invChip{Text: "Online"}, ProducingText: "Produciendo ahora",
+		},
+		Kpis: []invKpiView{
+			{Label: "Hoy", Num: 7, Dec: 1, Unit: "kWh"},
+			{Label: "Este mes", Num: 85, Dec: 0, Unit: "kWh"},
+			{Label: "Total acumulado", Sub: "desde la puesta en marcha", Num: 0.08, Dec: 2, Unit: "MWh"},
+			{Label: "Rendimiento hoy", Num: 0.59, Dec: 2, Unit: "kWh/kWp"},
+		},
+		Chart:  chartWithBase(BuildInverterDayChart("es", testSeries(), "deye", "Deye", "#0EA5E9", 720), ""),
+		Last14: buildLast14("es", testDailyRows(), "deye", 1, "#0EA5E9"),
+	}
+	var b strings.Builder
+	if err := invSingle(view, s).Render(t.Context(), &b); err != nil {
+		t.Fatal(err)
+	}
+	html := b.String()
+	// The refresh patch targets #inv-day-<key>: only the inner wrapper may
+	// carry that id, or the outer patch replaces the grid cell itself.
+	if got := strings.Count(html, `id="inv-day-deye"`); got != 1 {
+		t.Fatalf("id inv-day-deye aparece %d veces (esperado 1)", got)
+	}
+	if !strings.Contains(html, `id="inv-day-slot-deye"`) {
+		t.Fatal("falta el slot de rejilla inv-day-slot-deye")
+	}
+	if !strings.Contains(html, `href="/battery"`) {
+		t.Fatal("la batería debe enlazar a /battery")
+	}
+	if !strings.Contains(html, "14 × 450 W + 10 × 550 W") || !strings.Contains(html, "20 kWh") {
+		t.Fatal("faltan los datos de placas o capacidad de batería")
+	}
+	if !strings.Contains(html, "Total acumulado") || !strings.Contains(html, "desde la puesta en marcha") {
+		t.Fatal("el total debe explicar qué es")
+	}
+
+	// Without a battery neither the capacity nor the battery link is painted.
+	s.Hero.HasBattery = false
+	var nb strings.Builder
+	if err := invSingle(view, s).Render(t.Context(), &nb); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(nb.String(), `href="/battery"`) || strings.Contains(nb.String(), "20 kWh") {
+		t.Fatal("un inversor sin batería no debe pintar la batería")
+	}
+}
+
+func TestInvYesterdayDelta(t *testing.T) {
+	now := time.Date(2026, 12, 31, 12, 0, 0, 0, time.Local)
+	hist := []db.DailyRow{{Date: "2026-12-30", InvertersKwh: jsonPtr(`{"deye":10}`)}}
+	up, good, text, ok := invYesterdayDelta("es", "deye", 12, hist, now)
+	if !ok || !up || !good || text != "20 % vs ayer" {
+		t.Fatalf("subida = %v/%v/%q/%v", up, good, text, ok)
+	}
+	up, good, text, ok = invYesterdayDelta("es", "deye", 8, hist, now)
+	if !ok || up || good || text != "20 % vs ayer" {
+		t.Fatalf("bajada = %v/%v/%q/%v", up, good, text, ok)
+	}
+	if _, _, _, ok := invYesterdayDelta("es", "deye", 3, nil, now); ok {
+		t.Fatal("sin fila de ayer no hay delta")
+	}
+	zero := []db.DailyRow{{Date: "2026-12-30", InvertersKwh: jsonPtr(`{"deye":0}`)}}
+	if _, _, _, ok := invYesterdayDelta("es", "deye", 3, zero, now); ok {
+		t.Fatal("ayer a cero no da porcentaje")
+	}
+}
+
 func TestInvDayKwhAndPeaks(t *testing.T) {
 	points := []solar.DayPoint{
 		{T: 0, Solis: 1, Fox: 0.5},

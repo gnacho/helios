@@ -10,6 +10,7 @@ type dashboardView struct {
 	Signals string
 	Palette Palette
 	Chart   DayChartModel
+	Energy  energyBalanceModel
 	Flow    flowModel
 	Arc     arcModel
 	Invs    []invCardModel
@@ -74,6 +75,9 @@ templ DashboardPage(d dashboardView) {
 				@kpiAutoconsumo(d)
 				@kpiGrid(d)
 			</div>
+			<section class="mt-4 lg:mt-5">
+				@energyBalanceSection(d, d.Energy)
+			</section>
 			<section class="mt-4 lg:mt-5">
 				<div class="mb-3 flex items-center justify-between">
 					<h2 class="font-display text-lg font-semibold tracking-[-0.01em] text-app">{ T(d.Lang, "dashboard.yourInverters") }</h2>

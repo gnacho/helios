@@ -283,10 +283,11 @@
     "compare": "Comparativa",
     "today": "Hoy",
     "thisMonth": "Este mes",
-    "total": "Total",
+    "total": "Total acumulado",
+    "totalSub": "desde la puesta en marcha",
     "totalSince": "Desde puesta en marcha · 14 marzo 2023",
-    "performance": "Rendimiento",
-    "vsYesterday": "8% vs ayer",
+    "performance": "Rendimiento hoy",
+    "vsYesterday": "vs ayer",
     "last14": "Últimos 14 días",
     "last14sub": "Energía diaria · kWh",
     "last14aria": "Producción de los últimos 14 días",
@@ -319,6 +320,16 @@
     "compareAria": "Comparativa de inversores",
     "tabAria": "Selector de inversor",
     "alertsAria": "Notificaciones"
+  },
+  "energia": {
+    "title": "Balance energético de hoy",
+    "subtitle": "Red y batería · kWh por hora",
+    "aria": "Energía importada, exportada, carga y descarga de la batería por hora",
+    "import": "Importada",
+    "export": "Exportada",
+    "charge": "Carga batería",
+    "discharge": "Descarga batería",
+    "noData": "Sin datos de red ni batería para hoy."
   },
   "historico": {
     "heatmapTitleCons": "Año completo · consumo diario",

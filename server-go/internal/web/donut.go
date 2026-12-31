@@ -191,6 +191,7 @@ type invHeroModel struct {
 	Panels         string
 	HasBattery     bool
 	BatteryKwhText string
+	BatteryHref    string
 	TempC          int
 	TempText       string
 	TempHot        bool
@@ -203,12 +204,15 @@ type invHeroModel struct {
 // invKpiView is one of the 4 per-inverter KPI cards.
 type invKpiView struct {
 	Label     string
+	Sub       string
 	ValueText string
 	Num       float64 // raw value for the Datastar count-up tween
 	Dec       int     // fixed decimals of Num
 	Unit      string
 	Accent    string
 	HasDelta  bool
+	DeltaUp   bool
+	DeltaGood bool
 	DeltaText string
 }
 

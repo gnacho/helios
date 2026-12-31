@@ -283,10 +283,11 @@
     "compare": "Comparison",
     "today": "Today",
     "thisMonth": "This month",
-    "total": "Total",
+    "total": "Lifetime total",
+    "totalSub": "since installation",
     "totalSince": "Since commissioning · March 14, 2023",
-    "performance": "Yield",
-    "vsYesterday": "8% vs yesterday",
+    "performance": "Yield today",
+    "vsYesterday": "vs yesterday",
     "last14": "Last 14 days",
     "last14sub": "Daily energy · kWh",
     "last14aria": "Production of the last 14 days",
@@ -319,6 +320,16 @@
     "compareAria": "Inverter comparison",
     "tabAria": "Inverter selector",
     "alertsAria": "Notifications"
+  },
+  "energia": {
+    "title": "Today's energy balance",
+    "subtitle": "Grid and battery · kWh per hour",
+    "aria": "Hourly grid import, grid export, battery charge and battery discharge",
+    "import": "Imported",
+    "export": "Exported",
+    "charge": "Battery charge",
+    "discharge": "Battery discharge",
+    "noData": "No grid or battery data for today."
   },
   "historico": {
     "heatmapTitleCons": "Full year · daily consumption",
