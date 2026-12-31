@@ -5,6 +5,14 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.15.1] - 2026-12-31
+
+El diagrama de flujo del Resumen se mueve en vivo con el resto del panel.
+
+### Fixed
+
+- **El diagrama de flujo se actualiza en caliente.** El porcentaje de batería, su icono de estado, las flechas activas y los valores de fotovoltaica y casa se pintaban una vez en el servidor y se quedaban congelados hasta recargar. Ahora siguen el flujo en vivo por SSE como la tira de valores: la animación de puntos no se reinicia y el tablero del hub sigue estático. La potencia de batería negativa es descarga (positiva, carga), como ya indicaban el texto de estado y las gráficas. (#447, #448)
+
 ## [1.15.0] - 2026-12-29
 
 El hub deja el menú lateral en el Resumen y en la gestión (a ancho completo) y
