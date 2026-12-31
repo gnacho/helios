@@ -328,7 +328,7 @@ func BuildCompareChart(lang string, points []solar.DayPoint, nowMin int, keys []
 	if norm {
 		m.YMax = 1 // fixed 0..1 domain, like the React normalized branch
 	} else {
-		m.YMax = int(math.Max(1, math.Ceil(maxV+0.4)))
+		m.YMax = math.Max(1, math.Ceil(maxV+0.4))
 	}
 
 	pts := make(map[string][]cpoint, len(keys))
@@ -385,8 +385,8 @@ func BuildCompareChart(lang string, points []solar.DayPoint, nowMin int, keys []
 			m.TicksY = append(m.TicksY, chartTick{X: plotLeft - 6, Y: g.y(v, 1) + 4, Label: fmt.Sprintf("%.1f", v)})
 		}
 	} else {
-		for v := 0; v <= m.YMax; v++ {
-			m.TicksY = append(m.TicksY, chartTick{X: plotLeft - 6, Y: g.y(float64(v), float64(m.YMax)) + 4, Label: fmt.Sprintf("%d", v)})
+		for v := 0.0; v <= m.YMax; v++ {
+			m.TicksY = append(m.TicksY, chartTick{X: plotLeft - 6, Y: g.y(v, m.YMax) + 4, Label: fmt.Sprintf("%d", int(v))})
 		}
 	}
 	m.NowX = g.x(float64(m.Now))

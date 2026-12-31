@@ -311,11 +311,12 @@ func (u *UI) handleHubSiteDashboard(w http.ResponseWriter, r *http.Request) {
 	// same path with the site prefix: answer with the fragment, not the page.
 	if sub == "/ui/day-chart" {
 		ik, in := chartInvKeys(m)
-		chart := dayChartWithBase(BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in), p.SiteBase)
+		chart, chartBattery := buildDashboardDayCharts(lang, p.SiteBase, m.Series.Points, untilMin(m), ik, in)
 		d := dashboardView{
-			pageProps: pageProps{Lang: lang, SiteBase: p.SiteBase},
-			Chart:     chart,
-			Bars:      buildDashboardBarsChart(lang, m.Series.Points, pal),
+			pageProps:    pageProps{Lang: lang, SiteBase: p.SiteBase},
+			Chart:        chart,
+			ChartBattery: chartBattery,
+			Bars:         buildDashboardBarsChart(lang, m.Series.Points, pal),
 		}
 		patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartBody(d)}})
 		return

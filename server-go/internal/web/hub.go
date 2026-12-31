@@ -337,7 +337,7 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 			// start switched off anyway, so what is shown here is exactly
 			// its default reading.
 			if pts := days[c.Target.ID]; len(pts) > 0 {
-				card.Day = buildDayChartIn(geomHubCard, lang, pts, nowMinLocal(), nil, nil)
+				card.Day = buildDayChartIn(geomHubCard, lang, pts, nowMinLocal(), nil, nil, false)
 				card.Day.UID = "-" + c.Target.ID
 				card.HasDay = true
 			}

@@ -215,7 +215,7 @@ func TestStreamSignalsDoNotResetChartUI(t *testing.T) {
 	u, _, _ := testUI(t)
 	init := dashboardSignals("es", dashboardModel{Palette: newPalette()})
 	chart, ok := init["chart"].(map[string]any)
-	if !ok || chart["mode"] != "line" || chart["bateria"] != true {
+	if !ok || chart["mode"] != "line" || chart["bateria"] != false {
 		t.Fatalf("señales iniciales del gráfico = %+v", init["chart"])
 	}
 	stream := u.streamSignals("es", dashboardModel{Palette: newPalette()})
@@ -256,6 +256,10 @@ func TestDashboardPageRenders(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Fatalf("dashboard sin %q", want)
 		}
+	}
+	// Sin batería en la topología no se ofrece el chip de batería.
+	if strings.Contains(body, "$chart.bateria = !$chart.bateria") {
+		t.Fatal("sin batería no debe mostrarse la opción de la serie de batería")
 	}
 	// Without HA no live-figure binding may remain: the strip shows static
 	// dashes, not a counter that would chase a stream that does not exist.

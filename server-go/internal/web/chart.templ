@@ -19,7 +19,7 @@ templ dayChartSection(d dashboardView, c DayChartModel) {
 				}
 				@chartChip("consumo", T(d.Lang, "chart.consumption"), "var(--c-consumo)", true)
 				if d.HasBattery {
-					@chartChip("bateria", T(d.Lang, "chart.battery"), "var(--c-bateria)", true)
+					@chartChip("bateria", T(d.Lang, "chart.battery"), "var(--c-bateria)", false)
 				}
 			</div>
 			<div data-show="$chart.mode === 'bars'" class="flex items-center">
@@ -106,8 +106,11 @@ templ dayChartSVG(d dashboardView) {
 // both come along in the 60 s patch so the active one never goes stale.
 templ dayChartBody(d dashboardView) {
 	<div class="dash-chart-stack">
-		<div data-class="{ 'is-hidden': $chart.mode !== 'line' }" class="dash-chart-panel">
+		<div data-class="{ 'is-hidden': $chart.mode !== 'line' || $chart.bateria }" class="dash-chart-panel">
 			@dayChartSVGInner(d.Chart)
+		</div>
+		<div data-class="{ 'is-hidden': $chart.mode !== 'line' || !$chart.bateria }" class="dash-chart-panel is-hidden">
+			@dayChartSVGInner(d.ChartBattery)
 		</div>
 		<div data-class="{ 'is-hidden': $chart.mode !== 'bars' }" class="dash-chart-panel is-hidden">
 			@batFlowChartBody(d.Bars)

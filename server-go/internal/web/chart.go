@@ -68,8 +68,8 @@ type DayChartModel struct {
 	// repeated ids would make every card point at the first card's gradients.
 	UID  string
 	Lang string
-	YMin int // 0 unless battery charging pulls the axis below zero
-	YMax int
+	YMin float64 // elastic, below zero only when battery charging is included
+	YMax float64
 	Now  int     // minutes, rounds to STEP_MIN
 	W, H float64 // viewBox
 	NowX float64 // x of the "now" marker
@@ -102,12 +102,31 @@ type chartTick struct {
 	Label string
 }
 
-// BuildDayChart computes the SVG geometry for the day series.
+// BuildDayChart computes the SVG geometry for the day series including the
+// battery series (used when the battery chip is on).
 func BuildDayChart(lang string, points []solar.DayPoint, nowMin int, invKeys []string, invNames map[string]string) DayChartModel {
-	return buildDayChartIn(geomDashboard, lang, points, nowMin, invKeys, invNames)
+	return buildDayChartIn(geomDashboard, lang, points, nowMin, invKeys, invNames, true)
 }
 
-func buildDayChartIn(g chartGeom, lang string, points []solar.DayPoint, nowMin int, invKeys []string, invNames map[string]string) DayChartModel {
+// BuildDayChartNoBattery is the default dashboard view: no battery in the
+// domain, so the axis does not reserve negative space while the battery chip
+// is off.
+func BuildDayChartNoBattery(lang string, points []solar.DayPoint, nowMin int, invKeys []string, invNames map[string]string) DayChartModel {
+	return buildDayChartIn(geomDashboard, lang, points, nowMin, invKeys, invNames, false)
+}
+
+// buildDashboardDayCharts returns the two line-chart variants of the dashboard
+// day chart: without battery (default; elastic 0-based axis) and with battery
+// (signed elastic axis). The second one gets a UID suffix so the gradient ids
+// do not collide when both panels live in the DOM.
+func buildDashboardDayCharts(lang, base string, points []solar.DayPoint, nowMin int, invKeys []string, invNames map[string]string) (DayChartModel, DayChartModel) {
+	plain := dayChartWithBase(BuildDayChartNoBattery(lang, points, nowMin, invKeys, invNames), base)
+	withBat := dayChartWithBase(BuildDayChart(lang, points, nowMin, invKeys, invNames), base)
+	withBat.UID = plain.UID + "-bat"
+	return plain, withBat
+}
+
+func buildDayChartIn(g chartGeom, lang string, points []solar.DayPoint, nowMin int, invKeys []string, invNames map[string]string, withBattery bool) DayChartModel {
 	m := DayChartModel{Lang: lang, Now: roundStep(nowMin), W: g.W, H: g.H}
 
 	// yMax: max de producción/consumo/inverters +0.3, ceil. El dominio se
@@ -115,7 +134,7 @@ func buildDayChartIn(g chartGeom, lang string, points []solar.DayPoint, nowMin i
 	// siga teniendo un eje legible. La batería entra como descarga positiva
 	// (aporta) y carga negativa (consume); si carga baja del cero el eje gana
 	// su parte negativa.
-	maxV := 0.5
+	maxV := 0.0
 	minV := 0.0
 	for _, p := range points {
 		if p.Production > maxV {
@@ -129,22 +148,22 @@ func buildDayChartIn(g chartGeom, lang string, points []solar.DayPoint, nowMin i
 				maxV = v
 			}
 		}
-		b := -p.BatteryPower
-		if b > maxV {
-			maxV = b
-		}
-		if b < minV {
-			minV = b
+		if withBattery {
+			b := -p.BatteryPower
+			if b > maxV {
+				maxV = b
+			}
+			if b < minV {
+				minV = b
+			}
 		}
 	}
-	m.YMax = int(math.Max(1, math.Ceil(maxV+0.3)))
-	m.YMin = 0
-	if minV < -0.05 {
-		m.YMin = -int(math.Max(1, math.Ceil(-minV+0.2)))
-	}
+	var yStep float64
+	var yDec int
+	m.YMin, m.YMax, yStep, yDec = dayChartScale(maxV, minV)
 	yOf := func(v float64) float64 {
-		span := float64(m.YMax - m.YMin)
-		return plotTop + (float64(m.YMax)-v)/span*(g.H-plotTop-plotBottomPad)
+		span := m.YMax - m.YMin
+		return plotTop + (m.YMax-v)/span*(g.H-plotTop-plotBottomPad)
 	}
 
 	nowIdx := m.Now / stepMin
@@ -170,11 +189,13 @@ func buildDayChartIn(g chartGeom, lang string, points []solar.DayPoint, nowMin i
 			future = append(future, cpoint{x, yOf(p.Production)})
 		}
 		cons = append(cons, cpoint{x, yOf(p.Consumption)})
-		b := -p.BatteryPower
-		if b > 0.005 || b < -0.005 {
-			hasBat = true
+		if withBattery {
+			b := -p.BatteryPower
+			if b > 0.005 || b < -0.005 {
+				hasBat = true
+			}
+			bat = append(bat, cpoint{x, yOf(b)})
 		}
-		bat = append(bat, cpoint{x, yOf(b)})
 		for _, k := range invKeys {
 			invPts[k] = append(invPts[k], cpoint{x, yOf(seriesInvValue(p, k))})
 		}
@@ -203,15 +224,17 @@ func buildDayChartIn(g chartGeom, lang string, points []solar.DayPoint, nowMin i
 	for _, t := range axisTicksX {
 		m.TicksX = append(m.TicksX, chartTick{X: g.x(float64(t)), Y: g.H - 6, Label: fmtTime(t)})
 	}
-	// ~6 labels on the y axis: unit steps on small domains, a round step on
-	// high ones (same rule as the charger curve and the history chart).
-	tickStep := math.Max(1, math.Ceil(float64(m.YMax-m.YMin)/5))
-	start := math.Floor(float64(m.YMin)/tickStep) * tickStep
-	for v := start; v <= float64(m.YMax)+0.01; v += tickStep {
-		if v < float64(m.YMin)-0.01 {
-			continue
+	// Ticks on the same elastic step used for the axis, up to 7 labels.
+	for v := m.YMin; v <= m.YMax+yStep/2; v += yStep {
+		label := ""
+		if math.Abs(v) < yStep/2 {
+			label = "0"
+		} else if math.Abs(v-math.Round(v)) < 1e-9 {
+			label = fmt.Sprintf("%.0f", math.Round(v))
+		} else {
+			label = formatNumber(lang, v, yDec)
 		}
-		m.TicksY = append(m.TicksY, chartTick{X: plotLeft - 6, Y: yOf(v) + 4, Label: fmt.Sprintf("%d", int(math.Round(v)))})
+		m.TicksY = append(m.TicksY, chartTick{X: plotLeft - 6, Y: yOf(v) + 4, Label: label})
 	}
 	m.NowX = g.x(float64(m.Now))
 	m.PlotRightX = g.rightX()
@@ -228,12 +251,14 @@ func buildDayChartIn(g chartGeom, lang string, points []solar.DayPoint, nowMin i
 				{Color: "var(--c-solar)", Label: T(lang, "chart.productionTotal"), Value: fmtKwVal(lang, p.Production) + " kW"},
 				{Color: "var(--c-consumo)", Label: T(lang, "chart.consumption"), Value: fmtKwVal(lang, p.Consumption) + " kW"},
 			}
-			if raw := p.BatteryPower; raw > 0.02 || raw < -0.02 {
-				label := T(lang, "common.charging")
-				if raw < 0 {
-					label = T(lang, "common.discharging")
+			if withBattery {
+				if raw := p.BatteryPower; raw > 0.02 || raw < -0.02 {
+					label := T(lang, "common.charging")
+					if raw < 0 {
+						label = T(lang, "common.discharging")
+					}
+					rows = append(rows, hoverRow{Color: "var(--c-bateria)", Label: label, Value: fmtKwVal(lang, math.Abs(raw)) + " kW"})
 				}
-				rows = append(rows, hoverRow{Color: "var(--c-bateria)", Label: label, Value: fmtKwVal(lang, math.Abs(raw)) + " kW"})
 			}
 			for _, inv := range invVars {
 				// A curve at zero adds noise: the React tooltip only listed the
@@ -245,6 +270,44 @@ func buildDayChartIn(g chartGeom, lang string, points []solar.DayPoint, nowMin i
 			return rows
 		})
 	return m
+}
+
+// dayChartScale picks an elastic 0-based or signed axis that hugs the data:
+// the smallest round step giving at most 7 labels over the actual range. No
+// minimum of 1 kW and no fixed integer ceiling, so a 1.2 kW day does not get
+// an axis up to 2.
+func dayChartScale(maxV, minV float64) (yMin, yMax, step float64, dec int) {
+	if minV > -0.05 {
+		minV = 0
+	}
+	if maxV < 0 {
+		maxV = 0
+	}
+	if maxV == 0 && minV == 0 {
+		maxV = 0.5
+	}
+	if maxV < 0.5 && minV == 0 {
+		maxV = 0.5
+	}
+	step = 1
+	for _, s := range []float64{0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000} {
+		posT := math.Ceil(maxV/s - 1e-9)
+		negT := math.Ceil(-minV/s - 1e-9)
+		if posT+negT+1 <= 7 {
+			step = s
+			break
+		}
+	}
+	yMax = math.Ceil(maxV/step-1e-9) * step
+	yMin = -math.Ceil(-minV/step-1e-9) * step
+	dec = 0
+	if step < 1 {
+		dec = 1
+		if step < 0.1 {
+			dec = 2
+		}
+	}
+	return yMin, yMax, step, dec
 }
 
 func inverterVar(key string) string {

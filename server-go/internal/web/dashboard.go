@@ -270,7 +270,7 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 
 	// Señales de visibilidad del chart (port de los chips de DayChart) y del
 	// conmutador curvas/barras.
-	chart := map[string]any{"total": true, "consumo": true, "bateria": true, "mode": "line"}
+	chart := map[string]any{"total": true, "consumo": true, "bateria": false, "mode": "line"}
 	for _, in := range m.Invs {
 		chart[in.Key] = false // por defecto solo Total + Consumo + Batería
 	}
@@ -403,11 +403,12 @@ func (u *UI) handleStream(w http.ResponseWriter, r *http.Request) {
 			if len(m.Series.Points) != lastBuckets {
 				lastBuckets = len(m.Series.Points)
 				ik, in := chartInvKeys(m)
-				chart := BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in)
+				chart, chartBattery := buildDashboardDayCharts(lang, "", m.Series.Points, untilMin(m), ik, in)
 				d := dashboardView{
-					pageProps: pageProps{Lang: lang},
-					Chart:     chart,
-					Bars:      buildDashboardBarsChart(lang, m.Series.Points, newPalette()),
+					pageProps:    pageProps{Lang: lang},
+					Chart:        chart,
+					ChartBattery: chartBattery,
+					Bars:         buildDashboardBarsChart(lang, m.Series.Points, newPalette()),
 				}
 				if perr := gen.PatchElementTempl(dayChartBody(d), datastar.WithSelectorID("day-chart"), datastar.WithModeInner()); perr != nil {
 					return

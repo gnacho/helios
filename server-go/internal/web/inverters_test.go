@@ -183,7 +183,7 @@ func TestBuildCompareChart(t *testing.T) {
 		t.Fatalf("colores = %v / %v", m.InvPaths[0].Var, m.InvPaths[1].Var)
 	}
 	if m.YMax != 3 { // max 2.2 + 0.4 → ceil 3
-		t.Fatalf("yMax = %d", m.YMax)
+		t.Fatalf("yMax = %v", m.YMax)
 	}
 	if strings.Contains(m.InvPaths[0].Path, "Z") {
 		t.Fatal("las curvas de comparación son líneas")
@@ -407,7 +407,7 @@ func TestBuildCompareChartNormalized(t *testing.T) {
 	m := BuildCompareChart("es", testSeries(), 720, []string{"solis", "fox"},
 		map[string]string{"solis": "Solis", "fox": "Fox"}, colors, kwps, true)
 	if m.YMax != 1 {
-		t.Fatalf("yMax normalizado = %d (esperado 1)", m.YMax)
+		t.Fatalf("yMax normalizado = %v (esperado 1)", m.YMax)
 	}
 	// Ticks decimales 0..1 (recharts toFixed(1)).
 	if len(m.TicksY) != 5 || m.TicksY[2].Label != "0.5" || m.TicksY[4].Label != "1.0" {

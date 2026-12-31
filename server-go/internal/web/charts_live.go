@@ -62,9 +62,9 @@ func (u *UI) handleDayChartPatch(w http.ResponseWriter, r *http.Request) {
 	pal := newPalette()
 	m := u.buildDashboard(pal)
 	ik, in := chartInvKeys(m)
-	chart := BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in)
+	chart, chartBattery := buildDashboardDayCharts(lang, "", m.Series.Points, untilMin(m), ik, in)
 	bars := buildDashboardBarsChart(lang, m.Series.Points, pal)
-	d := dashboardView{pageProps: pageProps{Lang: lang}, Chart: chart, Bars: bars}
+	d := dashboardView{pageProps: pageProps{Lang: lang}, Chart: chart, ChartBattery: chartBattery, Bars: bars}
 	patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartBody(d)}})
 }
 
