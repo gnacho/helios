@@ -36,8 +36,16 @@ templ flowCard(d dashboardView, f flowModel) {
 templ flowSVG(d dashboardView, f flowModel) {
 	<svg viewBox="0 0 340 345" class="mx-auto w-full max-w-[340px]" role="img" aria-label={ T(d.Lang, "flow.aria") }>
 		for _, e := range f.edges() {
-			if e.Value > 0.05 {
-				<g opacity="1">
+			{{ active := e.Value > 0.05 }}
+			if f.Static {
+				if active {
+					@flowEdgeActive(f, e)
+				} else {
+					@flowEdgeIdle(e)
+				}
+			} else {
+				{{ sig := "$live." + flowEdgeSignal(e.ID) }}
+				<g { f.liveShow(sig)... } style={ pickStr(active, "", "display: none") } opacity="1">
 					<path d={ e.Path } fill="none" stroke={ e.Var } stroke-width="2" stroke-opacity="0.35"></path>
 					for _, k := range []int{0, 1, 2, 3} {
 						<circle r="3" fill={ e.Var }>
@@ -48,14 +56,13 @@ templ flowSVG(d dashboardView, f flowModel) {
 					}
 					<path id={ "flow-" + e.ID + f.UID } d={ e.Path } fill="none" stroke="none"></path>
 				</g>
-			} else {
-				<g opacity="0.4">
+				<g { f.liveShow("!" + sig)... } style={ pickStr(active, "display: none", "") } opacity="0.4">
 					<path d={ e.Path } fill="none" stroke="var(--line)" stroke-width="1.5" stroke-opacity="1"></path>
 				</g>
 			}
 		}
 		{{ fvActive := f.Live != nil && f.Live.Production > 0.1 }}
-		@flowNode(d, flowFvX, flowFvY, T(d.Lang, "flow.fv"), flowValueText(d.ProductionText, "kW"), fvActive, "var(--c-solar)", pickStr(fvActive, "var(--c-solar)", "color-mix(in srgb, var(--line) 55%, var(--text-faint) 45%)"), "top", iconSolarPanel("h-7 w-7"))
+		@flowNode(d, f, flowFvX, flowFvY, T(d.Lang, "flow.fv"), flowValueText(d.ProductionText, "kW"), "$live.flowFvText", fvActive, "var(--c-solar)", pickStr(fvActive, "var(--c-solar)", "color-mix(in srgb, var(--line) 55%, var(--text-faint) 45%)"), "top", iconSolarPanel("h-7 w-7"))
 		@flowNodeHome(d, f)
 		@flowNodeBattery(d, f)
 		@flowNodeGrid(d, f)
@@ -63,7 +70,27 @@ templ flowSVG(d dashboardView, f flowModel) {
 }
 
 // flowNode is one circle node with icon, label and value (FlowNode in React).
-templ flowNode(d dashboardView, x float64, y float64, label string, value string, active bool, glowVar string, iconColor string, textSide string, icon templ.Component) {
+templ flowEdgeActive(f flowModel, e flowEdge) {
+	<g opacity="1">
+		<path d={ e.Path } fill="none" stroke={ e.Var } stroke-width="2" stroke-opacity="0.35"></path>
+		for _, k := range []int{0, 1, 2, 3} {
+			<circle r="3" fill={ e.Var }>
+				<animateMotion dur="1.6s" begin={ fmt.Sprintf("%.2fs", -float64(k)*0.4) } repeatCount="indefinite">
+					<mpath href={ "#flow-" + e.ID + f.UID }></mpath>
+				</animateMotion>
+			</circle>
+		}
+		<path id={ "flow-" + e.ID + f.UID } d={ e.Path } fill="none" stroke="none"></path>
+	</g>
+}
+
+templ flowEdgeIdle(e flowEdge) {
+	<g opacity="0.4">
+		<path d={ e.Path } fill="none" stroke="var(--line)" stroke-width="1.5" stroke-opacity="1"></path>
+	</g>
+}
+
+templ flowNode(d dashboardView, f flowModel, x float64, y float64, label string, value string, valueExpr string, active bool, glowVar string, iconColor string, textSide string, icon templ.Component) {
 	{{ r := 33.0 }}
 	{{ labelY := y + 50.0 }}
 	{{ valueY := y + 64.0 }}
@@ -82,12 +109,12 @@ templ flowNode(d dashboardView, x float64, y float64, label string, value string
 			</div>
 		</foreignObject>
 		<text x={ r2(x) } y={ r2(labelY) } text-anchor="middle" style="fill: var(--text-faint); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em;">{ label }</text>
-		<text x={ r2(x) } y={ r2(valueY) } text-anchor="middle" style="fill: var(--text); font-size: 12.5px; font-weight: 600;">{ value }</text>
+		<text { flowTextBind(f, valueExpr)... } x={ r2(x) } y={ r2(valueY) } text-anchor="middle" style="fill: var(--text); font-size: 12.5px; font-weight: 600;">{ value }</text>
 	</g>
 }
 
 templ flowNodeHome(d dashboardView, f flowModel) {
-	@flowNode(d, flowHomeX, flowHomeY, T(d.Lang, "flow.home"), flowValueText(d.ConsumptionText, "kW"), f.Live != nil && f.Live.Consumption != nil && *f.Live.Consumption > 0.05, f.HomeColor, f.HomeColor, "bottom", iconHouse("h-7 w-7"))
+	@flowNode(d, f, flowHomeX, flowHomeY, T(d.Lang, "flow.home"), flowValueText(d.ConsumptionText, "kW"), "$live.flowHomeText", f.Live != nil && f.Live.Consumption != nil && *f.Live.Consumption > 0.05, f.HomeColor, f.HomeColor, "bottom", iconHouse("h-7 w-7"))
 }
 
 templ flowNodeBattery(d dashboardView, f flowModel) {
@@ -99,9 +126,19 @@ templ flowNodeBattery(d dashboardView, f flowModel) {
 		<circle cx={ r2(flowBatX) } cy={ r2(flowBatY) } r="33" fill="var(--surface)" stroke="var(--line)" stroke-width="1.5"></circle>
 		<foreignObject x={ r2(flowBatX - 28) } y={ r2(flowBatY - 30) } width="56" height="62">
 			<div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;width:56px;height:62px;flex-direction:column;align-items:center;justify-content:center;gap:1px;">
-				@iconBattery("h-[20px] w-[20px] text-[var(--c-bateria)]", soc, f.Live != nil && f.Live.BatteryPower > 0.05)
+				{{ charging := f.Live != nil && f.Live.BatteryPower > 0.05 }}
+				if f.Static || f.Live == nil {
+					@iconBattery("h-[20px] w-[20px] text-[var(--c-bateria)]", soc, charging)
+				} else {
+					{{ state := batteryIconState(soc, charging) }}
+					<span { f.liveShow("$live.batCharging")... } style={ pickStr(state == "charging", "", "display: none") }>@iconBatteryCharging("h-[20px] w-[20px] text-[var(--c-bateria)]")</span>
+					<span { f.liveShow("!$live.batCharging && $live.soc >= 80")... } style={ pickStr(state == "full", "", "display: none") }>@iconBatteryFull("h-[20px] w-[20px] text-[var(--c-bateria)]")</span>
+					<span { f.liveShow("!$live.batCharging && $live.soc > 30 && $live.soc < 80")... } style={ pickStr(state == "medium", "", "display: none") }>@iconBatteryMedium("h-[20px] w-[20px] text-[var(--c-bateria)]")</span>
+					<span { f.liveShow("!$live.batCharging && $live.soc > 20 && $live.soc <= 30")... } style={ pickStr(state == "low", "", "display: none") }>@iconBatteryLow("h-[20px] w-[20px] text-[var(--c-bateria)]")</span>
+					<span { f.liveShow("!$live.batCharging && $live.soc <= 20")... } style={ pickStr(state == "warning", "", "display: none") }>@iconBatteryWarning("h-[20px] w-[20px] text-[var(--c-bateria)]")</span>
+				}
 				if f.Live != nil {
-					<span style={ "font: 700 11px Inter, sans-serif; font-variant-numeric: tabular-nums; color: var(--c-bateria); line-height: 1;" }>{ fmtInt(d.Lang, soc) }%</span>
+					<span { f.liveBind("$live.socPctText")... } style={ "font: 700 11px Inter, sans-serif; font-variant-numeric: tabular-nums; color: var(--c-bateria); line-height: 1;" }>{ fmtInt(d.Lang, soc) }%</span>
 				} else {
 					<span style={ "font: 700 11px Inter, sans-serif; font-variant-numeric: tabular-nums; color: var(--text-faint); line-height: 1;" }>—</span>
 				}
