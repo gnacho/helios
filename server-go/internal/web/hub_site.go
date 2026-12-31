@@ -335,6 +335,9 @@ func (u *UI) siteProps(r *http.Request, userID string, t hub.Target, sub string)
 	p.StreamURL = base + "/stream"
 	p.SiteSwitch = u.siteSwitch(t, sub)
 	p.SiteCharger = u.siteHasCharger(r.Context(), t)
+	// Con SiteBase ya puesto, la direccion del deslizamiento puede comparar
+	// la pagina anterior con esta dentro del menu de la instalacion.
+	p.NavDir = navDirFrom(p, r)
 	return p
 }
 

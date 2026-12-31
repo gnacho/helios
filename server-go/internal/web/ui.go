@@ -79,9 +79,12 @@ type pageProps struct {
 	Theme   string
 	Version string
 	Path    string
-	Title   string
-	Error   string
-	Next    string
+	// NavDir is the mobile slide direction of this full-page navigation:
+	// "forward" | "back" | "" (see navDirFrom).
+	NavDir string
+	Title  string
+	Error  string
+	Next   string
 	// DemoUser / DemoPass prefill the login form on a public demo (#415).
 	DemoUser string
 	DemoPass string
@@ -1155,7 +1158,58 @@ func (u *UI) baseProps(r *http.Request, userID, path, lang string) pageProps {
 	}
 	p.AssetVer = assetVersion
 	p.DateText = weekdayDate(p.Lang, time.Now())
+	p.NavDir = navDirFrom(p, r)
 	return p
+}
+
+// navDirFrom decides the lateral slide direction on mobile for a full-page
+// navigation (#93, #450): it compares the page we come from (Referer) with the
+// one being loaded in menu order, and the hub board <-> installation crossing.
+// Empty means no directional slide (fade only).
+func navDirFrom(p pageProps, r *http.Request) string {
+	ref := r.Referer()
+	if ref == "" {
+		return ""
+	}
+	u, err := url.Parse(ref)
+	if err != nil || u.Host != r.Host {
+		return ""
+	}
+	prev := strings.TrimSuffix(u.Path, "/")
+	if prev == "" {
+		prev = "/"
+	}
+	cur := strings.TrimSuffix(p.Path, "/")
+	if cur == "" {
+		cur = "/"
+	}
+	if prev == cur {
+		return ""
+	}
+	if p.HubOnly {
+		if prev == "/hub" && strings.HasPrefix(cur, "/hub/") {
+			return "forward"
+		}
+		if cur == "/hub" && strings.HasPrefix(prev, "/hub/") {
+			return "back"
+		}
+	}
+	idx := func(path string) int {
+		for i, e := range navEntriesForProps(p) {
+			if navItemActive(path, e) {
+				return i
+			}
+		}
+		return -1
+	}
+	pi, ci := idx(prev), idx(cur)
+	if pi < 0 || ci < 0 || pi == ci {
+		return ""
+	}
+	if ci > pi {
+		return "forward"
+	}
+	return "back"
 }
 
 // townFromKV is the configured location without the "(Provincia de ...)" part.
