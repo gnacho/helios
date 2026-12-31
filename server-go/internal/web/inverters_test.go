@@ -271,7 +271,7 @@ func TestInvSingleDayChartKeepsSingleIDAndGridSlot(t *testing.T) {
 			Name: "Deye", ModelText: "SUN-10K", Color: "#0EA5E9", NowText: "0,00",
 			NowSignal: "$inv.deye.nowText", Panels: "14 × 450 W + 10 × 550 W",
 			HasBattery: true, BatteryKwhText: "20", BatteryHref: "/battery",
-			TempText: "41", Chip: invChip{Text: "Online"}, ProducingText: "Produciendo ahora",
+			TempText: "41", Chip: invChip{Text: "Online", Dot: invDotOnline, Live: true}, ProducingText: "Produciendo ahora",
 		},
 		Kpis: []invKpiView{
 			{Label: "Hoy", Num: 7, Dec: 1, Unit: "kWh"},
@@ -309,6 +309,12 @@ func TestInvSingleDayChartKeepsSingleIDAndGridSlot(t *testing.T) {
 	}
 	if !strings.Contains(html, "sm:border-l sm:border-app") {
 		t.Fatal("los valores deben ir en una fila con separadores verticales")
+	}
+	if !strings.Contains(html, `title="Online"`) || !strings.Contains(html, `aria-label="Online"`) {
+		t.Fatal("el estado debe ser un punto con tooltip Online")
+	}
+	if strings.Contains(html, "rounded-full px-2.5 py-1 text-[11px] font-semibold") {
+		t.Fatal("el chip de estado no debe volver")
 	}
 
 	// Without a battery neither the capacity nor the battery link is painted.
