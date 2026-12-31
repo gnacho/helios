@@ -183,7 +183,7 @@ func TestBuildCompareChart(t *testing.T) {
 		t.Fatalf("colores = %v / %v", m.InvPaths[0].Var, m.InvPaths[1].Var)
 	}
 	if m.YMax != 3 { // max 2.2 + 0.4 → ceil 3
-		t.Fatalf("yMax = %d", m.YMax)
+		t.Fatalf("yMax = %v", m.YMax)
 	}
 	if strings.Contains(m.InvPaths[0].Path, "Z") {
 		t.Fatal("las curvas de comparación son líneas")
@@ -264,6 +264,90 @@ func TestInvMetasOf(t *testing.T) {
 	}
 }
 
+func TestInvSingleDayChartKeepsSingleIDAndGridSlot(t *testing.T) {
+	view := inversoresView{pageProps: pageProps{Lang: "es"}, Palette: newPalette()}
+	s := &invSingleView{
+		Hero: invHeroModel{
+			Name: "Deye", ModelText: "SUN-10K", Color: "#0EA5E9", NowText: "0,00",
+			NowSignal: "$inv.deye.nowText", Panels: "14 × 450 W + 10 × 550 W",
+			HasBattery: true, BatteryKwhText: "20", BatteryHref: "/battery",
+			TempText: "41", Chip: invChip{Text: "Online", Dot: invDotOnline, Live: true}, ProducingText: "Produciendo ahora",
+		},
+		Kpis: []invKpiView{
+			{Label: "Hoy", Num: 7, Dec: 1, Unit: "kWh"},
+			{Label: "Este mes", Num: 85, Dec: 0, Unit: "kWh"},
+			{Label: "Total acumulado", Sub: "desde la puesta en marcha", Num: 0.08, Dec: 2, Unit: "MWh"},
+			{Label: "Rendimiento hoy", Num: 0.59, Dec: 2, Unit: "kWh/kWp"},
+		},
+		Chart:  chartWithBase(BuildInverterDayChart("es", testSeries(), "deye", "Deye", "#0EA5E9", 720), ""),
+		Last14: buildLast14("es", testDailyRows(), "deye", 1, "#0EA5E9"),
+	}
+	var b strings.Builder
+	if err := invSingle(view, s).Render(t.Context(), &b); err != nil {
+		t.Fatal(err)
+	}
+	html := b.String()
+	// The refresh patch targets #inv-day-<key>: only the inner wrapper may
+	// carry that id, or the outer patch replaces the grid cell itself.
+	if got := strings.Count(html, `id="inv-day-deye"`); got != 1 {
+		t.Fatalf("id inv-day-deye aparece %d veces (esperado 1)", got)
+	}
+	if !strings.Contains(html, `id="inv-day-slot-deye"`) {
+		t.Fatal("falta el slot de rejilla inv-day-slot-deye")
+	}
+	if !strings.Contains(html, `href="/battery"`) {
+		t.Fatal("la batería debe enlazar a /battery")
+	}
+	if !strings.Contains(html, "14 × 450 W + 10 × 550 W") || !strings.Contains(html, "20 kWh") {
+		t.Fatal("faltan los datos de placas o capacidad de batería")
+	}
+	if !strings.Contains(html, "Total acumulado") || !strings.Contains(html, "desde la puesta en marcha") {
+		t.Fatal("el total debe explicar qué es")
+	}
+	if strings.Contains(html, "border-t border-app pt-4") {
+		t.Fatal("la línea divisoria del hero debe desaparecer")
+	}
+	if !strings.Contains(html, "sm:border-l sm:border-app") {
+		t.Fatal("los valores deben ir en una fila con separadores verticales")
+	}
+	if !strings.Contains(html, `title="Online"`) || !strings.Contains(html, `aria-label="Online"`) {
+		t.Fatal("el estado debe ser un punto con tooltip Online")
+	}
+	if strings.Contains(html, "rounded-full px-2.5 py-1 text-[11px] font-semibold") {
+		t.Fatal("el chip de estado no debe volver")
+	}
+
+	// Without a battery neither the capacity nor the battery link is painted.
+	s.Hero.HasBattery = false
+	var nb strings.Builder
+	if err := invSingle(view, s).Render(t.Context(), &nb); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(nb.String(), `href="/battery"`) || strings.Contains(nb.String(), "20 kWh") {
+		t.Fatal("un inversor sin batería no debe pintar la batería")
+	}
+}
+
+func TestInvYesterdayDelta(t *testing.T) {
+	now := time.Date(2026, 12, 31, 12, 0, 0, 0, time.Local)
+	hist := []db.DailyRow{{Date: "2026-12-30", InvertersKwh: jsonPtr(`{"deye":10}`)}}
+	up, good, text, ok := invYesterdayDelta("es", "deye", 12, hist, now)
+	if !ok || !up || !good || text != "20 % vs ayer" {
+		t.Fatalf("subida = %v/%v/%q/%v", up, good, text, ok)
+	}
+	up, good, text, ok = invYesterdayDelta("es", "deye", 8, hist, now)
+	if !ok || up || good || text != "20 % vs ayer" {
+		t.Fatalf("bajada = %v/%v/%q/%v", up, good, text, ok)
+	}
+	if _, _, _, ok := invYesterdayDelta("es", "deye", 3, nil, now); ok {
+		t.Fatal("sin fila de ayer no hay delta")
+	}
+	zero := []db.DailyRow{{Date: "2026-12-30", InvertersKwh: jsonPtr(`{"deye":0}`)}}
+	if _, _, _, ok := invYesterdayDelta("es", "deye", 3, zero, now); ok {
+		t.Fatal("ayer a cero no da porcentaje")
+	}
+}
+
 func TestInvDayKwhAndPeaks(t *testing.T) {
 	points := []solar.DayPoint{
 		{T: 0, Solis: 1, Fox: 0.5},
@@ -323,7 +407,7 @@ func TestBuildCompareChartNormalized(t *testing.T) {
 	m := BuildCompareChart("es", testSeries(), 720, []string{"solis", "fox"},
 		map[string]string{"solis": "Solis", "fox": "Fox"}, colors, kwps, true)
 	if m.YMax != 1 {
-		t.Fatalf("yMax normalizado = %d (esperado 1)", m.YMax)
+		t.Fatalf("yMax normalizado = %v (esperado 1)", m.YMax)
 	}
 	// Ticks decimales 0..1 (recharts toFixed(1)).
 	if len(m.TicksY) != 5 || m.TicksY[2].Label != "0.5" || m.TicksY[4].Label != "1.0" {

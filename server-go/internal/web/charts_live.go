@@ -62,8 +62,10 @@ func (u *UI) handleDayChartPatch(w http.ResponseWriter, r *http.Request) {
 	pal := newPalette()
 	m := u.buildDashboard(pal)
 	ik, in := chartInvKeys(m)
-	chart := BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in)
-	patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartSVGInner(chart)}})
+	chart, chartBattery := buildDashboardDayCharts(lang, "", m.Series.Points, untilMin(m), ik, in)
+	bars := buildDashboardBarsChart(lang, m.Series.Points, pal)
+	d := dashboardView{pageProps: pageProps{Lang: lang}, Chart: chart, ChartBattery: chartBattery, Bars: bars}
+	patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartBody(d)}})
 }
 
 // handleBatChartsPatch serves GET /ui/bat-charts: aguja de SOC y graficas del dia.
@@ -72,10 +74,17 @@ func (u *UI) handleBatChartsPatch(w http.ResponseWriter, r *http.Request) {
 	lang := u.userLang(userID)
 	pal := newPalette()
 	m := u.buildDashboard(pal)
+	now := time.Now()
+	day := flowDayParam(r.URL.Query().Get("day"), now)
+	if day.Before(startOfDay(now)) {
+		flow := batFlowWithBase(buildBatFlowChartForDay(lang, u.flowDayPoints(day), pal, day), "")
+		patchCharts(w, r, []chartPatch{{sel: "bat-flow", comp: batFlowBody(flow), outer: true}})
+		return
+	}
 	view := bateriaView{pageProps: pageProps{Lang: lang}, Palette: pal}
 	patchCharts(w, r, []chartPatch{
 		{sel: "soc-gauge", comp: socGaugeSVG(view, buildSocGauge(lang, liveSocPtr(m.Live), batteryCapacityKwh(m), pal)), outer: true},
-		{sel: "bat-power", comp: batPowerSVG(buildBatPowerChart(lang, m.Series.Points, pal)), outer: true},
+		{sel: "bat-flow", comp: batFlowBody(batFlowWithBase(buildBatFlowChartForDay(lang, m.Series.Points, pal, day), "")), outer: true},
 		{sel: "soc-day", comp: socDaySVG(buildSocDayChart(lang, m.Series.Points, untilMin(m), pal)), outer: true},
 	})
 }

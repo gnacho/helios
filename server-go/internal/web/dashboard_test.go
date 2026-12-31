@@ -211,6 +211,19 @@ func TestDecodeLivePayload(t *testing.T) {
 	}
 }
 
+func TestStreamSignalsDoNotResetChartUI(t *testing.T) {
+	u, _, _ := testUI(t)
+	init := dashboardSignals("es", dashboardModel{Palette: newPalette()})
+	chart, ok := init["chart"].(map[string]any)
+	if !ok || chart["mode"] != "line" || chart["bateria"] != false {
+		t.Fatalf("señales iniciales del gráfico = %+v", init["chart"])
+	}
+	stream := u.streamSignals("es", dashboardModel{Palette: newPalette()})
+	if _, ok := stream["chart"]; ok {
+		t.Fatal("el stream no debe reenviar chart.*: resetearía chips y modo curvas/barras")
+	}
+}
+
 func TestDashboardPageRenders(t *testing.T) {
 	_, r, _ := testUI(t)
 	cookie := loginSession(t, r)
@@ -235,10 +248,18 @@ func TestDashboardPageRenders(t *testing.T) {
 		// and an offline badge instead of figures and a green dot (#338).
 		"--:--",
 		"Sin conexión",
+		// Gráfica del día: conmutador curvas/barras y panel doble apilado.
+		`data-on:click="$chart.mode = 'bars'"`,
+		`data-class="{ 'is-hidden': $chart.mode !== 'bars' }"`,
+		"dash-chart-panel is-hidden",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("dashboard sin %q", want)
 		}
+	}
+	// Sin batería en la topología no se ofrece el chip de batería.
+	if strings.Contains(body, "$chart.bateria = !$chart.bateria") {
+		t.Fatal("sin batería no debe mostrarse la opción de la serie de batería")
 	}
 	// Without HA no live-figure binding may remain: the strip shows static
 	// dashes, not a counter that would chase a stream that does not exist.

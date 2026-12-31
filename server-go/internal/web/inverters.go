@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -347,6 +348,7 @@ func buildSingleView(lang, base string, pal Palette, m dashboardModel, metas []i
 			Panels:         meta.Panels,
 			HasBattery:     meta.HasBattery,
 			BatteryKwhText: formatNumber(lang, meta.BatteryKwh, 0),
+			BatteryHref:    base + "/battery",
 			TempC:          meta.TempC,
 			TempText:       fmtInt(lang, float64(meta.TempC)),
 			TempHot:        meta.TempC > 60,
@@ -365,14 +367,36 @@ func buildSingleView(lang, base string, pal Palette, m dashboardModel, metas []i
 	if meta.Kwp > 0 {
 		perf = dayKwh / meta.Kwp
 	}
+	today := invKpiView{Label: T(lang, "inversores.today"), ValueText: fmtEnergy(lang, dayKwh), Num: dayKwh, Dec: 1, Unit: "kWh", Accent: color}
+	if up, good, text, ok := invYesterdayDelta(lang, key, dayKwh, hist, time.Now()); ok {
+		today.HasDelta, today.DeltaUp, today.DeltaGood, today.DeltaText = true, up, good, text
+	}
 	v.Kpis = []invKpiView{
-		{Label: T(lang, "inversores.today"), ValueText: fmtEnergy(lang, dayKwh), Num: dayKwh, Dec: 1, Unit: "kWh", Accent: color,
-			HasDelta: true, DeltaText: T(lang, "inversores.vsYesterday")},
+		today,
 		{Label: T(lang, "inversores.thisMonth"), ValueText: formatNumber(lang, meta.MonthKwh, 0), Num: meta.MonthKwh, Dec: 0, Unit: "kWh", Accent: color},
-		{Label: T(lang, "inversores.total"), ValueText: formatNumber(lang, meta.TotalMwh, 2), Num: meta.TotalMwh, Dec: 2, Unit: "MWh", Accent: color},
+		{Label: T(lang, "inversores.total"), Sub: T(lang, "inversores.totalSub"), ValueText: formatNumber(lang, meta.TotalMwh, 2), Num: meta.TotalMwh, Dec: 2, Unit: "MWh", Accent: color},
 		{Label: T(lang, "inversores.performance"), ValueText: formatNumber(lang, perf, 2), Num: perf, Dec: 2, Unit: "kWh/kWp", Accent: color},
 	}
 	return v
+}
+
+// invYesterdayDelta compares today's production with yesterday's row for the
+// same inverter. Yesterday's missing row or a zero day gives no percentage:
+// there is nothing to compare against.
+func invYesterdayDelta(lang, key string, todayKwh float64, hist []db.DailyRow, now time.Time) (up, good bool, text string, ok bool) {
+	yesterday := now.AddDate(0, 0, -1).Format("2006-01-02")
+	for _, r := range hist {
+		if r.Date != yesterday {
+			continue
+		}
+		y := dailyInvKwh(r, key)
+		if y <= 0 {
+			return false, false, "", false
+		}
+		delta := (todayKwh - y) / y * 100
+		return delta >= 0, delta >= 0, fmtPct(lang, math.Abs(delta)) + " % " + T(lang, "inversores.vsYesterday"), true
+	}
+	return false, false, "", false
 }
 
 func totalShareOf(kwhs []float64, idx int) float64 {

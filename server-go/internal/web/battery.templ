@@ -12,16 +12,13 @@ templ BateriaPage(v bateriaView) {
 				<!-- Estado de la batería y origen de la energía en la misma tarjeta:
 				     mitad izquierda el SOC con sus datos, mitad derecha el reparto. -->
 				<section class="@container helios-card col-span-12 p-5 shadow-card dark:shadow-card-dark sm:p-6" aria-label={ T(v.Lang, "bateria.gaugeAria", map[string]string{"pct": v.Gauge.SocText}) }>
-					<!-- Aire homogéneo: cada zona va a su ancho real (los datos no se estiran,
-					     así que etiqueta y valor quedan juntos) y el sobrante se reparte a partes
-					     iguales antes del gauge, a los lados de la línea y al final. El container
-					     query evita el desbordamiento en tarjetas estrechas (se apila). -->
-					<div class="flex flex-col gap-6 @[1100px]:-mx-6 @[1100px]:flex-row @[1100px]:items-center @[1100px]:gap-0 @[1100px]:justify-evenly">
-						<!-- Una sola banda: el SOC, sus datos y el reparto a la misma altura. -->
-						<div class="flex shrink-0 flex-col items-center gap-3 @[1100px]:w-[242px]">
-							@socGaugeSVG(v, v.Gauge)
-							<span class={ "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold", v.Chip.Cls }>{ v.Chip.Text }</span>
-						</div>
+					<!-- Dos mitades 50/50: la línea vertical cae en el centro exacto de la
+					     tarjeta, alineada con el hueco entre las dos gráficas de abajo. -->
+					<div class="grid grid-cols-1 gap-6 @[1100px]:grid-cols-2 @[1100px]:gap-0">
+						<div class="flex min-w-0 flex-col items-center justify-center gap-6 @[1100px]:flex-row @[1100px]:pr-6">
+							<div class="flex shrink-0 flex-col items-center @[1100px]:w-[242px]">
+								@socGaugeSVG(v, v.Gauge)
+							</div>
 						<div class="grid min-w-0 grid-cols-1 gap-y-0.5 @[1100px]:mx-0 @[1100px]:w-auto @[1100px]:shrink-0">
 							for _, st := range v.Stats {
 								<div class="flex items-center gap-1.5 rounded-lg py-[7px] pl-1.5 hover:bg-surface-2">
@@ -30,12 +27,13 @@ templ BateriaPage(v bateriaView) {
 									<span class="ml-auto whitespace-nowrap text-[15px] font-semibold tabular-nums text-app">{ st.Value }</span>
 								</div>
 							}
+							<span class={ "mt-1.5 inline-flex w-fit items-center gap-1.5 justify-self-start rounded-full px-3.5 py-1 text-[13px] font-semibold", v.Chip.Cls }>{ v.Chip.Text }</span>
+							</div>
 						</div>
-						<!-- Divisor como elemento propio: justify-evenly le deja el mismo aire a
-						     cada lado, y de paso el mismo que en los extremos de la tarjeta. -->
-						<div class="hidden @[1100px]:block @[1100px]:w-px @[1100px]:shrink-0 @[1100px]:self-stretch" style="background-color: var(--line)"></div>
-						if len(v.Donut.Slices) > 0 {
-							<div class="flex min-w-0 flex-col items-center gap-4 sm:flex-row @[1100px]:w-[461px] @[1100px]:shrink-0">
+						<!-- Mitad derecha (reparto), centrada en su 50%; el borde izquierdo es la línea vertical. -->
+						<div class="flex min-w-0 items-center justify-center border-t border-app pt-6 @[1100px]:border-l @[1100px]:border-t-0 @[1100px]:pl-6 @[1100px]:pt-0">
+							if len(v.Donut.Slices) > 0 {
+								<div class="flex min-w-0 flex-col items-center gap-4 sm:flex-row @[1100px]:w-[461px] @[1100px]:shrink-0">
 									<div class="relative w-[233px] shrink-0" data-signals={ "{ donutTip: -1 }" }>
 										<svg viewBox="0 0 200 200" class="anim-pie mx-auto w-full" role="img" aria-label={ T(v.Lang, "historico.donutAria") }>
 											for i, sl := range v.Donut.Slices {
@@ -66,11 +64,12 @@ templ BateriaPage(v bateriaView) {
 									</ul>
 									</div>
 							</div>
-						}
+							}
+						</div>
 					</div>
 				</section>
 				<div class="col-span-12 lg:col-span-6">
-					@batPowerCard(v)
+					@batFlowCard(v)
 				</div>
 				<div class="col-span-12 lg:col-span-6">
 					@socDayCard(v)
@@ -156,54 +155,88 @@ templ socGaugeSVG(v bateriaView, g socGaugeModel) {
 	</div>
 }
 
-// batPowerCard ports BatteryPowerChart (divergent 15-min bars).
-templ batPowerCard(v bateriaView) {
-	<section class="helios-card h-full shadow-card dark:shadow-card-dark" aria-label={ T(v.Lang, "bateria.powerAria") }>
-		<div class="flex flex-wrap items-center gap-2 px-4 pb-1 pt-4 sm:px-5">
-			<div class="mr-auto">
-				<h2 class="text-[15px] font-semibold text-app">{ T(v.Lang, "bateria.powerTitle") }</h2>
-				<p class="text-xs text-faint">{ T(v.Lang, "bateria.powerSubtitle") }</p>
-			</div>
-			<span class="inline-flex items-center gap-1.5 text-xs text-muted">
-				<span class="h-2 w-2 rounded-full" style={ "background-color: " + v.Palette.Bateria }></span>
-				{ T(v.Lang, "bateria.charge") }
-			</span>
-			<span class="inline-flex items-center gap-1.5 text-xs text-muted">
-				<span class="h-2 w-2 rounded-full" style={ "background-color: " + v.Palette.Solar }></span>
-				{ T(v.Lang, "bateria.discharge") }
-			</span>
-		</div>
-		@batPowerSVG(v.Power)
+// batFlowCard replaces the old 15-min battery power chart with an hourly
+// stacked energy flow (Home Assistant Energy style).
+templ batFlowCard(v bateriaView) {
+	<section class="helios-card h-full shadow-card dark:shadow-card-dark" aria-label={ v.Flow.Aria }>
+		@batFlowBody(v.Flow)
 	</section>
 }
 
-templ batPowerSVG(m batPowerChartModel) {
-	<div id="bat-power" data-on-interval__duration.60s={ "@get('" + m.Base + "/ui/bat-charts')" } class="overflow-x-auto px-1 pb-2 lg:overflow-visible">
-		<svg viewBox="0 0 570 260" class="anim-bars h-auto w-full min-w-[320px]" role="img" aria-hidden="true">
-			for _, t := range m.TicksY[1:] {
-				<line x1={ r2(batSideL) } x2={ r2(m.PlotRightX) } y1={ r2(t.Y - 4) } y2={ r2(t.Y - 4) } stroke="var(--line)" stroke-opacity="0.6" stroke-dasharray="3 6"></line>
-			}
-			for i, t := range m.TicksX {
-				if i == len(m.TicksX)-1 {
-					<text x={ r2(batW) } y={ r2(t.Y) } text-anchor="end" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
-				} else {
+templ batFlowBody(m batFlowChartModel) {
+	<div id="bat-flow" data-on-interval__duration.60s={ "@get('" + m.RefreshURL + "')" }>
+		<div class="flex flex-wrap items-center gap-2 px-4 pb-1 pt-4 sm:px-5">
+			<div class="mr-auto">
+				<h2 class="text-[15px] font-semibold text-app">{ T(m.Lang, "bateria.flowTitle") }</h2>
+				<p class="text-xs text-faint">{ T(m.Lang, "bateria.flowSubtitle") }</p>
+			</div>
+			<div class="flex items-center gap-2">
+				if m.HasData {
+					<span class="inline-flex items-center rounded-full border border-app bg-surface-2 px-2.5 py-1 text-xs font-semibold tabular-nums text-app">
+						{ T(m.Lang, "bateria.flowTotal", map[string]string{"kwh": m.TotalText}) }
+					</span>
+				}
+				<div class="inline-flex items-center gap-0.5 rounded-full border border-app bg-surface p-0.5 text-[11px] font-medium text-muted">
+					if m.CanPrev {
+						<a href={ templ.URL(m.PrevHref) } data-on:click__prevent={ m.PrevClick } title={ T(m.Lang, "bateria.flowPrevDay") } aria-label={ T(m.Lang, "bateria.flowPrevDay") } class="flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-surface-2 hover:text-app">
+							@iconChevronLeft("h-3.5 w-3.5")
+						</a>
+					}
+					<span class="min-w-[44px] px-1 text-center tabular-nums text-app">{ m.DayLabel }</span>
+					if m.CanNext {
+						<a href={ templ.URL(m.NextHref) } data-on:click__prevent={ m.NextClick } title={ T(m.Lang, "bateria.flowNextDay") } aria-label={ T(m.Lang, "bateria.flowNextDay") } class="flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-surface-2 hover:text-app">
+							@iconChevronRight("h-3.5 w-3.5")
+						</a>
+					} else {
+						<span class="flex h-6 w-6 items-center justify-center text-faint opacity-40" title={ T(m.Lang, "bateria.flowNextDay") } aria-label={ T(m.Lang, "bateria.flowNextDay") } aria-disabled="true">
+							@iconChevronRight("h-3.5 w-3.5")
+						</span>
+					}
+				</div>
+			</div>
+		</div>
+		@batFlowChartBody(m)
+	</div>
+}
+
+// batFlowChartBody is the SVG + legend of the energy flow chart, shared by the
+// battery page and the dashboard's bars view.
+templ batFlowChartBody(m batFlowChartModel) {
+	if !m.HasData {
+		<p class="min-h-[291px] px-4 pb-4 pt-3 text-sm text-faint">{ m.EmptyText }</p>
+	} else {
+		<div class="overflow-x-auto px-1 pb-1 lg:overflow-visible">
+			<svg viewBox={ "0 0 " + r2s(m.W) + " " + r2s(m.H) } class="anim-bars h-auto w-full min-w-[320px]" role="img" aria-hidden="true">
+				for i, t := range m.TicksY {
+					if i > 0 {
+						<line x1={ r2(plotLeft) } x2={ r2(m.PlotRightX) } y1={ r2(t.Y - 4) } y2={ r2(t.Y - 4) } stroke="var(--line)" stroke-opacity="0.6" stroke-dasharray="3 6"></line>
+					}
+					<text x={ r2(t.X) } y={ r2(t.Y) } text-anchor="end" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
+				}
+				for _, t := range m.TicksX {
 					<text x={ r2(t.X) } y={ r2(t.Y) } text-anchor="middle" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
 				}
-			}
-			for _, t := range m.TicksY {
-				<text x={ r2(t.X) } y={ r2(t.Y) } text-anchor="end" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
-			}
-			<line x1={ r2(batSideL) } x2={ r2(m.PlotRightX) } y1={ r2(m.ZeroY) } y2={ r2(m.ZeroY) } stroke="var(--line)" stroke-width="1.5"></line>
-			for _, b := range m.Buckets {
-				if b.ChargeH > 0 {
-					<path class="bar-up" d={ topRoundedBarPath(b.X, b.ChargeY, b.W, b.ChargeH, 3) } fill={ m.ColorCharge }></path>
+				<line x1={ r2(plotLeft) } x2={ r2(m.PlotRightX) } y1={ r2(m.ZeroY) } y2={ r2(m.ZeroY) } stroke="var(--line)" stroke-width="1.5"></line>
+				for _, b := range m.Bars {
+					if b.RoundedTop {
+						<path class="bar-up" d={ topRoundedBarPath(b.X, b.Y, b.W, b.H, 3) } fill={ b.Color }></path>
+					} else if b.RoundedBottom {
+						<path class="bar-down" d={ bottomRoundedBarPath(b.X, b.Y, b.W, b.H, 3) } fill={ b.Color }></path>
+					} else {
+						<rect class="bar-up" x={ r2(b.X) } y={ r2(b.Y) } width={ r2(b.W) } height={ r2(b.H) } fill={ b.Color }></rect>
+					}
 				}
-				if b.DischargeH > 0 {
-					<path class="bar-down" d={ bottomRoundedBarPath(b.X, b.DischargeY, b.W, b.DischargeH, 3) } fill={ m.ColorDischarge }></path>
-				}
-			}
-					@chartHoverLayer(m.Hover)
-		</svg>
+				@chartHoverLayer(m.Hover)
+			</svg>
+		</div>
+	}
+	<div class="flex min-h-[32px] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 pb-4 pt-1 sm:px-5">
+		for _, l := range m.Legend {
+			<span class="inline-flex items-center gap-1.5 text-xs text-muted">
+				<span class="h-2 w-2 rounded-full" style={ "background-color: " + l.Color }></span>
+				{ l.Label }
+			</span>
+		}
 	</div>
 }
 
@@ -217,7 +250,7 @@ templ socDayCard(v bateriaView) {
 			</div>
 		</div>
 		@socDaySVG(v.Soc)
-		<div class="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-4 sm:px-5">
+		<div class="flex min-h-[32px] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 pb-4 pt-1 sm:px-5">
 			for _, e := range v.Soc.Events {
 				if e.Past {
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted">
@@ -236,8 +269,8 @@ templ socDayCard(v bateriaView) {
 }
 
 templ socDaySVG(m socDayChartModel) {
-	<div id="soc-day" class="overflow-x-auto px-1 pb-2 lg:overflow-visible">
-		<svg viewBox="0 0 570 280" class="anim-draw h-auto w-full min-w-[320px]" role="img" aria-hidden="true">
+	<div id="soc-day" class="overflow-x-auto px-1 pb-1 lg:overflow-visible">
+		<svg viewBox={ "0 0 " + r2s(m.W) + " " + r2s(m.H) } class="anim-draw h-auto w-full min-w-[320px]" role="img" aria-hidden="true">
 			<defs>
 				<linearGradient id="grad-soc-day" x1="0" y1="0" x2="0" y2="1">
 					<stop offset="0%" stop-color={ m.ColorBat } stop-opacity="0.25"></stop>

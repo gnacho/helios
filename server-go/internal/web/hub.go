@@ -157,7 +157,7 @@ func hubDaySeries(ctx context.Context, cards []hub.Card) map[string][]solar.DayP
 // series would be bound to a signal that does not exist. They are the defaults
 // of the panel: production and consumption on, inverters off (the board does
 // not draw them, so it does not declare them either).
-func hubBoardSignals() string { return `{"chart":{"total":true,"consumo":true}}` }
+func hubBoardSignals() string { return `{"chart":{"total":true,"consumo":true,"bateria":false}}` }
 
 // nowMinLocal is the minute of the day the "now" marker is drawn at. The board
 // has no live reading of its own to take it from, and an installation reporting
@@ -337,7 +337,7 @@ func (u *UI) handleHub(w http.ResponseWriter, r *http.Request) {
 			// start switched off anyway, so what is shown here is exactly
 			// its default reading.
 			if pts := days[c.Target.ID]; len(pts) > 0 {
-				card.Day = buildDayChartIn(geomHubCard, lang, pts, nowMinLocal(), nil, nil)
+				card.Day = buildDayChartIn(geomHubCard, lang, pts, nowMinLocal(), nil, nil, false)
 				card.Day.UID = "-" + c.Target.ID
 				card.HasDay = true
 			}

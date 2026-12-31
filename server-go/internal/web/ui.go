@@ -689,11 +689,15 @@ func buildDashboardView(lang string, p pageProps, pal Palette, m dashboardModel,
 	invKeys, invNames := chartInvKeys(m)
 	live := connectedLive(m.Live)
 	flow := buildFlow(lang, live)
+	chart, chartBattery := buildDashboardDayCharts(lang, p.SiteBase, m.Series.Points, untilMin(m), invKeys, invNames)
 	d := dashboardView{
 		pageProps:       p,
 		Signals:         string(signals),
 		Palette:         pal,
-		Chart:           dayChartWithBase(BuildDayChart(lang, m.Series.Points, untilMin(m), invKeys, invNames), p.SiteBase),
+		Chart:           chart,
+		ChartBattery:    chartBattery,
+		Bars:            buildDashboardBarsChart(lang, m.Series.Points, pal),
+		HasBattery:      batteryConfigured(m),
 		AtText:          "--:--",
 		GridKwText:      "—",
 		GridStatus:      "—",

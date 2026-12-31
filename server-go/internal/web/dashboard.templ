@@ -9,10 +9,15 @@ type dashboardView struct {
 	pageProps
 	Signals string
 	Palette Palette
-	Chart   DayChartModel
+	Chart        DayChartModel
+	ChartBattery DayChartModel
+	Bars         batFlowChartModel
 	Flow    flowModel
 	Arc     arcModel
 	Invs    []invCardModel
+	// HasBattery shows the battery chip on the day chart. The line itself is
+	// only drawn when the series has battery readings.
+	HasBattery bool
 
 	LiveConnected bool // false when HA is down: dashes and a neutral dot
 	AtText          string

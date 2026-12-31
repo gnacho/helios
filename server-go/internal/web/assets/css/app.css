@@ -832,6 +832,28 @@ html.reduce-motion .chg-photo {
   animation: none;
 }
 
+/* Conmutador curvas/barras del gráfico del día: ambas vistas viven apiladas
+   en la misma celda y el cambio es un fundido suave, sin saltos de alto. */
+.dash-chart-stack { display: grid; }
+.dash-chart-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  visibility: visible;
+  transition: opacity .35s cubic-bezier(.25, 1, .5, 1), transform .35s cubic-bezier(.25, 1, .5, 1), visibility 0s linear 0s;
+}
+.dash-chart-panel.is-hidden {
+  opacity: 0;
+  transform: translateY(10px) scale(.985);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .3s ease, transform .3s ease, visibility 0s linear .3s;
+}
+html.reduce-motion .dash-chart-panel { transition: none; }
+.chart-mode-tab { color: var(--text-muted); }
+.chart-mode-tab.is-active { background-color: var(--surface-2); color: var(--text); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06); }
+
 /* Hover de las gráficas: banda invisible por columna que revela el cursor y
    el bocadillo con los valores (equivalente al Tooltip de Recharts del React). */
 .cc-hit { fill: transparent; }

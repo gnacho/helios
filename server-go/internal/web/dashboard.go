@@ -268,13 +268,28 @@ func dashboardSignals(lang string, m dashboardModel) map[string]any {
 	}
 	signals["inv"] = inv
 
-	// Señales de visibilidad del chart (port de los chips de DayChart).
-	chart := map[string]any{"total": true, "consumo": true}
+	// Señales de visibilidad del chart (port de los chips de DayChart) y del
+	// conmutador curvas/barras.
+	chart := map[string]any{"total": true, "consumo": true, "bateria": false, "mode": "line"}
 	for _, in := range m.Invs {
-		chart[in.Key] = false // por defecto solo Total + Consumo
+		chart[in.Key] = false // por defecto solo Total + Consumo + Batería
 	}
 	signals["chart"] = chart
 	return signals
+}
+
+// batteryConfigured reports whether the topology has an enabled battery, so
+// the day chart offers its series chip even while the battery is idle.
+func batteryConfigured(m dashboardModel) bool {
+	if m.BatKwh > 0 {
+		return true
+	}
+	for _, in := range m.Invs {
+		if in.HasBattery {
+			return true
+		}
+	}
+	return false
 }
 
 // chartInvKeys replica el fallback de Dashboard.tsx: topología o solis/fox.
@@ -330,6 +345,9 @@ func nowPct(kwp, nowKw float64) float64 {
 // bindings).
 func (u *UI) streamSignals(lang string, m dashboardModel) map[string]any {
 	signals := dashboardSignals(lang, m)
+	// chart.* is client UI state (series chips and line/bars mode): it is
+	// seeded by the page's data-signals and must not be reset on every tick.
+	delete(signals, "chart")
 	if chg := u.chargerSignals(lang); chg != nil {
 		signals["chg"] = chg
 	}
@@ -385,8 +403,14 @@ func (u *UI) handleStream(w http.ResponseWriter, r *http.Request) {
 			if len(m.Series.Points) != lastBuckets {
 				lastBuckets = len(m.Series.Points)
 				ik, in := chartInvKeys(m)
-				chart := BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in)
-				if perr := gen.PatchElementTempl(dayChartSVGInner(chart), datastar.WithSelectorID("day-chart"), datastar.WithModeInner()); perr != nil {
+				chart, chartBattery := buildDashboardDayCharts(lang, "", m.Series.Points, untilMin(m), ik, in)
+				d := dashboardView{
+					pageProps:    pageProps{Lang: lang},
+					Chart:        chart,
+					ChartBattery: chartBattery,
+					Bars:         buildDashboardBarsChart(lang, m.Series.Points, newPalette()),
+				}
+				if perr := gen.PatchElementTempl(dayChartBody(d), datastar.WithSelectorID("day-chart"), datastar.WithModeInner()); perr != nil {
 					return
 				}
 			}

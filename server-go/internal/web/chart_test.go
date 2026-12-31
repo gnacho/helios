@@ -26,7 +26,7 @@ func TestBuildDayChartGeometry(t *testing.T) {
 
 	// yMax: max 3.483 + 0.3 → ceil 4 (suelo 1, el dominio se adapta al pico).
 	if m.YMax != 4 {
-		t.Fatalf("yMax = %d (esperado 4)", m.YMax)
+		t.Fatalf("yMax = %v (esperado 4)", m.YMax)
 	}
 	// Picos en los extremos del eje X (geometría propia de la gráfica).
 	g := geomDashboard
@@ -49,8 +49,8 @@ func TestBuildDayChartGeometry(t *testing.T) {
 		t.Fatalf("ticks X mal: %+v", m.TicksX)
 	}
 	// Ticks Y: 0..yMax.
-	if len(m.TicksY) != m.YMax+1 {
-		t.Fatalf("ticks Y = %d (esperado %d)", len(m.TicksY), m.YMax+1)
+	if len(m.TicksY) != 5 {
+		t.Fatalf("ticks Y = %d (esperado 5: 0..4)", len(m.TicksY))
 	}
 }
 
@@ -62,11 +62,11 @@ func TestDayChartAdaptiveDomain(t *testing.T) {
 		{T: 1425, Production: 0, Consumption: 0.9},
 	}
 	m := BuildDayChart("es", low, 720, nil, nil)
-	if m.YMax != 4 {
-		t.Fatalf("día flojo: yMax = %d (esperado 4)", m.YMax)
+	if m.YMax != 3 {
+		t.Fatalf("día flojo: yMax = %v (esperado 3)", m.YMax)
 	}
-	if len(m.TicksY) != 5 || m.TicksY[4].Label != "4" {
-		t.Fatalf("día flojo: ticks Y = %+v (esperado 0..4)", m.TicksY)
+	if len(m.TicksY) != 7 || m.TicksY[6].Label != "3" {
+		t.Fatalf("día flojo: ticks Y = %+v (esperado 0..3)", m.TicksY)
 	}
 
 	// Día alto (pico 6.4): el dominio sube y el paso pasa a 2 para no apiñar etiquetas.
@@ -75,22 +75,22 @@ func TestDayChartAdaptiveDomain(t *testing.T) {
 		{T: 720, Production: 6.4, Consumption: 1.1},
 	}
 	m = BuildDayChart("es", high, 720, nil, nil)
-	if m.YMax != 7 {
-		t.Fatalf("día alto: yMax = %d (esperado 7)", m.YMax)
+	if m.YMax != 8 {
+		t.Fatalf("día alto: yMax = %v (esperado 8)", m.YMax)
 	}
 	var labels []string
 	for _, tk := range m.TicksY {
 		labels = append(labels, tk.Label)
 	}
-	if strings.Join(labels, ",") != "0,2,4,6" {
-		t.Fatalf("día alto: ticks Y = %v (esperado 0,2,4,6)", labels)
+	if strings.Join(labels, ",") != "0,2,4,6,8" {
+		t.Fatalf("día alto: ticks Y = %v (esperado 0,2,4,6,8)", labels)
 	}
 
-	// Día casi plano: suelo de 1 para no colapsar el eje.
+	// Día casi plano: suelo de 0.5 para no colapsar el eje.
 	flat := []solar.DayPoint{{T: 0, Production: 0, Consumption: 0.2}, {T: 720, Production: 0.4, Consumption: 0.3}}
 	m = BuildDayChart("es", flat, 720, nil, nil)
-	if m.YMax != 1 {
-		t.Fatalf("día plano: yMax = %d (esperado 1)", m.YMax)
+	if m.YMax != 0.5 {
+		t.Fatalf("día plano: yMax = %v (esperado 0.5)", m.YMax)
 	}
 }
 
@@ -133,6 +133,46 @@ func TestDayChartPaths(t *testing.T) {
 	m2 := BuildDayChart("es", testSeries(), 600, []string{"rare"}, nil)
 	if m2.InvPaths[0].Var != "var(--c-solar)" {
 		t.Fatalf("var de inversor desconocido = %q", m2.InvPaths[0].Var)
+	}
+}
+
+func TestDayChartBatteryLineAndSignedAxis(t *testing.T) {
+	pts := []solar.DayPoint{
+		{T: 0, Production: 1, Consumption: 1, BatteryPower: 1.5},  // carga -> eje negativo
+		{T: 720, Production: 3, Consumption: 1, BatteryPower: -2}, // descarga -> positivo
+		{T: 1440, Production: 0, Consumption: 0.5, BatteryPower: 0},
+	}
+	m := BuildDayChart("es", pts, 720, nil, nil)
+	if m.YMin >= 0 || m.YMax < 2 {
+		t.Fatalf("eje con batería = [%v, %v] (esperado negativo y positivo)", m.YMin, m.YMax)
+	}
+	if m.BatteryLine == "" {
+		t.Fatal("falta la línea de batería")
+	}
+	if strings.Contains(m.BatteryLine, "NaN") {
+		t.Fatalf("línea de batería inválida: %q", m.BatteryLine)
+	}
+	// El tooltip incluye el estado de la batería cuando se mueve.
+	found := false
+	for _, c := range m.Hover {
+		for _, r := range c.Rows {
+			if r.Color == "var(--c-bateria)" {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("el tooltip no muestra la batería")
+	}
+	// Sin batería el eje sigue empezando en 0 y no reserva hueco negativo.
+	plain := BuildDayChartNoBattery("es", pts, 720, nil, nil)
+	if plain.YMin != 0 || plain.BatteryLine != "" {
+		t.Fatalf("sin batería: YMin=%v línea=%q", plain.YMin, plain.BatteryLine)
+	}
+	// La variante con batería sí incluye el eje negativo.
+	withBat := BuildDayChart("es", pts, 720, nil, nil)
+	if withBat.YMin >= 0 || withBat.BatteryLine == "" {
+		t.Fatalf("con batería: YMin=%v línea=%q", withBat.YMin, withBat.BatteryLine)
 	}
 }
 

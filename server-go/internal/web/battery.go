@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"time"
 
 	"helios-server/internal/auth"
 	"helios-server/internal/db"
@@ -215,152 +216,333 @@ func buildSocDayChart(lang string, points []solar.DayPoint, nowMin int, pal Pale
 	return m
 }
 
-// ── Battery power bars (BatteryPowerChart.tsx) ──────────────────────────
+// ── Hourly energy flow (Home Assistant Energy style) ────────────────────
 
-const (
-	batW         = 570.0 // geomBatPower.W (card is lg:col-span-6)
-	batH         = 260.0 // geomBatPower.H
-	batTop       = 10.0
-	batSideL     = 34.0
-	batSideR     = 12.0
-	batBottom    = 32.0
-	batYMax      = 2.6 // minimum domain (react [-2.6, 2.6]); grows with the data
-	batBucketMin = 15
-)
+var batFlowGeom = chartGeom{570, 300} // card is lg:col-span-6
 
-type batBucket struct {
-	X, W                   float64
-	ChargeY, ChargeH       float64
-	DischargeY, DischargeH float64
+type batFlowBar struct {
+	X, Y, W, H    float64
+	Color         string
+	RoundedTop    bool
+	RoundedBottom bool
 }
 
-type batPowerChartModel struct {
+type batFlowLegend struct {
+	Label string
+	Color string
+}
+
+type batFlowChartModel struct {
 	// Base is the navigation prefix of the fragment, as in DayChartModel.
-	Base           string
-	YMax           float64
-	Lang           string
-	Buckets        []batBucket
-	TicksX         []chartTick
-	TicksY         []chartTick
-	ZeroY          float64
-	PlotRightX     float64
-	ColorCharge    string
-	ColorDischarge string
-	Hover          []hoverCol
+	Base       string
+	Lang       string
+	Aria       string
+	EmptyText  string
+	HasData    bool
+	W, H       float64
+	PlotRightX float64
+	ZeroY      float64
+	Bars       []batFlowBar
+	TicksX     []chartTick
+	TicksY     []chartTick
+	Legend     []batFlowLegend
+	TotalText  string
+	Hover      []hoverCol
+	DayISO     string
+	DayLabel   string
+	PrevDay    string
+	NextDay    string
+	IsToday    bool
+	CanPrev    bool
+	CanNext    bool
+	RefreshURL string
+	PrevHref   string
+	NextHref   string
+	PrevClick  string
+	NextClick  string
 }
 
-func batY(v, yMax float64) float64 {
-	plotH := batH - batTop - batBottom
-	return batTop + (1-(v+yMax)/(2*yMax))*plotH
-}
-
-// buildBatPowerChart ports the divergent 15-min bar chart: charge (battery
-// color) up, discharge (solar color) down, axis centered on 0.
-// batPowerWithBase is how the repainted battery curve keeps asking the
-// installation it belongs to instead of the hub, which has no curve.
-func batPowerWithBase(m batPowerChartModel, base string) batPowerChartModel {
+// batFlowWithBase keeps the repainted battery chart asking the installation
+// it belongs to instead of the hub, which has no curve. The day navigation
+// links and the 60 s refresh keep the selected day too.
+func batFlowWithBase(m batFlowChartModel, base string) batFlowChartModel {
 	m.Base = base
+	m.RefreshURL = base + "/ui/bat-charts"
+	if !m.IsToday && m.DayISO != "" {
+		m.RefreshURL += "?day=" + m.DayISO
+	}
+	if m.PrevDay != "" {
+		m.CanPrev = true
+		m.PrevHref = base + "/battery?day=" + m.PrevDay
+		m.PrevClick = "@get('" + base + "/ui/bat-charts?day=" + m.PrevDay + "')"
+	}
+	if m.CanNext && m.NextDay != "" {
+		m.NextHref = base + "/battery?day=" + m.NextDay
+		m.NextClick = "@get('" + base + "/ui/bat-charts?day=" + m.NextDay + "')"
+	}
 	return m
 }
 
-func buildBatPowerChart(lang string, points []solar.DayPoint, pal Palette) batPowerChartModel {
-	// Domain grows with the data: a 2.7 kW spike must not overrun the axis
-	// labels (react uses a fixed [-2.6, 2.6] and clips).
-	maxAbs := 0.0
+// flowDayParam reads ?day=YYYY-MM-DD. Missing, malformed or future dates fall
+// back to today.
+func flowDayParam(s string, now time.Time) time.Time {
+	today := startOfDay(now)
+	if s == "" {
+		return today
+	}
+	t, ok := parseDayDate(s)
+	if !ok || t.After(today) {
+		return today
+	}
+	return startOfDay(t)
+}
+
+// flowDayPoints loads the day series of a past day for the energy flow chart.
+// Today's points still come from the dashboard model.
+func (u *UI) flowDayPoints(day time.Time) []solar.DayPoint {
+	if !day.Before(startOfDay(time.Now())) || u.Solar == nil || u.HA == nil {
+		return nil
+	}
+	s, err := u.Solar.GetDaySeries(u.HA, day.Format("2006-01-02"))
+	if err != nil {
+		return nil
+	}
+	return s.Points
+}
+
+func batFlowY(v, posMax, negMax, height float64) float64 {
+	plotH := height - plotTop - plotBottomPad
+	return plotTop + (posMax-v)/(posMax+negMax)*plotH
+}
+
+// buildBatFlowChart aggregates the day series into 24 hourly kWh buckets and
+// stacks them above/below zero: sources (grid import, solar, battery
+// discharge) up, sinks (battery charge, grid export) down. The vertical scale
+// is elastic: it grows with the data on each side of zero instead of using a
+// fixed [-2, 2] domain.
+func buildBatFlowChart(lang string, points []solar.DayPoint, pal Palette) batFlowChartModel {
+	return buildBatFlowChartForDay(lang, points, pal, time.Now())
+}
+
+func buildBatFlowChartForDay(lang string, points []solar.DayPoint, pal Palette, day time.Time) batFlowChartModel {
+	return buildBatFlowChartIn(batFlowGeom, lang, points, pal, day)
+}
+
+// buildDashboardBarsChart is the dashboard's bars view: the same hourly
+// stacked energy flow as the battery page, sized like the dashboard day chart.
+func buildDashboardBarsChart(lang string, points []solar.DayPoint, pal Palette) batFlowChartModel {
+	return buildBatFlowChartIn(geomDashboardBars, lang, points, pal, time.Now())
+}
+
+func buildBatFlowChartIn(g chartGeom, lang string, points []solar.DayPoint, pal Palette, day time.Time) batFlowChartModel {
+	// Colors follow the Home Assistant energy graph: blue import, amber
+	// solar, purple export, pink charge, teal discharge. They all come from
+	// the theme palette so light/dark stay coherent.
+	cSolar := pal.Solar
+	cImport := pal.Consumo
+	cExport := pal.Fox
+	cCharge := pal.RedCompra
+	cDischarge := pal.RedVertido
+
+	today := startOfDay(time.Now())
+	day = startOfDay(day)
+	if day.After(today) {
+		day = today
+	}
+	plotL, plotR := plotLeft, g.W-plotRight
+	plotT, plotB := plotTop, g.H-plotBottomPad
+	m := batFlowChartModel{
+		Lang:       lang,
+		W:          g.W,
+		H:          g.H,
+		PlotRightX: plotR,
+		Aria:       T(lang, "bateria.flowAria"),
+		EmptyText:  T(lang, "bateria.flowNoData"),
+		DayISO:     day.Format("2006-01-02"),
+		DayLabel:   fmtDayMonth(lang, day),
+		PrevDay:    day.AddDate(0, 0, -1).Format("2006-01-02"),
+		IsToday:    !day.Before(today),
+		CanNext:    day.Before(today),
+		Legend: []batFlowLegend{
+			{Label: T(lang, "bateria.flowCharge"), Color: cCharge},
+			{Label: T(lang, "bateria.flowExport"), Color: cExport},
+			{Label: T(lang, "bateria.flowSolar"), Color: cSolar},
+			{Label: T(lang, "bateria.flowDischarge"), Color: cDischarge},
+			{Label: T(lang, "bateria.flowImport"), Color: cImport},
+		},
+	}
+	if m.CanNext {
+		m.NextDay = day.AddDate(0, 0, 1).Format("2006-01-02")
+	}
+
+	var sol, imp, exp, chg, dis [24]float64
+	dtH := float64(stepMin) / 60
 	for _, p := range points {
-		if a := abs(p.BatteryPower); a > maxAbs {
-			maxAbs = a
+		h := p.T / 60
+		if h < 0 || h > 23 {
+			continue
 		}
-	}
-	yMax := math.Max(batYMax, math.Ceil(maxAbs*10)/10)
-	m := batPowerChartModel{
-		YMax:           yMax,
-		Lang:           lang,
-		ColorCharge:    pal.Bateria,
-		ColorDischarge: pal.Solar,
-		ZeroY:          batY(0, yMax),
-		PlotRightX:     batW - batSideR,
-	}
-	for _, t := range []int{0, 240, 480, 720, 960, 1200, 1440} {
-		m.TicksX = append(m.TicksX, chartTick{X: batX(float64(t)), Y: batH - 8, Label: fmtTime(t)})
-	}
-	// Fixed ticks like the React YAxis (they stay inside the grown domain).
-	for _, v := range []int{-2, -1, 0, 1, 2} {
-		m.TicksY = append(m.TicksY, chartTick{X: batSideL - 6, Y: batY(float64(v), yMax) + 4, Label: fmt.Sprintf("%d", v)})
-	}
-
-	plotW := batW - batSideL - batSideR
-	nBuckets := 24 * 60 / batBucketMin
-	slot := plotW / float64(nBuckets)
-
-	// Tooltip: the React chart showed "Cargando/Descargando X kW" per bucket.
-	// Every bar is hoverable, including the empty ones (the bars cover the day).
-	samples := make([]hoverSample, 0, nBuckets)
-	for b := 0; b < nBuckets; b++ {
-		start := b * batBucketMin
-		end := start + batBucketMin
-		var sum float64
-		var n int
-		for _, p := range points {
-			if p.T >= start && p.T < end {
-				sum += p.BatteryPower
-				n++
+		if p.Production > 0 {
+			sol[h] += p.Production * dtH
+		}
+		if p.Grid != nil {
+			if *p.Grid > 0 {
+				imp[h] += *p.Grid * dtH
+			} else {
+				exp[h] += -*p.Grid * dtH
 			}
 		}
-		value := 0.0
-		if n > 0 {
-			value = sum / float64(n)
+		if p.BatteryPower > 0 {
+			chg[h] += p.BatteryPower * dtH
+		} else {
+			dis[h] += -p.BatteryPower * dtH
 		}
-		label := T(lang, "common.charging")
-		if value < -0.005 {
-			label = T(lang, "common.discharging")
+	}
+
+	maxPos, maxNeg := 0.0, 0.0
+	totPos := 0.0
+	for h := 0; h < 24; h++ {
+		pos := imp[h] + sol[h] + dis[h]
+		neg := chg[h] + exp[h]
+		if pos > maxPos {
+			maxPos = pos
 		}
+		if neg > maxNeg {
+			maxNeg = neg
+		}
+		totPos += pos
+	}
+	m.TotalText = fmtEnergy(lang, totPos)
+	m.HasData = maxPos > 0.0005 || maxNeg > 0.0005
+	if !m.HasData {
+		return batFlowWithBase(m, "")
+	}
+
+	posMax, negMax, step, dec := batFlowScale(maxPos, maxNeg)
+	m.ZeroY = batFlowY(0, posMax, negMax, g.H)
+	for v := -negMax; v <= posMax+step/2; v += step {
+		y := batFlowY(v, posMax, negMax, g.H)
+		label := formatNumber(lang, v, dec)
+		if math.Abs(v) < step/2 {
+			label = "0"
+		}
+		m.TicksY = append(m.TicksY, chartTick{X: plotL - 6, Y: y + 4, Label: label})
+	}
+
+	slot := (plotR - plotL) / 24
+	for h := 0; h < 24; h += 4 {
+		// x of the hour centre; the label is the start of the hour, like the
+		// reference HAOS card.
+		x := plotL + (float64(h)+0.5)*slot
+		m.TicksX = append(m.TicksX, chartTick{X: x, Y: g.H - 6, Label: fmtTime(h * 60)})
+	}
+
+	barW := slot * 0.72
+	plotH := plotB - plotT
+	scale := plotH / (posMax + negMax)
+	for h := 0; h < 24; h++ {
+		x := plotL + float64(h)*slot + (slot-barW)/2
+
+		// Positive stack: import at the bottom, then solar, then discharge.
+		cur := m.ZeroY
+		var posBars []batFlowBar
+		for _, seg := range []struct {
+			v     float64
+			color string
+		}{{imp[h], cImport}, {sol[h], cSolar}, {dis[h], cDischarge}} {
+			if seg.v <= 0.0005 {
+				continue
+			}
+			hpx := seg.v * scale
+			posBars = append(posBars, batFlowBar{X: x, Y: cur - hpx, W: barW, H: hpx, Color: seg.color})
+			cur -= hpx
+		}
+		if len(posBars) > 0 {
+			posBars[len(posBars)-1].RoundedTop = true
+			m.Bars = append(m.Bars, posBars...)
+		}
+
+		// Negative stack: battery charge next to zero, then grid export.
+		cur = m.ZeroY
+		var negBars []batFlowBar
+		for _, seg := range []struct {
+			v     float64
+			color string
+		}{{chg[h], cCharge}, {exp[h], cExport}} {
+			if seg.v <= 0.0005 {
+				continue
+			}
+			hpx := seg.v * scale
+			negBars = append(negBars, batFlowBar{X: x, Y: cur, W: barW, H: hpx, Color: seg.color})
+			cur += hpx
+		}
+		if len(negBars) > 0 {
+			negBars[len(negBars)-1].RoundedBottom = true
+			m.Bars = append(m.Bars, negBars...)
+		}
+	}
+
+	samples := make([]hoverSample, 0, 24)
+	for h := 0; h < 24; h++ {
 		samples = append(samples, hoverSample{
-			X:     batX(float64(start)),
+			X:     plotL + (float64(h)+0.5)*slot,
 			W:     slot,
-			Title: fmtTime(start),
-			Rows:  []hoverRow{{Color: pal.Bateria, Label: label, Value: fmtKwVal(lang, abs(value)) + " kW"}},
+			Title: fmtTime(h * 60),
+			Rows: []hoverRow{
+				{Color: cSolar, Label: T(lang, "bateria.flowSolar"), Value: fmtEnergy(lang, sol[h]) + " kWh"},
+				{Color: cImport, Label: T(lang, "bateria.flowImport"), Value: fmtEnergy(lang, imp[h]) + " kWh"},
+				{Color: cExport, Label: T(lang, "bateria.flowExport"), Value: fmtEnergy(lang, exp[h]) + " kWh"},
+				{Color: cCharge, Label: T(lang, "bateria.flowCharge"), Value: fmtEnergy(lang, chg[h]) + " kWh"},
+				{Color: cDischarge, Label: T(lang, "bateria.flowDischarge"), Value: fmtEnergy(lang, dis[h]) + " kWh"},
+			},
 		})
 	}
-	m.Hover = buildHoverCols(samples, hoverBox{Left: batSideL, Right: batW - batSideR, Top: batTop, Bottom: batH - batBottom})
-	barW := slot * 0.7
-	for b := 0; b < nBuckets; b++ {
-		start := b * batBucketMin
-		end := start + batBucketMin
-		var sum float64
-		var n int
-		for _, p := range points {
-			if p.T >= start && p.T < end {
-				sum += p.BatteryPower
-				n++
-			}
-		}
-		avg := 0.0
-		if n > 0 {
-			avg = sum / float64(n)
-		}
-		bucket := batBucket{X: batSideL + float64(b)*slot + (slot-barW)/2, W: barW}
-		switch {
-		case avg > 0.005:
-			bucket.ChargeY = batY(avg, yMax)
-			bucket.ChargeH = batY(0, yMax) - batY(avg, yMax)
-		case avg < -0.005:
-			bucket.DischargeY = batY(0, yMax)
-			bucket.DischargeH = batY(avg, yMax) - batY(0, yMax)
-		}
-		m.Buckets = append(m.Buckets, bucket)
-	}
-	return m
+	m.Hover = buildHoverCols(samples, hoverBox{Left: plotL, Right: plotR, Top: plotT, Bottom: plotB})
+	return batFlowWithBase(m, "")
 }
 
-func batX(t float64) float64 {
-	return batSideL + t/1440*(batW-batSideL-batSideR)
+// batFlowScale picks a round kWh step that keeps at most five intervals on
+// the bigger side of zero, then sizes each side independently so a day with
+// more import than export does not waste half the plot.
+func batFlowScale(maxPos, maxNeg float64) (posMax, negMax, step float64, dec int) {
+	peak := math.Max(maxPos, maxNeg)
+	if peak <= 0 {
+		return 1, 0, 1, 0
+	}
+	step = 0
+	for _, s := range []float64{0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000} {
+		if peak/s <= 5 {
+			step = s
+			break
+		}
+	}
+	if step == 0 {
+		step = math.Pow(10, math.Floor(math.Log10(peak)))
+	}
+	pt := int(math.Ceil(maxPos/step - 1e-9))
+	if maxPos > 0 && pt < 1 {
+		pt = 1
+	}
+	nt := int(math.Ceil(maxNeg/step - 1e-9))
+	if maxNeg > 0 && nt < 1 {
+		nt = 1
+	}
+	posMax = float64(pt) * step
+	negMax = float64(nt) * step
+	dec = 0
+	if step < 1 {
+		dec = 1
+		if step < 0.1 {
+			dec = 2
+		}
+	}
+	return posMax, negMax, step, dec
 }
 
 // ── Week balance (Esta semana) ──────────────────────────────────────────
 
 const (
-	weekW      = 767.0 // card is lg:col-span-8
+	weekW      = 767.0 // card is lg:col-span-8 (original layout)
 	weekH      = 240.0
 	weekTop    = 10.0
 	weekSideL  = 30.0
@@ -472,7 +654,7 @@ type bateriaView struct {
 	Gauge   socGaugeModel
 	Chip    bateriaChip
 	Stats   []batStat
-	Power   batPowerChartModel
+	Flow    batFlowChartModel
 	Soc     socDayChartModel
 	Week    weekBalanceModel
 	WeekAvg int
@@ -495,6 +677,11 @@ func (u *UI) handleBateria(w http.ResponseWriter, r *http.Request) {
 	}
 	hist := u.dailyHistory()
 	v := buildBateriaView(lang, p, pal, m, hist)
+	now := time.Now()
+	day := flowDayParam(r.URL.Query().Get("day"), now)
+	if day.Before(startOfDay(now)) {
+		v.Flow = batFlowWithBase(buildBatFlowChartForDay(lang, u.flowDayPoints(day), pal, day), p.SiteBase)
+	}
 	_ = BateriaPage(v).Render(r.Context(), w)
 }
 
@@ -530,7 +717,7 @@ func buildBateriaView(lang string, p pageProps, pal Palette, m dashboardModel, h
 		Signals:   string(sigJSON),
 		Palette:   pal,
 		Gauge:     buildSocGauge(lang, liveSocPtr(m.Live), batteryCapacityKwh(m), pal),
-		Power:     batPowerWithBase(buildBatPowerChart(lang, m.Series.Points, pal), p.SiteBase),
+		Flow:      batFlowWithBase(buildBatFlowChartForDay(lang, m.Series.Points, pal, time.Now()), p.SiteBase),
 		Soc:       buildSocDayChart(lang, m.Series.Points, untilMin(m), pal),
 		Week:      buildWeekBalance(lang, week, pal),
 		Stats:     buildBatStats(lang, m),
