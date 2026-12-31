@@ -99,7 +99,7 @@ templ head(p pageProps) {
 // server-side from the helios_theme cookie (no flash of wrong theme).
 templ Layout(p pageProps) {
 	<!DOCTYPE html>
-	<html lang={ p.Lang } class={ templ.KV("dark", p.Theme == "dark"), templ.KV("light", p.Theme == "light"), templ.KV("reduce-motion", p.ReduceMotion) } style={ rootStyle(p) }>
+	<html lang={ p.Lang } data-nav-dir={ p.NavDir } class={ templ.KV("dark", p.Theme == "dark"), templ.KV("light", p.Theme == "light"), templ.KV("reduce-motion", p.ReduceMotion) } style={ rootStyle(p) }>
 		@head(p)
 		<body data-hub={ hubAttr(p) } data-signals={ shellSignals(p) } class="flex min-h-dvh flex-col bg-app font-sans text-app antialiased">
 			{ children... }

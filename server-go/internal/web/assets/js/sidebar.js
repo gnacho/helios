@@ -36,6 +36,59 @@
       setTimeout(function () { window.location.href = url; }, 150);
     }, true);
   }
+  // Direccion del deslizamiento lateral movil (#93, #450): las reglas CSS
+  // html[data-nav-dir='forward'|'back'] siguen en la hoja, pero los parches
+  // Datastar van sin Referer. Se marca la direccion en el click comparando el
+  // indice de la pagina actual y la destino en el orden del menu visible.
+  function menuHrefs() {
+    var out = [];
+    var nodes = document.querySelectorAll("#nav-bottom a[href], #nav-primary nav a[href], #nav-rail nav a[href]");
+    for (var i = 0; i < nodes.length; i++) {
+      var h = nodes[i].getAttribute("href");
+      if (h && h.charAt(0) === "/" && out.indexOf(h) === -1) {
+        out.push(h);
+      }
+    }
+    return out;
+  }
+  function menuIndex(path, list) {
+    var clean = path.split("?")[0].split("#")[0];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] === clean) {
+        return i;
+      }
+    }
+    for (var j = 0; j < list.length; j++) {
+      var p = list[j];
+      if (p !== "/" && clean.indexOf(p + "/") === 0) {
+        return j;
+      }
+    }
+    return -1;
+  }
+  document.addEventListener("click", function (ev) {
+    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+      return;
+    }
+    var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+    if (!a || a.target === "_blank") {
+      return;
+    }
+    var list = menuHrefs();
+    if (!list.length) {
+      return;
+    }
+    var from = menuIndex(location.pathname, list);
+    var to = menuIndex(a.getAttribute("href") || "", list);
+    if (to === -1 || to === from) {
+      document.documentElement.removeAttribute("data-nav-dir");
+    } else if (from === -1 || to > from) {
+      document.documentElement.dataset.navDir = "forward";
+    } else {
+      document.documentElement.dataset.navDir = "back";
+    }
+  }, true);
+
   var root = document.documentElement;
   var key = "helios-sb-w:" + (root.lang || "") + ":" +
     (location.pathname.indexOf("/hub") === 0 ? "hub" : "site");
