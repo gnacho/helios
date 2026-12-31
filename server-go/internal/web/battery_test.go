@@ -113,6 +113,9 @@ func TestBuildBatFlowChart(t *testing.T) {
 	if len(m.Legend) != 5 || len(m.Hover) != 24 || len(m.TicksX) != 6 {
 		t.Fatalf("legend/hover/ticksX = %d/%d/%d", len(m.Legend), len(m.Hover), len(m.TicksX))
 	}
+	if m.Legend[3].Label != "Descarga batería" || m.Legend[3].Color != pal.Bateria {
+		t.Fatalf("descarga debe ser verde de batería: %+v", m.Legend[3])
+	}
 	// Los extremos de arriba y abajo llevan esquina redondeada.
 	top, bottom := false, false
 	for _, b := range m.Bars {
