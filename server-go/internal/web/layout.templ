@@ -13,6 +13,20 @@ templ head(p pageProps) {
 	<meta charset="utf-8"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1"/>
 	<title>{ p.DocTitle() }</title>
+	<script>
+		// Direccion del deslizamiento movil que dejo el documento anterior al
+		// cruzar entre el tablero del hub y una instalacion (no hay Referer:
+		// el hub manda Referrer-Policy: no-referrer). Se limpia al leerla.
+		(function () {
+			try {
+				var d = sessionStorage.getItem("helios-nav-dir");
+				if (d === "forward" || d === "back") {
+					document.documentElement.dataset.navDir = d;
+					sessionStorage.removeItem("helios-nav-dir");
+				}
+			} catch (e) { /* modo privado */ }
+		})();
+	</script>
 	if p.HubOnly {
 		// El hub mezcla paginas a ancho completo (tablero) con paginas con
 		// sidebar (instalaciones): la recarga que cruza ese marco se anima
