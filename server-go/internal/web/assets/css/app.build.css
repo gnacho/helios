@@ -631,11 +631,17 @@
   .min-h-\[26px\] {
     min-height: 26px;
   }
+  .min-h-\[32px\] {
+    min-height: 32px;
+  }
   .min-h-\[108px\] {
     min-height: 108px;
   }
   .min-h-\[200px\] {
     min-height: 200px;
+  }
+  .min-h-\[291px\] {
+    min-height: 291px;
   }
   .min-h-dvh {
     min-height: 100dvh;
@@ -834,6 +840,9 @@
   }
   .min-w-10 {
     min-width: calc(var(--spacing) * 10);
+  }
+  .min-w-\[44px\] {
+    min-width: 44px;
   }
   .min-w-\[64px\] {
     min-width: 64px;
@@ -1050,6 +1059,9 @@
   }
   .self-start {
     align-self: flex-start;
+  }
+  .justify-self-start {
+    justify-self: flex-start;
   }
   .truncate {
     overflow: hidden;

@@ -160,7 +160,7 @@
     "dischargeStart": "Inicio descarga {{time}}",
     "socProjection": "SOC (previsión)",
     "reserve": "Reserva",
-    "flowTitle": "Balance energético · hoy",
+    "flowTitle": "Balance energético",
     "flowSubtitle": "De dónde viene y a dónde va la energía · kWh por hora",
     "flowAria": "Energía por hora: solar, red importada, red exportada, carga y descarga de la batería",
     "flowSolar": "Solar",
@@ -169,7 +169,7 @@
     "flowCharge": "Carga batería",
     "flowDischarge": "Descarga batería",
     "flowTotal": "Total {{kwh}} kWh",
-    "flowNoData": "Sin datos de energía para hoy.",
+    "flowNoData": "Sin datos de energía para este día.",
     "weekTitle": "Esta semana",
     "weekSubtitle": "Carga y descarga por día",
     "weekAria": "Balance semanal de la batería",
@@ -187,7 +187,9 @@
     "gaugeAriaNoData": "Carga de la batería: sin lectura",
     "reservePct": "Reserva {{pct}} %",
     "ofTotalKwh": "{{kwh}} de {{total}} kWh",
-    "ofTotalKwhNoData": "de {{total}} kWh · sin lectura"
+    "ofTotalKwhNoData": "de {{total}} kWh · sin lectura",
+    "flowPrevDay": "Día anterior",
+    "flowNextDay": "Día siguiente"
   },
   "cargador": {
     "connected": "Enchufado",

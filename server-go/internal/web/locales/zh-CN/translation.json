@@ -160,7 +160,7 @@
     "dischargeStart": "开始放电 {{time}}",
     "socProjection": "SOC（预测）",
     "reserve": "保留",
-    "flowTitle": "能量平衡 · 今天",
+    "flowTitle": "能量平衡",
     "flowSubtitle": "能量来源与去向 · 每小时 kWh",
     "flowAria": "每小时能量：太阳能、电网输入、电网输出、电池充电和放电",
     "flowSolar": "太阳能",
@@ -169,7 +169,7 @@
     "flowCharge": "电池充电",
     "flowDischarge": "电池放电",
     "flowTotal": "总计 {{kwh}} kWh",
-    "flowNoData": "今日暂无能量数据。",
+    "flowNoData": "当天暂无能量数据。",
     "weekTitle": "本周",
     "weekSubtitle": "每日充放电量",
     "weekAria": "电池每周平衡",
@@ -187,7 +187,9 @@
     "gaugeAriaNoData": "电池电量：无读数",
     "reservePct": "保留 {{pct}} %",
     "ofTotalKwh": "{{kwh}} / {{total}} kWh",
-    "ofTotalKwhNoData": "共 {{total}} kWh · 无读数"
+    "ofTotalKwhNoData": "共 {{total}} kWh · 无读数",
+    "flowPrevDay": "前一天",
+    "flowNextDay": "后一天"
   },
   "cargador": {
     "connected": "已插枪",

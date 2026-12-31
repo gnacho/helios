@@ -450,12 +450,28 @@ func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
 		u.renderHubSiteError(w, r, lang, t, err)
 		return
 	}
+	now := time.Now()
+	day := flowDayParam(r.URL.Query().Get("day"), now)
+	dayPast := day.Before(startOfDay(now))
+	flowPoints := m.Series.Points
+	if dayPast {
+		if s, derr := hub.NewSiteClient(t.URL, t.Token).Day(r.Context(), day.Format("2006-01-02")); derr == nil {
+			flowPoints = s.Points
+		} else {
+			flowPoints = nil
+		}
+	}
+	base := "/hub/" + siteKey(t)
 	if sub == "/ui/bat-charts" {
-		base := "/hub/" + siteKey(t)
+		flow := batFlowBody(batFlowWithBase(buildBatFlowChartForDay(lang, flowPoints, pal, day), base))
+		if dayPast {
+			patchCharts(w, r, []chartPatch{{sel: "bat-flow", comp: flow, outer: true}})
+			return
+		}
 		view := bateriaView{pageProps: pageProps{Lang: lang}, Palette: pal}
 		patchCharts(w, r, []chartPatch{
 			{sel: "soc-gauge", comp: socGaugeSVG(view, buildSocGauge(lang, liveSocPtr(m.Live), batteryCapacityKwh(m), pal)), outer: true},
-			{sel: "bat-flow", comp: batFlowBody(batFlowWithBase(buildBatFlowChart(lang, m.Series.Points, pal), base)), outer: true},
+			{sel: "bat-flow", comp: flow, outer: true},
 			{sel: "soc-day", comp: socDaySVG(buildSocDayChart(lang, m.Series.Points, untilMin(m), pal)), outer: true},
 		})
 		return
@@ -468,6 +484,9 @@ func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
 	p := u.siteProps(r, userID, t, "/battery")
 	p.Title = T(lang, "nav.bateria") + " · " + t.Name
 	v := buildBateriaView(lang, p, pal, m, hist)
+	if dayPast {
+		v.Flow = batFlowWithBase(buildBatFlowChartForDay(lang, flowPoints, pal, day), base)
+	}
 	_ = BateriaPage(v).Render(r.Context(), w)
 }
 

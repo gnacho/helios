@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"time"
 
 	"helios-server/internal/auth"
 	"helios-server/internal/db"
@@ -220,10 +221,10 @@ func buildSocDayChart(lang string, points []solar.DayPoint, nowMin int, pal Pale
 const (
 	batFlowW      = 570.0 // card is lg:col-span-6
 	batFlowH      = 300.0
-	batFlowTop    = 14.0
-	batFlowSideL  = 40.0
-	batFlowSideR  = 12.0
-	batFlowBottom = 26.0
+	batFlowTop    = plotTop
+	batFlowSideL  = plotLeft
+	batFlowSideR  = plotRight
+	batFlowBottom = plotBottomPad
 )
 
 type batFlowBar struct {
@@ -240,26 +241,79 @@ type batFlowLegend struct {
 
 type batFlowChartModel struct {
 	// Base is the navigation prefix of the fragment, as in DayChartModel.
-	Base      string
-	Lang      string
-	Aria      string
-	EmptyText string
-	HasData   bool
-	W, H      float64
-	ZeroY     float64
-	Bars      []batFlowBar
-	TicksX    []chartTick
-	TicksY    []chartTick
-	Legend    []batFlowLegend
-	TotalText string
-	Hover     []hoverCol
+	Base       string
+	Lang       string
+	Aria       string
+	EmptyText  string
+	HasData    bool
+	W, H       float64
+	ZeroY      float64
+	Bars       []batFlowBar
+	TicksX     []chartTick
+	TicksY     []chartTick
+	Legend     []batFlowLegend
+	TotalText  string
+	Hover      []hoverCol
+	DayISO     string
+	DayLabel   string
+	PrevDay    string
+	NextDay    string
+	IsToday    bool
+	CanPrev    bool
+	CanNext    bool
+	RefreshURL string
+	PrevHref   string
+	NextHref   string
+	PrevClick  string
+	NextClick  string
 }
 
 // batFlowWithBase keeps the repainted battery chart asking the installation
-// it belongs to instead of the hub, which has no curve.
+// it belongs to instead of the hub, which has no curve. The day navigation
+// links and the 60 s refresh keep the selected day too.
 func batFlowWithBase(m batFlowChartModel, base string) batFlowChartModel {
 	m.Base = base
+	m.RefreshURL = base + "/ui/bat-charts"
+	if !m.IsToday && m.DayISO != "" {
+		m.RefreshURL += "?day=" + m.DayISO
+	}
+	if m.PrevDay != "" {
+		m.CanPrev = true
+		m.PrevHref = base + "/battery?day=" + m.PrevDay
+		m.PrevClick = "@get('" + base + "/ui/bat-charts?day=" + m.PrevDay + "')"
+	}
+	if m.CanNext && m.NextDay != "" {
+		m.NextHref = base + "/battery?day=" + m.NextDay
+		m.NextClick = "@get('" + base + "/ui/bat-charts?day=" + m.NextDay + "')"
+	}
 	return m
+}
+
+// flowDayParam reads ?day=YYYY-MM-DD. Missing, malformed or future dates fall
+// back to today.
+func flowDayParam(s string, now time.Time) time.Time {
+	today := startOfDay(now)
+	if s == "" {
+		return today
+	}
+	t, ok := parseDayDate(s)
+	if !ok || t.After(today) {
+		return today
+	}
+	return startOfDay(t)
+}
+
+// flowDayPoints loads the day series of a past day for the energy flow chart.
+// Today's points still come from the dashboard model.
+func (u *UI) flowDayPoints(day time.Time) []solar.DayPoint {
+	if !day.Before(startOfDay(time.Now())) || u.Solar == nil || u.HA == nil {
+		return nil
+	}
+	s, err := u.Solar.GetDaySeries(u.HA, day.Format("2006-01-02"))
+	if err != nil {
+		return nil
+	}
+	return s.Points
 }
 
 func batFlowY(v, posMax, negMax float64) float64 {
@@ -273,6 +327,10 @@ func batFlowY(v, posMax, negMax float64) float64 {
 // is elastic: it grows with the data on each side of zero instead of using a
 // fixed [-2, 2] domain.
 func buildBatFlowChart(lang string, points []solar.DayPoint, pal Palette) batFlowChartModel {
+	return buildBatFlowChartForDay(lang, points, pal, time.Now())
+}
+
+func buildBatFlowChartForDay(lang string, points []solar.DayPoint, pal Palette, day time.Time) batFlowChartModel {
 	// Colors follow the Home Assistant energy graph: blue import, amber
 	// solar, purple export, pink charge, teal discharge. They all come from
 	// the theme palette so light/dark stay coherent.
@@ -282,12 +340,22 @@ func buildBatFlowChart(lang string, points []solar.DayPoint, pal Palette) batFlo
 	cCharge := pal.RedCompra
 	cDischarge := pal.RedVertido
 
+	today := startOfDay(time.Now())
+	day = startOfDay(day)
+	if day.After(today) {
+		day = today
+	}
 	m := batFlowChartModel{
 		Lang:      lang,
 		W:         batFlowW,
 		H:         batFlowH,
 		Aria:      T(lang, "bateria.flowAria"),
 		EmptyText: T(lang, "bateria.flowNoData"),
+		DayISO:    day.Format("2006-01-02"),
+		DayLabel:  fmtDayMonth(lang, day),
+		PrevDay:   day.AddDate(0, 0, -1).Format("2006-01-02"),
+		IsToday:   !day.Before(today),
+		CanNext:   day.Before(today),
 		Legend: []batFlowLegend{
 			{Label: T(lang, "bateria.flowCharge"), Color: cCharge},
 			{Label: T(lang, "bateria.flowExport"), Color: cExport},
@@ -295,6 +363,9 @@ func buildBatFlowChart(lang string, points []solar.DayPoint, pal Palette) batFlo
 			{Label: T(lang, "bateria.flowDischarge"), Color: cDischarge},
 			{Label: T(lang, "bateria.flowImport"), Color: cImport},
 		},
+	}
+	if m.CanNext {
+		m.NextDay = day.AddDate(0, 0, 1).Format("2006-01-02")
 	}
 
 	var sol, imp, exp, chg, dis [24]float64
@@ -337,7 +408,7 @@ func buildBatFlowChart(lang string, points []solar.DayPoint, pal Palette) batFlo
 	m.TotalText = fmtEnergy(lang, totPos)
 	m.HasData = maxPos > 0.0005 || maxNeg > 0.0005
 	if !m.HasData {
-		return m
+		return batFlowWithBase(m, "")
 	}
 
 	posMax, negMax, step, dec := batFlowScale(maxPos, maxNeg)
@@ -422,7 +493,7 @@ func buildBatFlowChart(lang string, points []solar.DayPoint, pal Palette) batFlo
 		})
 	}
 	m.Hover = buildHoverCols(samples, hoverBox{Left: plotL, Right: plotR, Top: plotT, Bottom: plotB})
-	return m
+	return batFlowWithBase(m, "")
 }
 
 // batFlowScale picks a round kWh step that keeps at most five intervals on
@@ -466,7 +537,7 @@ func batFlowScale(maxPos, maxNeg float64) (posMax, negMax, step float64, dec int
 // ── Week balance (Esta semana) ──────────────────────────────────────────
 
 const (
-	weekW      = 767.0 // card is lg:col-span-8
+	weekW      = 570.0 // card is lg:col-span-6, same width as the charts above
 	weekH      = 240.0
 	weekTop    = 10.0
 	weekSideL  = 30.0
@@ -601,6 +672,11 @@ func (u *UI) handleBateria(w http.ResponseWriter, r *http.Request) {
 	}
 	hist := u.dailyHistory()
 	v := buildBateriaView(lang, p, pal, m, hist)
+	now := time.Now()
+	day := flowDayParam(r.URL.Query().Get("day"), now)
+	if day.Before(startOfDay(now)) {
+		v.Flow = batFlowWithBase(buildBatFlowChartForDay(lang, u.flowDayPoints(day), pal, day), p.SiteBase)
+	}
 	_ = BateriaPage(v).Render(r.Context(), w)
 }
 
@@ -636,7 +712,7 @@ func buildBateriaView(lang string, p pageProps, pal Palette, m dashboardModel, h
 		Signals:   string(sigJSON),
 		Palette:   pal,
 		Gauge:     buildSocGauge(lang, liveSocPtr(m.Live), batteryCapacityKwh(m), pal),
-		Flow:      batFlowWithBase(buildBatFlowChart(lang, m.Series.Points, pal), p.SiteBase),
+		Flow:      batFlowWithBase(buildBatFlowChartForDay(lang, m.Series.Points, pal, time.Now()), p.SiteBase),
 		Soc:       buildSocDayChart(lang, m.Series.Points, untilMin(m), pal),
 		Week:      buildWeekBalance(lang, week, pal),
 		Stats:     buildBatStats(lang, m),

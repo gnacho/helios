@@ -38,7 +38,7 @@ var (
 	geomHubCard = chartGeom{1100, 290}
 	geomInvDay  = chartGeom{757, 300}  // InverterDayChart in its col-span-8 card
 	geomCompare = chartGeom{1160, 340} // CompareChart (height 340)
-	geomBatSoc  = chartGeom{570, 280}  // SocDayChart (height 280)
+	geomBatSoc  = chartGeom{570, 300}  // SocDayChart: same height as the energy flow card
 )
 
 func (g chartGeom) x(t float64) float64 {

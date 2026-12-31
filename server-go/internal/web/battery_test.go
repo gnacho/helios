@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"helios-server/internal/ha"
 	"helios-server/internal/install"
@@ -128,6 +129,46 @@ func TestBuildBatFlowChart(t *testing.T) {
 	empty := buildBatFlowChart("es", []solar.DayPoint{{T: 0, Production: 0}}, pal)
 	if empty.HasData || len(empty.Bars) != 0 {
 		t.Fatalf("sin datos debería estar vacío: %+v", empty)
+	}
+}
+
+func TestBatFlowDayNavigation(t *testing.T) {
+	pal := newPalette()
+	today := startOfDay(time.Now())
+	yesterday := today.AddDate(0, 0, -1)
+	m := buildBatFlowChartForDay("es", nil, pal, yesterday)
+	if m.IsToday || !m.CanNext || m.DayISO != yesterday.Format("2006-01-02") || m.NextDay != today.Format("2006-01-02") {
+		t.Fatalf("navegación de ayer = today:%v next:%v iso:%q nextDay:%q", m.IsToday, m.CanNext, m.DayISO, m.NextDay)
+	}
+	m = batFlowWithBase(m, "/hub/casa")
+	if !strings.Contains(m.RefreshURL, "day="+yesterday.Format("2006-01-02")) {
+		t.Fatalf("el refresco debe conservar el día: %q", m.RefreshURL)
+	}
+	if m.PrevHref != "/hub/casa/battery?day="+yesterday.AddDate(0, 0, -1).Format("2006-01-02") || !strings.HasPrefix(m.PrevClick, "@get('/hub/casa/ui/bat-charts?day=") {
+		t.Fatalf("prev = %q / %q", m.PrevHref, m.PrevClick)
+	}
+	if m.NextHref != "/hub/casa/battery?day="+today.Format("2006-01-02") || !strings.HasPrefix(m.NextClick, "@get('/hub/casa/ui/bat-charts?day=") {
+		t.Fatalf("next = %q / %q", m.NextHref, m.NextClick)
+	}
+
+	// Hoy no ofrece día siguiente y mantiene el refresco general.
+	todayModel := buildBatFlowChartForDay("es", nil, pal, today)
+	if !todayModel.IsToday || todayModel.CanNext || todayModel.NextDay != "" {
+		t.Fatalf("hoy no debería tener siguiente: %+v", todayModel)
+	}
+	if todayModel.RefreshURL != "/ui/bat-charts" {
+		t.Fatalf("refresco de hoy = %q", todayModel.RefreshURL)
+	}
+
+	// El parámetro ?day= rechaza fechas futuras o malformadas.
+	if got := flowDayParam(today.AddDate(0, 0, 1).Format("2006-01-02"), today); !got.Equal(today) {
+		t.Fatalf("fecha futura = %v", got)
+	}
+	if got := flowDayParam("nope", today); !got.Equal(today) {
+		t.Fatalf("fecha inválida = %v", got)
+	}
+	if got := flowDayParam(yesterday.Format("2006-01-02"), today); !got.Equal(yesterday) {
+		t.Fatalf("fecha pasada = %v", got)
 	}
 }
 
