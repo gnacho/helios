@@ -312,11 +312,7 @@ func (u *UI) handleHubSiteDashboard(w http.ResponseWriter, r *http.Request) {
 	if sub == "/ui/day-chart" {
 		ik, in := chartInvKeys(m)
 		chart := dayChartWithBase(BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in), p.SiteBase)
-		energy := BuildEnergyBalance(lang, m.Series.Points, pal)
-		patchCharts(w, r, []chartPatch{
-			{sel: "day-chart", comp: dayChartSVGInner(chart)},
-			{sel: "energy-chart", comp: energyBalanceInner(energy)},
-		})
+		patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartSVGInner(chart)}})
 		return
 	}
 	// The hub has no location of its own to compute sun times with, so the
@@ -459,7 +455,7 @@ func (u *UI) handleHubSiteBateria(w http.ResponseWriter, r *http.Request) {
 		view := bateriaView{pageProps: pageProps{Lang: lang}, Palette: pal}
 		patchCharts(w, r, []chartPatch{
 			{sel: "soc-gauge", comp: socGaugeSVG(view, buildSocGauge(lang, liveSocPtr(m.Live), batteryCapacityKwh(m), pal)), outer: true},
-			{sel: "bat-power", comp: batPowerSVG(batPowerWithBase(buildBatPowerChart(lang, m.Series.Points, pal), base)), outer: true},
+			{sel: "bat-flow", comp: batFlowBody(batFlowWithBase(buildBatFlowChart(lang, m.Series.Points, pal), base)), outer: true},
 			{sel: "soc-day", comp: socDaySVG(buildSocDayChart(lang, m.Series.Points, untilMin(m), pal)), outer: true},
 		})
 		return

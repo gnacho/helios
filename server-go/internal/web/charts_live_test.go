@@ -48,7 +48,7 @@ func TestLiveChartFragments(t *testing.T) {
 	cases := []struct{ path, sel string }{
 		{"/ui/chg-curve?key=main", "chg-curve-main"},
 		{"/ui/day-chart", "day-chart"},
-		{"/ui/bat-charts", "bat-power"},
+		{"/ui/bat-charts", "bat-flow"},
 		{"/ui/bat-charts", "soc-day"},
 		{"/ui/inv-charts?key=compare", "inv-compare"},
 		{"/ui/inv-charts?key=solis", "inv-day-solis"},

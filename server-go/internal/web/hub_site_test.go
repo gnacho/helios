@@ -951,7 +951,7 @@ func TestHubSiteChartFragmentsKeepThePrefix(t *testing.T) {
 	// And those paths answer with the fragment, not with the whole page.
 	for path, sel := range map[string]string{
 		"/hub/montesol/ui/day-chart":  "day-chart",
-		"/hub/montesol/ui/bat-charts": "bat-power",
+		"/hub/montesol/ui/bat-charts": "bat-flow",
 	} {
 		rec := ajustesGetPath(t, r, cookie, path)
 		if rec.Code != http.StatusOK {

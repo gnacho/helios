@@ -304,6 +304,12 @@ func TestInvSingleDayChartKeepsSingleIDAndGridSlot(t *testing.T) {
 	if !strings.Contains(html, "Total acumulado") || !strings.Contains(html, "desde la puesta en marcha") {
 		t.Fatal("el total debe explicar qué es")
 	}
+	if strings.Contains(html, "border-t border-app pt-4") {
+		t.Fatal("la línea divisoria del hero debe desaparecer")
+	}
+	if !strings.Contains(html, "sm:border-l sm:border-app") {
+		t.Fatal("los valores deben ir en una fila con separadores verticales")
+	}
 
 	// Without a battery neither the capacity nor the battery link is painted.
 	s.Hero.HasBattery = false

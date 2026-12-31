@@ -94,47 +94,56 @@ func TestBuildSocDayChart(t *testing.T) {
 	}
 }
 
-func TestBuildBatPowerChart(t *testing.T) {
+func TestBuildBatFlowChart(t *testing.T) {
 	pal := newPalette()
-	// 15 min = 3 buckets de 5 min. Carga +1.5 constante el primer tramo,
-	// descarga -1 el segundo, 0 el tercero.
+	// Una hora de cada flujo: solar + importación apilados arriba, carga y
+	// exportación apiladas abajo; la batería descarga en la hora 12.
 	points := []solar.DayPoint{
-		{T: 0, BatteryPower: 1}, {T: 5, BatteryPower: 2}, {T: 10, BatteryPower: 1.5}, // media 1.5
-		{T: 15, BatteryPower: -1}, {T: 20, BatteryPower: -1}, // media -1
-		{T: 30, BatteryPower: 0.004}, // bajo el umbral de 0.005
+		{T: 10 * 60, Production: 1.2, Grid: f(2.4), BatteryPower: 3},     // 10:00 solar .1, import .2, charge .25
+		{T: 11 * 60, Production: 1.2, Grid: f(-1.2), BatteryPower: -1.2}, // 11:00 solar .1, export .1, discharge .1
 	}
-	m := buildBatPowerChart("es", points, pal)
-	if len(m.Buckets) != 96 {
-		t.Fatalf("buckets = %d", len(m.Buckets))
+	m := buildBatFlowChart("es", points, pal)
+	if !m.HasData || len(m.Bars) != 6 {
+		t.Fatalf("hasData/bars = %v/%d (esperado 6 barras: 3 arriba y 3 abajo)", m.HasData, len(m.Bars))
 	}
-	// Primer bucket: carga de 1.5 kW.
-	b0 := m.Buckets[0]
-	if b0.ChargeH <= 0 || b0.DischargeH != 0 {
-		t.Fatalf("bucket 0 = %+v", b0)
+	if m.TotalText != "0,5" {
+		t.Fatalf("total = %q (0,1+0,2+0,1+0,1 = 0,5)", m.TotalText)
 	}
-	wantH := batY(0, m.YMax) - batY(1.5, m.YMax)
-	if math.Abs(b0.ChargeH-wantH) > 0.01 || math.Abs(b0.ChargeY-batY(1.5, m.YMax)) > 0.01 {
-		t.Fatalf("carga h/y = %v/%v", b0.ChargeH, b0.ChargeY)
+	if len(m.Legend) != 5 || len(m.Hover) != 24 || len(m.TicksX) != 6 {
+		t.Fatalf("legend/hover/ticksX = %d/%d/%d", len(m.Legend), len(m.Hover), len(m.TicksX))
 	}
-	// Segundo bucket: descarga de 1 kW.
-	b1 := m.Buckets[1]
-	if b1.DischargeH <= 0 || b1.ChargeH != 0 {
-		t.Fatalf("bucket 1 = %+v", b1)
+	// Los extremos de arriba y abajo llevan esquina redondeada.
+	top, bottom := false, false
+	for _, b := range m.Bars {
+		top = top || b.RoundedTop
+		bottom = bottom || b.RoundedBottom
 	}
-	if math.Abs(b1.DischargeH-(batY(-1, m.YMax)-batY(0, m.YMax))) > 0.01 {
-		t.Fatalf("descarga h = %v", b1.DischargeH)
+	if !top || !bottom {
+		t.Fatalf("esquinas redondeadas: %+v", m.Bars)
 	}
-	// Bucket con media por debajo del umbral: sin barras.
-	b2 := m.Buckets[2]
-	if b2.ChargeH != 0 || b2.DischargeH != 0 {
-		t.Fatalf("bucket 2 = %+v", b2)
+	if m.ZeroY <= batFlowTop || m.ZeroY >= batFlowH-batFlowBottom {
+		t.Fatalf("cero fuera del plot: %v", m.ZeroY)
 	}
-	// Hueco (bucket 3, t=45..60 sin puntos): vacío.
-	if m.Buckets[3].ChargeH != 0 || m.Buckets[3].DischargeH != 0 {
-		t.Fatalf("bucket vacío = %+v", m.Buckets[3])
+	// Sin datos: estado vacío honesto, sin barras.
+	empty := buildBatFlowChart("es", []solar.DayPoint{{T: 0, Production: 0}}, pal)
+	if empty.HasData || len(empty.Bars) != 0 {
+		t.Fatalf("sin datos debería estar vacío: %+v", empty)
 	}
-	if len(m.TicksX) != 7 || len(m.TicksY) != 5 || m.TicksY[0].Label != "-2" {
-		t.Fatalf("ticks: %d/%d", len(m.TicksX), len(m.TicksY))
+}
+
+func TestBatFlowScaleElastic(t *testing.T) {
+	// El lado positivo y el negativo crecen de forma independiente.
+	pos, neg, step, dec := batFlowScale(4.2, 1.3)
+	if pos != 5 || neg != 2 || step != 1 || dec != 0 {
+		t.Fatalf("escala = %v/%v/%v/%d (esperado 5/2/1/0)", pos, neg, step, dec)
+	}
+	pos, neg, step, dec = batFlowScale(0.3, 0)
+	if math.Abs(pos-0.3) > 1e-9 || neg != 0 || math.Abs(step-0.1) > 1e-9 || dec != 1 {
+		t.Fatalf("escala pequeña = %v/%v/%v/%d", pos, neg, step, dec)
+	}
+	// El techo elástico incluye ticks negativos si hay excedente exportado.
+	if pos, neg, _, _ := batFlowScale(0, 2.3); pos != 0 || neg != 2.5 {
+		t.Fatalf("solo negativo = %v/%v", pos, neg)
 	}
 }
 
