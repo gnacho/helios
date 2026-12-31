@@ -74,12 +74,32 @@
     if (!a || a.target === "_blank") {
       return;
     }
+    var href = (a.getAttribute("href") || "").split("?")[0].split("#")[0];
+    if (href.charAt(0) !== "/") {
+      return;
+    }
+    // El servidor manda Referrer-Policy: no-referrer, asi que el cruce entre
+    // el tablero (ancho completo) y una instalacion, que recarga la pagina,
+    // deja la direccion en sessionStorage para que el documento nuevo la lea.
+    var here = location.pathname;
+    var hereBoard = here === "/hub";
+    var hereSite = here.indexOf("/hub/") === 0;
+    var thereBoard = href === "/hub";
+    var thereSite = href.indexOf("/hub/") === 0;
+    if (hereBoard && thereSite) {
+      try { sessionStorage.setItem("helios-nav-dir", "forward"); } catch (e) { /* privado */ }
+      return;
+    }
+    if (hereSite && thereBoard) {
+      try { sessionStorage.setItem("helios-nav-dir", "back"); } catch (e) { /* privado */ }
+      return;
+    }
     var list = menuHrefs();
     if (!list.length) {
       return;
     }
-    var from = menuIndex(location.pathname, list);
-    var to = menuIndex(a.getAttribute("href") || "", list);
+    var from = menuIndex(here, list);
+    var to = menuIndex(href, list);
     if (to === -1 || to === from) {
       document.documentElement.removeAttribute("data-nav-dir");
     } else if (from === -1 || to > from) {
