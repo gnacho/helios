@@ -72,6 +72,59 @@ func (m flowModel) liveBind(expr string) templ.Attributes {
 	return templ.Attributes{"data-text": expr}
 }
 
+// liveShow returns the data-show binding, or nothing when the diagram is
+// static (hub board cards carry no $live signals).
+func (m flowModel) liveShow(expr string) templ.Attributes {
+	if m.Static {
+		return templ.Attributes{}
+	}
+	return templ.Attributes{"data-show": expr}
+}
+
+// flowTextBind binds a flow node value to its live text signal, if any.
+func flowTextBind(f flowModel, expr string) templ.Attributes {
+	if f.Static || expr == "" {
+		return templ.Attributes{}
+	}
+	return templ.Attributes{"data-text": expr}
+}
+
+// flowEdgeSignal is the $live signal that says whether a flow edge is active.
+func flowEdgeSignal(id string) string {
+	switch id {
+	case "fv-home":
+		return "flowFvHome"
+	case "fv-battery":
+		return "flowFvBattery"
+	case "fv-grid":
+		return "flowFvGrid"
+	case "battery-home":
+		return "flowBatHome"
+	case "grid-home":
+		return "flowGridHome"
+	case "grid-battery":
+		return "flowGridBattery"
+	}
+	return ""
+}
+
+// batteryIconState mirrors iconBattery's choice of glyph so the live diagram
+// can ask which one is showing without re-rendering the SVG.
+func batteryIconState(soc float64, charging bool) string {
+	switch {
+	case charging:
+		return "charging"
+	case soc >= 80:
+		return "full"
+	case soc > 30:
+		return "medium"
+	case soc > 20:
+		return "low"
+	default:
+		return "warning"
+	}
+}
+
 func buildFlow(lang string, live *solar.LiveData) flowModel {
 	m := flowModel{Live: live, Lang: lang, BatteryText: T(lang, "common.idle"), GridText: "—", HomeColor: "var(--text-faint)"}
 	if live == nil {
