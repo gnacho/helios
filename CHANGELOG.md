@@ -5,6 +5,14 @@ Todos los cambios notables de Helios se documentan en este fichero.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/),
 y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.15.2] - 2026-12-31
+
+Vuelve el deslizamiento lateral móvil al cambiar de vista.
+
+### Fixed
+
+- **El contenido se desliza de lado en móvil al navegar entre vistas.** Las reglas de animación seguían en la hoja, pero tras la migración del shell de React nadie marcaba la dirección (`data-nav-dir`). Ahora al navegar por el menú el contenido entra y sale deslizándose hacia delante o hacia atrás según el orden de las entradas, y al cruzar entre el Resumen del hub y una instalación la dirección viaja en `sessionStorage` porque el hub envía `Referrer-Policy: no-referrer`. El armazón queda quieto y se respeta la preferencia de reducir movimiento. (#450, #451, #452)
+
 ## [1.15.1] - 2026-12-31
 
 El diagrama de flujo del Resumen se mueve en vivo con el resto del panel.
