@@ -973,9 +973,6 @@
   .justify-end {
     justify-content: flex-end;
   }
-  .justify-evenly {
-    justify-content: space-evenly;
-  }
   .gap-0\.5 {
     gap: calc(var(--spacing) * 0.5);
   }
@@ -2570,14 +2567,8 @@
     }
   }
   @container (width >= 1100px) {
-    .\@\[1100px\]\:-mx-6 {
-      margin-inline: calc(var(--spacing) * -6);
-    }
     .\@\[1100px\]\:mx-0 {
       margin-inline: 0px;
-    }
-    .\@\[1100px\]\:block {
-      display: block;
     }
     .\@\[1100px\]\:w-\[242px\] {
       width: 242px;
@@ -2588,26 +2579,34 @@
     .\@\[1100px\]\:w-auto {
       width: auto;
     }
-    .\@\[1100px\]\:w-px {
-      width: 1px;
-    }
     .\@\[1100px\]\:shrink-0 {
       flex-shrink: 0;
+    }
+    .\@\[1100px\]\:grid-cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .\@\[1100px\]\:flex-row {
       flex-direction: row;
     }
-    .\@\[1100px\]\:items-center {
-      align-items: center;
-    }
-    .\@\[1100px\]\:justify-evenly {
-      justify-content: space-evenly;
-    }
     .\@\[1100px\]\:gap-0 {
       gap: 0px;
     }
-    .\@\[1100px\]\:self-stretch {
-      align-self: stretch;
+    .\@\[1100px\]\:border-t-0 {
+      border-top-style: var(--tw-border-style);
+      border-top-width: 0px;
+    }
+    .\@\[1100px\]\:border-l {
+      border-left-style: var(--tw-border-style);
+      border-left-width: 1px;
+    }
+    .\@\[1100px\]\:pt-0 {
+      padding-top: 0px;
+    }
+    .\@\[1100px\]\:pr-6 {
+      padding-right: calc(var(--spacing) * 6);
+    }
+    .\@\[1100px\]\:pl-6 {
+      padding-left: calc(var(--spacing) * 6);
     }
   }
   .dark\:block:is(.dark *) {

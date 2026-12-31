@@ -542,7 +542,7 @@ func batFlowScale(maxPos, maxNeg float64) (posMax, negMax, step float64, dec int
 // ── Week balance (Esta semana) ──────────────────────────────────────────
 
 const (
-	weekW      = 570.0 // card is lg:col-span-6, same width as the charts above
+	weekW      = 767.0 // card is lg:col-span-8 (original layout)
 	weekH      = 240.0
 	weekTop    = 10.0
 	weekSideL  = 30.0
