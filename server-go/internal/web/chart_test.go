@@ -136,6 +136,41 @@ func TestDayChartPaths(t *testing.T) {
 	}
 }
 
+func TestDayChartBatteryLineAndSignedAxis(t *testing.T) {
+	pts := []solar.DayPoint{
+		{T: 0, Production: 1, Consumption: 1, BatteryPower: 1.5},  // carga -> eje negativo
+		{T: 720, Production: 3, Consumption: 1, BatteryPower: -2}, // descarga -> positivo
+		{T: 1440, Production: 0, Consumption: 0.5, BatteryPower: 0},
+	}
+	m := BuildDayChart("es", pts, 720, nil, nil)
+	if m.YMin >= 0 || m.YMax < 2 {
+		t.Fatalf("eje con batería = [%d, %d] (esperado negativo y positivo)", m.YMin, m.YMax)
+	}
+	if m.BatteryLine == "" {
+		t.Fatal("falta la línea de batería")
+	}
+	if strings.Contains(m.BatteryLine, "NaN") {
+		t.Fatalf("línea de batería inválida: %q", m.BatteryLine)
+	}
+	// El tooltip incluye el estado de la batería cuando se mueve.
+	found := false
+	for _, c := range m.Hover {
+		for _, r := range c.Rows {
+			if r.Color == "var(--c-bateria)" {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("el tooltip no muestra la batería")
+	}
+	// Sin batería el eje sigue empezando en 0.
+	plain := BuildDayChart("es", testSeries(), 720, nil, nil)
+	if plain.YMin != 0 || plain.BatteryLine != "" {
+		t.Fatalf("sin batería: YMin=%d línea=%q", plain.YMin, plain.BatteryLine)
+	}
+}
+
 func TestDayChartDeterministic(t *testing.T) {
 	a := BuildDayChart("es", testSeries(), 720, []string{"solis", "fox"}, nil)
 	b := BuildDayChart("es", testSeries(), 720, []string{"solis", "fox"}, nil)

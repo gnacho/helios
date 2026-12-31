@@ -439,7 +439,7 @@ func TestBoardDrawsTheDayChartOfEachSite(t *testing.T) {
 	// señales del panel: el tablero tiene que declararlas o no hay gráfica.
 	// El atributo viaja escapado (&#34;), como el del panel: se compara sobre
 	// el HTML tal y como lo lee el navegador.
-	if !strings.Contains(html.UnescapeString(body), `"chart":{"total":true,"consumo":true}`) {
+	if !strings.Contains(html.UnescapeString(body), `"chart":{"total":true,"consumo":true,"bateria":false}`) {
 		t.Error("el tablero no declara las señales de las series")
 	}
 	// Y cada curva apunta a SU degradado.

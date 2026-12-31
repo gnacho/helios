@@ -196,42 +196,48 @@ templ batFlowBody(m batFlowChartModel) {
 				</div>
 			</div>
 		</div>
-		if !m.HasData {
-			<p class="min-h-[291px] px-4 pb-4 pt-3 text-sm text-faint">{ m.EmptyText }</p>
-		} else {
-			<div class="overflow-x-auto px-1 pb-1 lg:overflow-visible">
-				<svg viewBox={ "0 0 " + r2s(m.W) + " " + r2s(m.H) } class="anim-bars h-auto w-full min-w-[320px]" role="img" aria-hidden="true">
-					for i, t := range m.TicksY {
-						if i > 0 {
-							<line x1={ r2(batFlowSideL) } x2={ r2(m.W - batFlowSideR) } y1={ r2(t.Y - 4) } y2={ r2(t.Y - 4) } stroke="var(--line)" stroke-opacity="0.6" stroke-dasharray="3 6"></line>
-						}
-						<text x={ r2(t.X) } y={ r2(t.Y) } text-anchor="end" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
+		@batFlowChartBody(m)
+	</div>
+}
+
+// batFlowChartBody is the SVG + legend of the energy flow chart, shared by the
+// battery page and the dashboard's bars view.
+templ batFlowChartBody(m batFlowChartModel) {
+	if !m.HasData {
+		<p class="min-h-[291px] px-4 pb-4 pt-3 text-sm text-faint">{ m.EmptyText }</p>
+	} else {
+		<div class="overflow-x-auto px-1 pb-1 lg:overflow-visible">
+			<svg viewBox={ "0 0 " + r2s(m.W) + " " + r2s(m.H) } class="anim-bars h-auto w-full min-w-[320px]" role="img" aria-hidden="true">
+				for i, t := range m.TicksY {
+					if i > 0 {
+						<line x1={ r2(plotLeft) } x2={ r2(m.PlotRightX) } y1={ r2(t.Y - 4) } y2={ r2(t.Y - 4) } stroke="var(--line)" stroke-opacity="0.6" stroke-dasharray="3 6"></line>
 					}
-					for _, t := range m.TicksX {
-						<text x={ r2(t.X) } y={ r2(t.Y) } text-anchor="middle" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
+					<text x={ r2(t.X) } y={ r2(t.Y) } text-anchor="end" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
+				}
+				for _, t := range m.TicksX {
+					<text x={ r2(t.X) } y={ r2(t.Y) } text-anchor="middle" font-size="12" fill="var(--text-faint)" font-family="Inter">{ t.Label }</text>
+				}
+				<line x1={ r2(plotLeft) } x2={ r2(m.PlotRightX) } y1={ r2(m.ZeroY) } y2={ r2(m.ZeroY) } stroke="var(--line)" stroke-width="1.5"></line>
+				for _, b := range m.Bars {
+					if b.RoundedTop {
+						<path class="bar-up" d={ topRoundedBarPath(b.X, b.Y, b.W, b.H, 3) } fill={ b.Color }></path>
+					} else if b.RoundedBottom {
+						<path class="bar-down" d={ bottomRoundedBarPath(b.X, b.Y, b.W, b.H, 3) } fill={ b.Color }></path>
+					} else {
+						<rect class="bar-up" x={ r2(b.X) } y={ r2(b.Y) } width={ r2(b.W) } height={ r2(b.H) } fill={ b.Color }></rect>
 					}
-					<line x1={ r2(batFlowSideL) } x2={ r2(m.W - batFlowSideR) } y1={ r2(m.ZeroY) } y2={ r2(m.ZeroY) } stroke="var(--line)" stroke-width="1.5"></line>
-					for _, b := range m.Bars {
-						if b.RoundedTop {
-							<path class="bar-up" d={ topRoundedBarPath(b.X, b.Y, b.W, b.H, 3) } fill={ b.Color }></path>
-						} else if b.RoundedBottom {
-							<path class="bar-down" d={ bottomRoundedBarPath(b.X, b.Y, b.W, b.H, 3) } fill={ b.Color }></path>
-						} else {
-							<rect class="bar-up" x={ r2(b.X) } y={ r2(b.Y) } width={ r2(b.W) } height={ r2(b.H) } fill={ b.Color }></rect>
-						}
-					}
-					@chartHoverLayer(m.Hover)
-				</svg>
-			</div>
-		}
-		<div class="flex min-h-[32px] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 pb-4 pt-1 sm:px-5">
-			for _, l := range m.Legend {
-				<span class="inline-flex items-center gap-1.5 text-xs text-muted">
-					<span class="h-2 w-2 rounded-full" style={ "background-color: " + l.Color }></span>
-					{ l.Label }
-				</span>
-			}
+				}
+				@chartHoverLayer(m.Hover)
+			</svg>
 		</div>
+	}
+	<div class="flex min-h-[32px] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 pb-4 pt-1 sm:px-5">
+		for _, l := range m.Legend {
+			<span class="inline-flex items-center gap-1.5 text-xs text-muted">
+				<span class="h-2 w-2 rounded-full" style={ "background-color: " + l.Color }></span>
+				{ l.Label }
+			</span>
+		}
 	</div>
 }
 

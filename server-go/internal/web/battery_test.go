@@ -122,7 +122,7 @@ func TestBuildBatFlowChart(t *testing.T) {
 	if !top || !bottom {
 		t.Fatalf("esquinas redondeadas: %+v", m.Bars)
 	}
-	if m.ZeroY <= batFlowTop || m.ZeroY >= batFlowH-batFlowBottom {
+	if m.ZeroY <= plotTop || m.ZeroY >= batFlowGeom.H-plotBottomPad {
 		t.Fatalf("cero fuera del plot: %v", m.ZeroY)
 	}
 	// Sin datos: estado vacío honesto, sin barras.

@@ -95,7 +95,7 @@
   },
   "chart": {
     "title": "Producción vs consumo",
-    "subtitle": "Hoy · curvas de potencia",
+    "subtitle": "Hoy · potencia y balance energético",
     "aria": "Gráfica del día: producción vs consumo",
     "production": "Producción",
     "productionForecast": "Producción (previsión)",
@@ -108,7 +108,12 @@
     "now": "AHORA",
     "replayAria": "Replay del día: elige la hora",
     "caption": "Producción y consumo por horas",
-    "hour": "Hora"
+    "hour": "Hora",
+    "battery": "Batería",
+    "modeLine": "Curvas",
+    "modeBars": "Barras",
+    "modeAria": "Tipo de gráfica",
+    "energyTotal": "Total {{kwh}} kWh"
   },
   "solar": {
     "aria": "Posición del sol",

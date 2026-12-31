@@ -312,7 +312,12 @@ func (u *UI) handleHubSiteDashboard(w http.ResponseWriter, r *http.Request) {
 	if sub == "/ui/day-chart" {
 		ik, in := chartInvKeys(m)
 		chart := dayChartWithBase(BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in), p.SiteBase)
-		patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartSVGInner(chart)}})
+		d := dashboardView{
+			pageProps: pageProps{Lang: lang, SiteBase: p.SiteBase},
+			Chart:     chart,
+			Bars:      buildDashboardBarsChart(lang, m.Series.Points, pal),
+		}
+		patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartBody(d)}})
 		return
 	}
 	// The hub has no location of its own to compute sun times with, so the
@@ -1242,7 +1247,9 @@ func (u *UI) handleHubSiteStream(w http.ResponseWriter, r *http.Request) {
 			// painted figures and try again on the next tick.
 			return true
 		}
-		return gen.MarshalAndPatchSignals(dashboardSignals(lang, m)) == nil
+		sig := dashboardSignals(lang, m)
+		delete(sig, "chart") // UI state seeded by the page, not by the stream
+		return gen.MarshalAndPatchSignals(sig) == nil
 	}
 	if !send() {
 		return

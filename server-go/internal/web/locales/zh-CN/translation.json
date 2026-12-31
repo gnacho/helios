@@ -95,7 +95,7 @@
   },
   "chart": {
     "title": "发电与用电对比",
-    "subtitle": "今天 · 功率曲线",
+    "subtitle": "今天 · 功率与能量平衡",
     "aria": "今日图表：发电与用电对比",
     "production": "发电",
     "productionForecast": "发电（预测）",
@@ -108,7 +108,12 @@
     "now": "现在",
     "replayAria": "日内回放：选择时间",
     "caption": "逐时发电与用电",
-    "hour": "时间"
+    "hour": "时间",
+    "battery": "电池",
+    "modeLine": "曲线",
+    "modeBars": "柱状",
+    "modeAria": "图表类型",
+    "energyTotal": "总计 {{kwh}} kWh"
   },
   "solar": {
     "aria": "太阳位置",

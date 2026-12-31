@@ -63,7 +63,9 @@ func (u *UI) handleDayChartPatch(w http.ResponseWriter, r *http.Request) {
 	m := u.buildDashboard(pal)
 	ik, in := chartInvKeys(m)
 	chart := BuildDayChart(lang, m.Series.Points, untilMin(m), ik, in)
-	patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartSVGInner(chart)}})
+	bars := buildDashboardBarsChart(lang, m.Series.Points, pal)
+	d := dashboardView{pageProps: pageProps{Lang: lang}, Chart: chart, Bars: bars}
+	patchCharts(w, r, []chartPatch{{sel: "day-chart", comp: dayChartBody(d)}})
 }
 
 // handleBatChartsPatch serves GET /ui/bat-charts: aguja de SOC y graficas del dia.

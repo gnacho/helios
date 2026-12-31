@@ -12,14 +12,61 @@ templ dayChartSection(d dashboardView, c DayChartModel) {
 				<h2 class="text-[15px] font-semibold text-app">{ T(d.Lang, "chart.title") }</h2>
 				<p class="text-xs text-faint">{ T(d.Lang, "chart.subtitle") }</p>
 			</div>
-			@chartChip("total", T(d.Lang, "chart.total"), "var(--c-solar)", true)
-			for _, inv := range d.Invs {
-				@chartChip(inv.Key, chipLabel(inv.Name), inv.Color, false)
-			}
-			@chartChip("consumo", T(d.Lang, "chart.consumption"), "var(--c-consumo)", true)
+			<div data-show="$chart.mode === 'line'" class="flex flex-wrap items-center gap-2">
+				@chartChip("total", T(d.Lang, "chart.total"), "var(--c-solar)", true)
+				for _, inv := range d.Invs {
+					@chartChip(inv.Key, chipLabel(inv.Name), inv.Color, false)
+				}
+				@chartChip("consumo", T(d.Lang, "chart.consumption"), "var(--c-consumo)", true)
+				if d.HasBattery {
+					@chartChip("bateria", T(d.Lang, "chart.battery"), "var(--c-bateria)", true)
+				}
+			</div>
+			<div data-show="$chart.mode === 'bars'" class="flex items-center">
+				if d.Bars.HasData {
+					<span class="inline-flex items-center rounded-full border border-app bg-surface-2 px-2.5 py-1 text-xs font-semibold tabular-nums text-app">
+						{ T(d.Lang, "chart.energyTotal", map[string]string{"kwh": d.Bars.TotalText}) }
+					</span>
+				}
+			</div>
+			@chartModeToggle(d)
 		</div>
-		@dayChartSVG(c)
+		@dayChartSVG(d)
 	</section>
+}
+
+// chartModeToggle switches between the power-curve view and the hourly
+// stacked energy-flow bars. The change is a CSS cross-fade (see
+// .dash-chart-panel in app.css), not a hard swap.
+templ chartModeToggle(d dashboardView) {
+	<div class="inline-flex items-center gap-0.5 rounded-full border border-app bg-surface p-0.5" role="tablist" aria-label={ T(d.Lang, "chart.modeAria") }>
+		<button
+			type="button"
+			role="tab"
+			data-on:click="$chart.mode = 'line'"
+			data-attr:aria-selected="$chart.mode === 'line' ? 'true' : 'false'"
+			data-class="{ 'is-active': $chart.mode === 'line' }"
+			aria-selected="true"
+			title={ T(d.Lang, "chart.modeLine") }
+			class="chart-mode-tab is-active inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-medium transition-colors"
+		>
+			@iconActivity("h-3 w-3")
+			<span class="hidden sm:inline">{ T(d.Lang, "chart.modeLine") }</span>
+		</button>
+		<button
+			type="button"
+			role="tab"
+			data-on:click="$chart.mode = 'bars'"
+			data-attr:aria-selected="$chart.mode === 'bars' ? 'true' : 'false'"
+			data-class="{ 'is-active': $chart.mode === 'bars' }"
+			aria-selected="false"
+			title={ T(d.Lang, "chart.modeBars") }
+			class="chart-mode-tab inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-medium transition-colors"
+		>
+			@iconChartColumn("h-3 w-3")
+			<span class="hidden sm:inline">{ T(d.Lang, "chart.modeBars") }</span>
+		</button>
+	</div>
 }
 
 // chartChip toggles one series: flips its signal and asks the server for a
@@ -48,9 +95,23 @@ func chipLabel(name string) string {
 }
 
 
-templ dayChartSVG(c DayChartModel) {
-	<div id="day-chart" data-on-interval__duration.60s={ "@get('" + c.Base + "/ui/day-chart')" } class="overflow-x-auto px-1 pb-1 lg:overflow-visible">
-		@dayChartSVGInner(c)
+templ dayChartSVG(d dashboardView) {
+	<div id="day-chart" data-on-interval__duration.60s={ "@get('" + d.Chart.Base + "/ui/day-chart')" } class="overflow-x-auto px-1 pb-1 lg:overflow-visible">
+		@dayChartBody(d)
+	</div>
+}
+
+// dayChartBody holds both views stacked in the same grid cell. The inactive
+// one stays painted so the switch is a smooth cross-fade instead of a jump;
+// both come along in the 60 s patch so the active one never goes stale.
+templ dayChartBody(d dashboardView) {
+	<div class="dash-chart-stack">
+		<div data-class="{ 'is-hidden': $chart.mode !== 'line' }" class="dash-chart-panel">
+			@dayChartSVGInner(d.Chart)
+		</div>
+		<div data-class="{ 'is-hidden': $chart.mode !== 'bars' }" class="dash-chart-panel is-hidden">
+			@batFlowChartBody(d.Bars)
+		</div>
 	</div>
 }
 
@@ -96,6 +157,11 @@ templ dayChartSVGInner(c DayChartModel) {
 				<path d={ c.ConsPath } fill={ "url(#grad-cons" + c.UID + ")" }></path>
 				<path d={ c.ConsLine } fill="none" stroke="var(--c-consumo)" stroke-width="2"></path>
 			</g>
+			if c.BatteryLine != "" {
+				<g data-show="$chart.bateria">
+					<path d={ c.BatteryLine } fill="none" stroke="var(--c-bateria)" stroke-width="2"></path>
+				</g>
+			}
 			for _, inv := range c.InvPaths {
 				<g data-show={ "$chart." + inv.Key }>
 					<path d={ inv.Path } fill="none" stroke={ inv.Var } stroke-width="1.5"></path>

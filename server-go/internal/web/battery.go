@@ -218,14 +218,7 @@ func buildSocDayChart(lang string, points []solar.DayPoint, nowMin int, pal Pale
 
 // ── Hourly energy flow (Home Assistant Energy style) ────────────────────
 
-const (
-	batFlowW      = 570.0 // card is lg:col-span-6
-	batFlowH      = 300.0
-	batFlowTop    = plotTop
-	batFlowSideL  = plotLeft
-	batFlowSideR  = plotRight
-	batFlowBottom = plotBottomPad
-)
+var batFlowGeom = chartGeom{570, 300} // card is lg:col-span-6
 
 type batFlowBar struct {
 	X, Y, W, H    float64
@@ -247,6 +240,7 @@ type batFlowChartModel struct {
 	EmptyText  string
 	HasData    bool
 	W, H       float64
+	PlotRightX float64
 	ZeroY      float64
 	Bars       []batFlowBar
 	TicksX     []chartTick
@@ -316,9 +310,9 @@ func (u *UI) flowDayPoints(day time.Time) []solar.DayPoint {
 	return s.Points
 }
 
-func batFlowY(v, posMax, negMax float64) float64 {
-	plotH := batFlowH - batFlowTop - batFlowBottom
-	return batFlowTop + (posMax-v)/(posMax+negMax)*plotH
+func batFlowY(v, posMax, negMax, height float64) float64 {
+	plotH := height - plotTop - plotBottomPad
+	return plotTop + (posMax-v)/(posMax+negMax)*plotH
 }
 
 // buildBatFlowChart aggregates the day series into 24 hourly kWh buckets and
@@ -331,6 +325,16 @@ func buildBatFlowChart(lang string, points []solar.DayPoint, pal Palette) batFlo
 }
 
 func buildBatFlowChartForDay(lang string, points []solar.DayPoint, pal Palette, day time.Time) batFlowChartModel {
+	return buildBatFlowChartIn(batFlowGeom, lang, points, pal, day)
+}
+
+// buildDashboardBarsChart is the dashboard's bars view: the same hourly
+// stacked energy flow as the battery page, sized like the dashboard day chart.
+func buildDashboardBarsChart(lang string, points []solar.DayPoint, pal Palette) batFlowChartModel {
+	return buildBatFlowChartIn(geomDashboardBars, lang, points, pal, time.Now())
+}
+
+func buildBatFlowChartIn(g chartGeom, lang string, points []solar.DayPoint, pal Palette, day time.Time) batFlowChartModel {
 	// Colors follow the Home Assistant energy graph: blue import, amber
 	// solar, purple export, pink charge, teal discharge. They all come from
 	// the theme palette so light/dark stay coherent.
@@ -345,17 +349,20 @@ func buildBatFlowChartForDay(lang string, points []solar.DayPoint, pal Palette, 
 	if day.After(today) {
 		day = today
 	}
+	plotL, plotR := plotLeft, g.W-plotRight
+	plotT, plotB := plotTop, g.H-plotBottomPad
 	m := batFlowChartModel{
-		Lang:      lang,
-		W:         batFlowW,
-		H:         batFlowH,
-		Aria:      T(lang, "bateria.flowAria"),
-		EmptyText: T(lang, "bateria.flowNoData"),
-		DayISO:    day.Format("2006-01-02"),
-		DayLabel:  fmtDayMonth(lang, day),
-		PrevDay:   day.AddDate(0, 0, -1).Format("2006-01-02"),
-		IsToday:   !day.Before(today),
-		CanNext:   day.Before(today),
+		Lang:       lang,
+		W:          g.W,
+		H:          g.H,
+		PlotRightX: plotR,
+		Aria:       T(lang, "bateria.flowAria"),
+		EmptyText:  T(lang, "bateria.flowNoData"),
+		DayISO:     day.Format("2006-01-02"),
+		DayLabel:   fmtDayMonth(lang, day),
+		PrevDay:    day.AddDate(0, 0, -1).Format("2006-01-02"),
+		IsToday:    !day.Before(today),
+		CanNext:    day.Before(today),
 		Legend: []batFlowLegend{
 			{Label: T(lang, "bateria.flowCharge"), Color: cCharge},
 			{Label: T(lang, "bateria.flowExport"), Color: cExport},
@@ -412,11 +419,9 @@ func buildBatFlowChartForDay(lang string, points []solar.DayPoint, pal Palette, 
 	}
 
 	posMax, negMax, step, dec := batFlowScale(maxPos, maxNeg)
-	plotL, plotR := batFlowSideL, batFlowW-batFlowSideR
-	plotT, plotB := batFlowTop, batFlowH-batFlowBottom
-	m.ZeroY = batFlowY(0, posMax, negMax)
+	m.ZeroY = batFlowY(0, posMax, negMax, g.H)
 	for v := -negMax; v <= posMax+step/2; v += step {
-		y := batFlowY(v, posMax, negMax)
+		y := batFlowY(v, posMax, negMax, g.H)
 		label := formatNumber(lang, v, dec)
 		if math.Abs(v) < step/2 {
 			label = "0"
@@ -429,7 +434,7 @@ func buildBatFlowChartForDay(lang string, points []solar.DayPoint, pal Palette, 
 		// x of the hour centre; the label is the start of the hour, like the
 		// reference HAOS card.
 		x := plotL + (float64(h)+0.5)*slot
-		m.TicksX = append(m.TicksX, chartTick{X: x, Y: batFlowH - 6, Label: fmtTime(h * 60)})
+		m.TicksX = append(m.TicksX, chartTick{X: x, Y: g.H - 6, Label: fmtTime(h * 60)})
 	}
 
 	barW := slot * 0.72
