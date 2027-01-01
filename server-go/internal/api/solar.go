@@ -80,7 +80,7 @@ func (s *Server) handleSolarKpis(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]any{"error": "HAOS no configurado"})
 		return
 	}
-	k, err := s.Solar.GetKpis(s.HA, date, s.Prices)
+	k, err := s.Solar.GetKpis(s.HA, date, s.prices())
 	if err != nil {
 		writeJSON(w, 400, map[string]any{"error": err.Error()})
 		return

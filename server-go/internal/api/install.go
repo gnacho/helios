@@ -129,14 +129,15 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Defaults del original (instalación sin config guardada).
+	prices := s.prices()
 	writeJSON(w, 200, map[string]any{
 		"solisKwp":          4.4,
 		"foxKwp":            2.7,
 		"batteryKwh":        5.12,
 		"batteryReservePct": 20,
-		"priceImportEur":    s.Prices.PriceImport,
-		"priceExportEur":    s.Prices.PriceExport,
-		"co2KgPerKwh":       s.Prices.Co2PerKwh,
+		"priceImportEur":    prices.PriceImport,
+		"priceExportEur":    prices.PriceExport,
+		"co2KgPerKwh":       prices.Co2PerKwh,
 	})
 }
 

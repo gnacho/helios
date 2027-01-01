@@ -999,12 +999,12 @@ func (u *UI) localHistSource() histSource {
 // that only need one day: reading years of rows for a hover chip would be a
 // waste of a query.
 func (u *UI) localDaySource() histSource {
-	src := histSource{Prices: u.Prices}
+	src := histSource{Prices: u.Prices()}
 	src.Kpis = func(date string) (solar.DayKpis, bool) {
 		if u.Solar == nil || u.HA == nil {
 			return solar.DayKpis{}, false
 		}
-		k, err := u.Solar.GetKpis(u.HA, date, u.Prices)
+		k, err := u.Solar.GetKpis(u.HA, date, u.Prices())
 		if err != nil {
 			return solar.DayKpis{}, false
 		}

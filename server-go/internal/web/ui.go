@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/a-h/templ"
@@ -180,7 +181,8 @@ func (p pageProps) LoginSubtitle() string {
 // UI serves the templ pages. Root files (favicon, PWA manifest, service
 // worker, icons) travel embedded in the binary, so a deployment needs no
 // static directory. Ext/ExtHA give the pages access to the charger services
-// in process (day curve + history); Prices are the configured energy prices.
+// in process (day curve + history); prices are the configured energy prices,
+// replaced as a whole when they are saved because requests read them meanwhile.
 // DataDir feeds the update-progress state of the Ajustes page; Push the VAPID
 // config.
 type UI struct {
@@ -192,7 +194,7 @@ type UI struct {
 	ExtStore *extensions.Store
 	Ext      *extensions.Ext
 	ExtHA    extensions.HA
-	Prices   solar.PriceConfig
+	prices   atomic.Pointer[solar.PriceConfig]
 	Hub      *sse.Hub
 	HubSites *hub.Registry
 	Board    *hub.Board
@@ -212,7 +214,7 @@ func New(a *auth.Auth, database *db.DB, sol *solar.Solar, ha solar.HAReader, ins
 	if err != nil {
 		panic("web: assets subtree: " + err.Error())
 	}
-	return &UI{
+	u := &UI{
 		Auth:     a,
 		DB:       database,
 		Solar:    sol,
@@ -221,10 +223,19 @@ func New(a *auth.Auth, database *db.DB, sol *solar.Solar, ha solar.HAReader, ins
 		ExtStore: extStore,
 		Ext:      ext,
 		ExtHA:    extHA,
-		Prices:   prices,
 		Hub:      hub,
 		assets:   http.StripPrefix("/assets/", http.FileServer(http.FS(sub))),
 	}
+	u.prices.Store(&prices)
+	return u
+}
+
+// Prices returns the energy prices in use, the last ones saved.
+func (u *UI) Prices() solar.PriceConfig {
+	if p := u.prices.Load(); p != nil {
+		return *p
+	}
+	return solar.PriceConfig{}
 }
 
 // Mount registers the page routes on the API router. JSON routes already
@@ -1080,7 +1091,7 @@ func (u *UI) exactDayKpis(m dashboardModel) (DayKpis, bool) {
 	}
 	dayKpisCache.mu.Unlock()
 
-	sk, err := u.Solar.GetKpis(u.HA, date, u.Prices)
+	sk, err := u.Solar.GetKpis(u.HA, date, u.Prices())
 	if err != nil {
 		return DayKpis{}, false
 	}

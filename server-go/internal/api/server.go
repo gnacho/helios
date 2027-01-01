@@ -48,6 +48,15 @@ func NewServer(a *auth.Auth, database *db.DB, dataDir string, sol *solar.Solar, 
 	}
 }
 
+// prices returns the energy prices in use. They are edited through the UI, so
+// its copy is the good one; Prices is only the starting value.
+func (s *Server) prices() solar.PriceConfig {
+	if s.UI != nil {
+		return s.UI.Prices()
+	}
+	return s.Prices
+}
+
 func parseDay(s string) (time.Time, error) {
 	return time.ParseInLocation("2006-01-02", s, time.Local)
 }

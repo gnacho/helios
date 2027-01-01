@@ -25,6 +25,7 @@ import (
 	"helios-server/internal/extensions"
 	"helios-server/internal/install"
 	"helios-server/internal/push"
+	"helios-server/internal/solar"
 	"helios-server/internal/update"
 	"helios-server/internal/version"
 )
@@ -795,9 +796,10 @@ func (u *UI) buildAjustes(r *http.Request, userID string) ajustesView {
 			})
 		}
 	}
-	v.PriceImport = decimalPrice(u.Prices.PriceImport)
-	v.PriceExport = decimalPrice(u.Prices.PriceExport)
-	v.Co2Factor = decimalPrice(u.Prices.Co2PerKwh)
+	prices := u.Prices()
+	v.PriceImport = decimalPrice(prices.PriceImport)
+	v.PriceExport = decimalPrice(prices.PriceExport)
+	v.Co2Factor = decimalPrice(prices.Co2PerKwh)
 	v.RepoVersion = version.Version
 	v.GoVersion = strings.Split(strings.TrimPrefix(runtime.Version(), "go"), "-")[0]
 	up := int(time.Since(processStart).Seconds())
@@ -1617,9 +1619,7 @@ func (u *UI) ApplyPrices(username, userID string, f url.Values) (string, bool) {
 			"co2":    strconv.FormatFloat(co2, 'f', -1, 64),
 		})
 	}
-	u.Prices.PriceImport = imp
-	u.Prices.PriceExport = exp
-	u.Prices.Co2PerKwh = co2
+	u.prices.Store(&solar.PriceConfig{PriceImport: imp, PriceExport: exp, Co2PerKwh: co2})
 	return "prices", true
 }
 
