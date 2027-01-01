@@ -1,6 +1,7 @@
 package alerts
 
 import (
+	"errors"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -438,5 +439,50 @@ func TestResumenDiarioIgnoraLaClaveHeredada(t *testing.T) {
 	}
 	if motivo2 != "ya enviado el 2026-11-29" {
 		t.Fatalf("motivo = %q", motivo2)
+	}
+}
+
+// Without a reading the charge arrives as 0: that is not a discharge, and the
+// battery must not be announced as full again when the sensor comes back.
+func TestBateriaLlenaIgnoraLaFaltaDeDato(t *testing.T) {
+	soc := 100.0
+	e, _, rec := newEngine(t, LiveSnapshot{})
+	e.LiveFn = func(HA) LiveSnapshot { return LiveSnapshot{Soc: soc} }
+
+	for _, soc = range []float64{100, 0, 100} {
+		e.Tick()
+	}
+	if got := rec.list(); len(got) != 1 {
+		t.Fatalf("avisos = %v, esperaba uno", got)
+	}
+}
+
+// A report that fails is tried again until it goes out, not left for the next
+// day, which reports another date.
+func TestResumenDiarioReintentaHastaEnviar(t *testing.T) {
+	e, _, rec := newEngine(t, LiveSnapshot{Soc: 50})
+	fallos := 3
+	kpis := func(string) (KpisResumen, error) {
+		if fallos > 0 {
+			fallos--
+			return KpisResumen{}, errors.New("sin datos")
+		}
+		return KpisResumen{ProductionKwh: 5}, nil
+	}
+
+	ahora := time.Date(2026, 12, 10, 0, 5, 0, 0, time.Local)
+	for i := 0; i < 3; i++ {
+		espera := e.pasoResumen(kpis, ahora)
+		if espera != resumenReintento {
+			t.Fatalf("intento %d: espera %s, esperaba %s", i+1, espera, resumenReintento)
+		}
+		ahora = ahora.Add(espera)
+	}
+	espera := e.pasoResumen(kpis, ahora)
+	if got := rec.list(); len(got) != 1 || got[0] != "resumen_diario" {
+		t.Fatalf("avisos = %v", got)
+	}
+	if next := ahora.Add(espera); !next.Equal(time.Date(2026, 12, 11, 0, 5, 0, 0, time.Local)) {
+		t.Fatalf("siguiente envío %s", next)
 	}
 }

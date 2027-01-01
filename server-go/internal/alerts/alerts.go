@@ -269,7 +269,7 @@ func (e *Engine) Tick() {
 	if !e.Estado.BateriaLlena && live.Soc >= 100 {
 		e.Estado.BateriaLlena = true
 		e.disparar("bateria_llena", push.Datos{"soc": live.Soc}, push.Options{Severity: "normal"})
-	} else if e.Estado.BateriaLlena && live.Soc < 100-histeresisSoc {
+	} else if e.Estado.BateriaLlena && live.Soc > 0 && live.Soc < 100-histeresisSoc {
 		e.Estado.BateriaLlena = false
 	}
 
@@ -418,15 +418,18 @@ func (e *Engine) ProximoEnvioAnochecer(ahora time.Time) (time.Time, bool) {
 
 // ScheduleResumenDiario programa el informe diario y se reprograma.
 func (e *Engine) ScheduleResumenDiario(kpisFn KpisFn) {
-	ahora := time.Now()
-	enviado, motivo, err := e.EjecutarResumenSiToca(kpisFn, ahora)
+	time.AfterFunc(e.pasoResumen(kpisFn, time.Now()), func() { e.ScheduleResumenDiario(kpisFn) })
+}
+
+// pasoResumen envía el informe si toca y devuelve cuánto esperar hasta el
+// siguiente intento.
+func (e *Engine) pasoResumen(kpisFn KpisFn, ahora time.Time) time.Duration {
+	_, motivo, err := e.EjecutarResumenSiToca(kpisFn, ahora)
 	if err != nil {
-		log.Printf("[helios] resumen diario error: %v", err)
-	} else if enviado {
-		log.Printf("[helios] resumen diario %s (recuperación)", motivo)
-	} else {
-		log.Printf("[helios] resumen diario %s", motivo)
+		log.Printf("[helios] resumen diario error: %v (reintento en %s)", err, resumenReintento)
+		return resumenReintento
 	}
+	log.Printf("[helios] resumen diario %s", motivo)
 
 	next := e.ProximoEnvioResumen(ahora)
 	delay := next.Sub(ahora)
@@ -434,20 +437,7 @@ func (e *Engine) ScheduleResumenDiario(kpisFn KpisFn) {
 		delay = time.Minute
 	}
 	log.Printf("[helios] resumen diario programado para %s", next.Format(time.RFC3339))
-	time.AfterFunc(delay, func() {
-		enviado, motivo, err := e.EjecutarResumenSiToca(kpisFn, time.Now())
-		if err != nil {
-			log.Printf("[helios] resumen diario error: %v (reintento en %s)", err, resumenReintento)
-			time.AfterFunc(resumenReintento, func() { e.ScheduleResumenDiario(kpisFn) })
-			return
-		}
-		if enviado {
-			log.Printf("[helios] resumen diario %s", motivo)
-		} else {
-			log.Printf("[helios] resumen diario %s", motivo)
-		}
-		e.ScheduleResumenDiario(kpisFn)
-	})
+	return delay
 }
 
 // ScheduleResumenAnochecer programa el avance del día en curso al anochecer.
