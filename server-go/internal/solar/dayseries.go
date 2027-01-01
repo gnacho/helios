@@ -170,6 +170,10 @@ func (s *Solar) buildDaySeries(stats ha.Stats, dateStr string, liveTargets map[s
 	points := make([]DayPoint, 0, len(minutes))
 	measuredGrid := make([]bool, 0, len(minutes))
 	prevSocs := make([]*float64, len(bats))
+	batSigns := make([]float64, len(bats))
+	for i, bat := range bats {
+		batSigns[i] = batterySign(bat, minutes, buckets, isW(bat.PowerID, bat.PowerUnit))
+	}
 	backupIdx := map[string][]int{}
 	consGapIdx := make([]int, 0)
 
@@ -259,7 +263,7 @@ func (s *Solar) buildDaySeries(stats ha.Stats, dateStr string, liveTargets map[s
 			consGapIdx = append(consGapIdx, pointIdx)
 		}
 
-		batteryPower, soc := batteryBucket(bats, b, prevSocs, autoW)
+		batteryPower, soc := batteryBucket(bats, b, prevSocs, batSigns, autoW)
 
 		var gridPtr *float64
 		measured := gridFromCounters
@@ -549,16 +553,51 @@ func bucketMinute(t time.Time) (int, bool) {
 	return local.Hour()*60 + local.Minute(), true
 }
 
+// batteryMinKw es la potencia por debajo de la cual la batería está en reposo.
+const batteryMinKw = 0.01
+
+// batterySign dice cómo leer el sensor de potencia de una batería a partir de
+// las lecturas del día: 0 si solo da la magnitud, 1 si es positivo al cargar y
+// -1 si es positivo al descargar. Un sensor que baja de cero lleva signo, y el
+// sentido sale de comparar esas lecturas con lo que hace el SOC.
+func batterySign(bat install.BatteryConfig, minutes []int, buckets map[int]map[string]float64, watts bool) float64 {
+	signed := false
+	corr := 0.0
+	var prevSoc *float64
+	for _, m := range minutes {
+		v, okP := buckets[m][bat.PowerID]
+		if watts {
+			v /= 1000
+		}
+		if okP && v < -batteryMinKw {
+			signed = true
+		}
+		soc, okS := buckets[m][bat.SocID]
+		if !okS || soc <= 0 {
+			continue
+		}
+		if okP && prevSoc != nil {
+			corr += v * (soc - *prevSoc)
+		}
+		prevSoc = &soc
+	}
+	switch {
+	case !signed:
+		return 0
+	case corr < 0:
+		return -1
+	default:
+		return 1
+	}
+}
+
 // batteryBucket calcula la potencia agregada del bucket (positiva = carga) y el
-// SOC agregado de todas las baterías habilitadas. Cada batería deriva su signo
-// de su propio delta de SOC frente a prevSocs[i], que se actualiza in place.
+// SOC agregado de todas las baterías habilitadas. Si el sensor lleva signo
+// (signs[i], ver batterySign) se respeta; si no, cada batería lo deriva de su
+// propio delta de SOC frente a prevSocs[i], que se actualiza in place.
 // El SOC agregado sale ponderado por capacidad; si ninguna declara capacidad,
 // media aritmética.
-func batteryBucket(bats []install.BatteryConfig, b map[string]float64, prevSocs []*float64, autoW ...map[string]bool) (batteryPower, soc float64) {
-	var aw map[string]bool
-	if len(autoW) > 0 {
-		aw = autoW[0]
-	}
+func batteryBucket(bats []install.BatteryConfig, b map[string]float64, prevSocs []*float64, signs []float64, autoW map[string]bool) (batteryPower, soc float64) {
 	socNum, socWeight, socSum, socCount := 0.0, 0.0, 0.0, 0
 	for i, bat := range bats {
 		if !bat.Enabled {
@@ -567,14 +606,18 @@ func batteryBucket(bats []install.BatteryConfig, b map[string]float64, prevSocs 
 		var batMag, socPrev float64
 		if v, ok := b[bat.PowerID]; ok {
 			batMag = v
-			if bat.PowerUnit == install.UnitW || aw[bat.PowerID] {
+			if bat.PowerUnit == install.UnitW || autoW[bat.PowerID] {
 				batMag = v / 1000
 			}
 		}
 		if v, ok := b[bat.SocID]; ok {
 			socPrev = v
 		}
-		if i < len(prevSocs) && prevSocs[i] != nil && batMag > 0.01 {
+		if i < len(signs) && signs[i] != 0 {
+			if math.Abs(batMag) > batteryMinKw {
+				batteryPower += signs[i] * batMag
+			}
+		} else if i < len(prevSocs) && prevSocs[i] != nil && batMag > batteryMinKw {
 			socDelta := socPrev - *prevSocs[i]
 			if socDelta > 0.02 {
 				batteryPower += batMag

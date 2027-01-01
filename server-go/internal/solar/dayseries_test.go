@@ -379,7 +379,7 @@ func TestBatteryBucketTwoBatteries(t *testing.T) {
 	soc1, soc2 := 78.0, 38.0 // ambas suben 2 puntos -> cargando
 	prevSocs := []*float64{&soc1, &soc2}
 
-	power, soc := batteryBucket(bats, b, prevSocs)
+	power, soc := batteryBucket(bats, b, prevSocs, nil, nil)
 
 	if power != 3 {
 		t.Fatalf("power = %v (esperado 1+2=3 cargando)", power)
@@ -405,7 +405,7 @@ func TestBatteryBucketSingleBatteryUnchanged(t *testing.T) {
 	}
 	prev := 72.0 // soc sube de 72 a 75 -> cargando
 	prevSocs := []*float64{&prev}
-	power, soc := batteryBucket(bats, b, prevSocs)
+	power, soc := batteryBucket(bats, b, prevSocs, nil, nil)
 
 	if power != 0.5 || soc != 75 {
 		t.Fatalf("power/soc = %v/%v (esperado 0.5/75)", power, soc)
@@ -427,7 +427,7 @@ func TestBatteryBucketSkipsDisabled(t *testing.T) {
 		"sensor.bat_soc":      60,
 	}
 	prev := 65.0
-	power, soc := batteryBucket(bats, b, []*float64{nil, &prev})
+	power, soc := batteryBucket(bats, b, []*float64{nil, &prev}, nil, nil)
 
 	if power != -1 {
 		t.Fatalf("power = %v (esperado -1 descargando)", power)

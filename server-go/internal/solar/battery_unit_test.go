@@ -95,7 +95,7 @@ func TestBatteryBucketConvierteWatios(t *testing.T) {
 	b := map[string]float64{"sensor.bat_potencia": 500, "sensor.bat_soc": 50}
 
 	wBats := []install.BatteryConfig{{Enabled: true, PowerID: "sensor.bat_potencia", PowerUnit: install.UnitW, SocID: "sensor.bat_soc", CapacityKwh: 20}}
-	if power, _ := batteryBucket(wBats, b, prevSocs); power != 0.5 {
+	if power, _ := batteryBucket(wBats, b, prevSocs, nil, nil); power != 0.5 {
 		t.Fatalf("batteryBucket con W = %v (esperado 0.5 kW)", power)
 	}
 
@@ -103,7 +103,7 @@ func TestBatteryBucketConvierteWatios(t *testing.T) {
 	prevSocs = []*float64{&prev}
 	kb := map[string]float64{"sensor.bat_potencia": 0.5, "sensor.bat_soc": 50}
 	kwBats := []install.BatteryConfig{{Enabled: true, PowerID: "sensor.bat_potencia", SocID: "sensor.bat_soc", CapacityKwh: 20}}
-	if power, _ := batteryBucket(kwBats, kb, prevSocs); power != 0.5 {
+	if power, _ := batteryBucket(kwBats, kb, prevSocs, nil, nil); power != 0.5 {
 		t.Fatalf("batteryBucket sin unidad = %v (esperado 0.5 kW)", power)
 	}
 }
