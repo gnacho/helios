@@ -83,7 +83,9 @@ func (d *DB) DeleteUserAndSessions(userID string) error {
 	return tx.Commit()
 }
 
-func (d *DB) UpdateUserPasswordAndRevokeSessions(userID, passwordHash string) error {
+// UpdateUserPasswordAndRevokeSessions changes the password and closes every
+// session of the user except keepSessionID (empty: all of them).
+func (d *DB) UpdateUserPasswordAndRevokeSessions(userID, passwordHash, keepSessionID string) error {
 	tx, err := d.db.Begin()
 	if err != nil {
 		return err
@@ -100,7 +102,7 @@ func (d *DB) UpdateUserPasswordAndRevokeSessions(userID, passwordHash string) er
 	if affected == 0 {
 		return sql.ErrNoRows
 	}
-	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ?`, userID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ? AND id != ?`, userID, keepSessionID); err != nil {
 		return err
 	}
 	return tx.Commit()

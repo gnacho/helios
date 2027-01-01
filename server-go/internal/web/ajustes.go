@@ -1245,6 +1245,10 @@ func bydValuesMap(cfg extensions.Config) map[string]string {
 
 // handleAjustesResumenHora guarda la hora del informe diario (KV global, admin).
 func (u *UI) handleAjustesResumenHora(w http.ResponseWriter, r *http.Request) {
+	if _, _, isAdmin := u.currentUserActor(r); !isAdmin {
+		ajustesRedirectFlag(w, r, "err", "forbidden")
+		return
+	}
 	if err := r.ParseForm(); err != nil {
 		ajustesRedirectFlag(w, r, "err", "resumenhora")
 		return
@@ -1463,7 +1467,14 @@ func (u *UI) handleAjustesUserSave(w http.ResponseWriter, r *http.Request) {
 				ajustesRedirectFlag(w, r, "err", "users")
 				return
 			}
-			u.adminSetUserPassword(adminUser, adminID, target, pwd)
+			keep := ""
+			if s := u.Auth.SessionIDFromCookie(r); s != nil {
+				keep = s.ID
+			}
+			if !u.adminSetUserPassword(adminUser, adminID, target, pwd, keep) {
+				ajustesRedirectFlag(w, r, "err", "users")
+				return
+			}
 		}
 		if lang := r.PostFormValue("language"); lang != "" && validLangCode(lang) {
 			u.adminSetUserLanguage(adminUser, adminID, target, lang)
@@ -1482,20 +1493,27 @@ func (u *UI) handleAjustesUserSave(w http.ResponseWriter, r *http.Request) {
 			ajustesRedirectFlag(w, r, "err", "users")
 			return
 		}
-		u.adminSetUserPassword(adminUser, adminID, target, pwd)
+		if !u.adminSetUserPassword(adminUser, adminID, target, pwd, "") {
+			ajustesRedirectFlag(w, r, "err", "users")
+			return
+		}
 	}
 	ajustesRedirectFlag(w, r, "saved", "users")
 }
 
-// Same statements and audit actions as the API admin handlers.
-func (u *UI) adminSetUserPassword(adminUser, adminID, target, password string) {
+// Same statements and audit actions as the API admin handlers. The sessions of
+// the target are closed, except keepSessionID: an admin who changes their own
+// password stays signed in on this device.
+func (u *UI) adminSetUserPassword(adminUser, adminID, target, password, keepSessionID string) bool {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), 10)
 	if err != nil {
-		return
+		return false
 	}
-	if _, err := u.DB.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, string(hash), target); err == nil {
-		u.DB.Audit(adminUser, adminID, "user.password.admin", map[string]string{"target": target})
+	if err := u.DB.UpdateUserPasswordAndRevokeSessions(target, string(hash), keepSessionID); err != nil {
+		return false
 	}
+	u.DB.Audit(adminUser, adminID, "user.password.admin", map[string]string{"target": target})
+	return true
 }
 
 func (u *UI) adminSetUserLanguage(adminUser, adminID, target, language string) {

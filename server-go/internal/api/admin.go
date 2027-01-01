@@ -142,7 +142,7 @@ func (s *Server) handleAdminSetPassword(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, 500, map[string]any{"error": "error interno"})
 		return
 	}
-	if err := s.DB.UpdateUserPasswordAndRevokeSessions(targetID, string(hash)); err != nil {
+	if err := s.DB.UpdateUserPasswordAndRevokeSessions(targetID, string(hash), ""); err != nil {
 		writeJSON(w, 500, map[string]any{"error": "error interno"})
 		return
 	}
