@@ -428,7 +428,18 @@ func (s *Solar) MaybeBackfill(haReader HAReader) (ran bool, rows int, err error)
 	return true, n, nil
 }
 
-// BackfillDaySeries rellena day_series para los días con datos disponibles.
+// daySeriesSettle es el margen tras la medianoche para dar por cerrada la curva
+// de un día: HA publica los últimos buckets con retraso.
+const daySeriesSettle = time.Hour
+
+// daySeriesClosed dice si la curva guardada se escribió con el día ya cerrado.
+// Las que se guardan al mirar el día en curso acaban en la última visita.
+func daySeriesClosed(row *db.DaySeriesRow, day time.Time) bool {
+	return row.UpdatedAt >= day.AddDate(0, 0, 1).Add(daySeriesSettle).UnixMilli()
+}
+
+// BackfillDaySeries rellena day_series para los días con datos disponibles y
+// completa las curvas que se guardaron con el día a medias.
 // backup es opcional (stats de un HAOS antiguo).
 func (s *Solar) BackfillDaySeries(haReader HAReader, backup ha.Stats) (ran bool, rows int) {
 	firstDaily, err := s.DB.MinDailyDate()
@@ -436,15 +447,8 @@ func (s *Solar) BackfillDaySeries(haReader HAReader, backup ha.Stats) (ran bool,
 		return false, 0
 	}
 
-	doneList, _ := s.DB.DaySeriesDates()
-	done := map[string]struct{}{}
-	for _, k := range doneList {
-		done[k] = struct{}{}
-	}
-
 	now := time.Now()
 	haosFloor := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local).AddDate(0, 0, -15)
-	yesterdayKey := dateKey(now.AddDate(0, 0, -1))
 
 	cursor, err := time.ParseInLocation("2006-01-02", firstDaily, time.Local)
 	if err != nil {
@@ -453,9 +457,6 @@ func (s *Solar) BackfillDaySeries(haReader HAReader, backup ha.Stats) (ran bool,
 	end := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local).AddDate(0, 0, 1)
 
 	for _, key := range eachDayKey(cursor, end) {
-		if _, ok := done[key]; ok && key != yesterdayKey {
-			continue
-		}
 		keyDate, err := time.ParseInLocation("2006-01-02", key, time.Local)
 		if err != nil {
 			continue
@@ -463,6 +464,10 @@ func (s *Solar) BackfillDaySeries(haReader HAReader, backup ha.Stats) (ran bool,
 
 		fromBackup := len(sliceStatsByDay(backup, key)) > 0
 		if !fromBackup && keyDate.Before(haosFloor) {
+			continue
+		}
+		stored, err := s.DB.GetDaySeriesRow(key)
+		if err != nil || (stored != nil && daySeriesClosed(stored, keyDate)) {
 			continue
 		}
 
@@ -493,10 +498,17 @@ func (s *Solar) BackfillDaySeries(haReader HAReader, backup ha.Stats) (ran bool,
 		if err != nil {
 			continue
 		}
+		// HA borra el detalle de 5 minutos a los pocos días: si devuelve menos de
+		// lo que ya hay, se conserva lo guardado y no se vuelve a pedir.
+		if stored != nil {
+			var old []DayPoint
+			if json.Unmarshal([]byte(stored.PointsJSON), &old) == nil && len(old) > len(points) {
+				raw, estimated, source = []byte(stored.PointsJSON), stored.Estimated == 1, stored.Source
+			}
+		}
 		if err := s.DB.UpsertDaySeries(key, string(raw), estimated, source, time.Now().UnixMilli()); err != nil {
 			continue
 		}
-		done[key] = struct{}{}
 		ran = true
 		rows++
 	}

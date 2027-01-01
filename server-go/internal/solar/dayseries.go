@@ -116,7 +116,11 @@ func (s *Solar) buildDaySeries(stats ha.Stats, dateStr string, liveTargets map[s
 	// con el mismo criterio que la consolidación diaria. Las pinzas quedan como
 	// detalle por circuito y solo se usan si el contador no da un bucket válido.
 	e := s.Store.EnergyEntities()
+	// Las lecturas van por minuto absoluto: el día que se atrasa la hora hay dos
+	// 02:00, y por minuto local la segunda se restaría de la 01:55 y metería una
+	// hora entera de energía en un solo bucket.
 	sums := map[string]map[int]float64{}
+	localMin := map[int]int{}
 	for _, id := range []string{e.Consumption, e.GridImport, e.GridExport} {
 		if id == "" {
 			continue
@@ -132,13 +136,26 @@ func (s *Solar) buildDaySeries(stats ha.Stats, dateStr string, liveTargets map[s
 			if sums[id] == nil {
 				sums[id] = map[int]float64{}
 			}
-			sums[id][m] = *row.Sum
+			abs := int(row.Start.Time.Unix() / 60)
+			localMin[abs] = m
+			sums[id][abs] = *row.Sum
 		}
 	}
 
 	deltas := make(map[string]map[int]float64, len(sums))
 	for id, rows := range sums {
-		deltas[id] = spreadCounterDeltas(rows)
+		byAbs := spreadCounterDeltas(rows)
+		// La hora repetida se queda con su segunda pasada, como las potencias.
+		last := make(map[int]int, len(byAbs))
+		deltas[id] = make(map[int]float64, len(byAbs))
+		for abs, d := range byAbs {
+			m := localMin[abs]
+			if prev, ok := last[m]; ok && prev > abs {
+				continue
+			}
+			last[m] = abs
+			deltas[id][m] = d
+		}
 	}
 
 	// counterDelta devuelve el kWh que le toca al bucket. Un bucket sin lectura
