@@ -110,9 +110,11 @@ func (d *DB) ChargerHistoryRange(from, to, charger string) ([]ChargerDayRow, err
 }
 
 // ProductionConsumptionRange devuelve production_kwh/consumption_kwh de daily.
+// Solo salen los días con ambos datos: un NULL es desconocido, no cero.
 func (d *DB) ProductionConsumptionRange(from, to string) (map[string][2]float64, error) {
 	rows, err := d.db.Query(
-		`SELECT date, production_kwh, consumption_kwh FROM daily WHERE date >= ? AND date <= ?`,
+		`SELECT date, production_kwh, consumption_kwh FROM daily WHERE date >= ? AND date <= ?
+		   AND production_kwh IS NOT NULL AND consumption_kwh IS NOT NULL`,
 		from, to,
 	)
 	if err != nil {
@@ -123,11 +125,11 @@ func (d *DB) ProductionConsumptionRange(from, to string) (map[string][2]float64,
 	out := map[string][2]float64{}
 	for rows.Next() {
 		var date string
-		var prod, cons sql.NullFloat64
+		var prod, cons float64
 		if err := rows.Scan(&date, &prod, &cons); err != nil {
 			return nil, err
 		}
-		out[date] = [2]float64{prod.Float64, cons.Float64}
+		out[date] = [2]float64{prod, cons}
 	}
 	return out, rows.Err()
 }

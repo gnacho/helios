@@ -230,7 +230,8 @@ type ChargerHistoryRow struct {
 	PvKwh *float64 `json:"pvKwh"`
 }
 
-// ChargerHistory devuelve histórico diario y estima la fracción solar cuando falta.
+// ChargerHistory devuelve histórico diario y estima la fracción solar cuando
+// falta. Sin producción y consumo del día no hay con qué estimarla: queda nil.
 func (e *Ext) ChargerHistory(from, to, key string) ([]ChargerHistoryRow, error) {
 	if key == "" {
 		key = "main"
@@ -258,8 +259,7 @@ func (e *Ext) ChargerHistory(from, to, key string) ([]ChargerHistoryRow, error) 
 	for _, r := range rows {
 		kwh := r.Kwh
 		pv := r.PvKwh
-		if kwh != nil && *kwh > 0 && pv == nil {
-			d := daily[r.Date]
+		if d, ok := daily[r.Date]; ok && kwh != nil && *kwh > 0 && pv == nil {
 			other := d[1] // consumption
 			if inHouse {
 				other -= *kwh

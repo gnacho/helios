@@ -653,3 +653,31 @@ func TestResolveConfigKeepsDelayDuration(t *testing.T) {
 		t.Fatalf("delay/duration ausentes de ChargerEntities: %v", ChargerEntities(cfg))
 	}
 }
+
+// Sin producción o consumo del día, la parte solar es desconocida.
+func TestChargerHistoryLeavesPVUnknownWithoutDayData(t *testing.T) {
+	d := testDB(t)
+	e := New(NewStore(), d, install.NewStore())
+	for _, row := range []db.DailyRow{
+		{Date: "2026-10-20", ProductionKwh: floatPtr(20)},
+		{Date: "2026-10-21", ConsumptionKwh: floatPtr(20)},
+	} {
+		if err := d.UpsertDaily(row); err != nil {
+			t.Fatalf("daily: %v", err)
+		}
+	}
+	for _, day := range []string{"2026-10-20", "2026-10-21", "2026-10-22"} {
+		if err := d.AddChargerKwhUnknownPV(day, "main", 5); err != nil {
+			t.Fatalf("add: %v", err)
+		}
+	}
+	rows, err := e.ChargerHistory("2026-10-20", "2026-10-22", "main")
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("rows = %v, err = %v", rows, err)
+	}
+	for _, r := range rows {
+		if r.PvKwh != nil {
+			t.Errorf("%s: pvKwh = %v, want nil", r.Date, *r.PvKwh)
+		}
+	}
+}
