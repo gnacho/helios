@@ -230,3 +230,39 @@ func TestLoginOkKeepsFailuresOfOtherAccounts(t *testing.T) {
 		t.Fatal("another account signing in cleared the failures")
 	}
 }
+
+// The failures of an account that the address window already forgot must not be
+// taken off the new window.
+func TestLoginOkOnlyTakesOffTheCurrentWindow(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	a := &Auth{DB: d, SessionTTL: time.Hour, SessionSecret: "test-secret"}
+	const ip = "198.51.100.7"
+	r := httptest.NewRequest("POST", "/api/auth/login", nil)
+	r.RemoteAddr = ip + ":4321"
+	fail := func(u string, n int) {
+		t.Helper()
+		for i := 0; i < n; i++ {
+			if err := a.RegisterLoginFail(r, u); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	fail("luis", 1)
+	fail("ana", 3)
+	// The address window ends; the one of ana started later and is still open.
+	if _, err := d.Exec(`UPDATE login_attempts SET locked_until = ? WHERE ip = ?`, time.Now().UnixMilli()-1, ip); err != nil {
+		t.Fatal(err)
+	}
+	fail("luis", 4)
+	if err := a.LoginOk(r, "ana"); err != nil {
+		t.Fatal(err)
+	}
+	fail("luis", 1)
+	if !a.LoginRateLimited(r) {
+		t.Fatal("five failures in the window and not locked")
+	}
+}

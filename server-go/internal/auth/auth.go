@@ -192,6 +192,15 @@ func (a *Auth) RegisterLoginFail(r *http.Request, username string) error {
 	if _, err := a.DB.Exec(`DELETE FROM login_attempts WHERE locked_until < ?`, now-24*60*60*1000); err != nil {
 		return err
 	}
+	// The account rows break down the count of the address, so they end with it:
+	// LoginOk must not take old failures off a new window.
+	if _, err := a.DB.Exec(`
+		DELETE FROM login_attempts
+		WHERE substr(ip, 1, length(?) + 1) = ? || '|'
+		  AND EXISTS (SELECT 1 FROM login_attempts addr WHERE addr.ip = ? AND addr.locked_until < ?)
+	`, ip, ip, ip, now); err != nil {
+		return err
+	}
 	for _, key := range []string{ip, loginAccountKey(ip, username)} {
 		if _, err := a.DB.Exec(`
 			INSERT INTO login_attempts (ip, attempts, locked_until) VALUES (?, 1, ?)
