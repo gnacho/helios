@@ -189,11 +189,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	user, err := s.Auth.HandleLogin(w, r, body.Username, body.Password)
 	if err != nil || user == nil {
-		s.Auth.RegisterLoginFail(r)
+		s.Auth.RegisterLoginFail(r, body.Username)
 		writeJSON(w, 401, map[string]any{"error": "usuario o contraseña incorrectos"})
 		return
 	}
-	s.Auth.LoginOk(r)
+	s.Auth.LoginOk(r, body.Username)
 	s.DB.Audit(user.Username, user.ID, "auth.login", nil)
 	writeJSON(w, 200, map[string]any{"ok": true, "user": user})
 }

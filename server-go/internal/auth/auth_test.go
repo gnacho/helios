@@ -23,7 +23,7 @@ func TestLoginRateLimitCannotBeBypassedWithXFF(t *testing.T) {
 		r := httptest.NewRequest("POST", "/api/auth/login", nil)
 		r.RemoteAddr = "198.51.100.7:4321"
 		r.Header.Set("X-Forwarded-For", fmt.Sprintf("203.0.113.%d", 10+i))
-		if err := a.RegisterLoginFail(r); err != nil {
+		if err := a.RegisterLoginFail(r, "nacho"); err != nil {
 			t.Fatalf("register failure %d: %v", i, err)
 		}
 	}
@@ -52,7 +52,7 @@ func TestRegisterLoginFailPrunesStaleAttempts(t *testing.T) {
 	a := &Auth{DB: d, SessionTTL: time.Hour, SessionSecret: "test-secret"}
 	r := httptest.NewRequest("POST", "/api/auth/login", nil)
 	r.RemoteAddr = "198.51.100.11:4321"
-	if err := a.RegisterLoginFail(r); err != nil {
+	if err := a.RegisterLoginFail(r, "nacho"); err != nil {
 		t.Fatalf("register failure: %v", err)
 	}
 
@@ -84,7 +84,7 @@ func TestLoginRateLimitResetsAfterWindow(t *testing.T) {
 	if a.LoginRateLimited(r) {
 		t.Fatal("expired window still locked")
 	}
-	if err := a.RegisterLoginFail(r); err != nil {
+	if err := a.RegisterLoginFail(r, "nacho"); err != nil {
 		t.Fatalf("register failure: %v", err)
 	}
 	if a.LoginRateLimited(r) {
@@ -158,7 +158,7 @@ func TestLoginLockLastsFiveMinutesFromFifthFailure(t *testing.T) {
 	r.RemoteAddr = ip + ":4321"
 	a := &Auth{DB: d, SessionTTL: time.Hour, SessionSecret: "test-secret"}
 	for i := 0; i < 4; i++ {
-		if err := a.RegisterLoginFail(r); err != nil {
+		if err := a.RegisterLoginFail(r, "nacho"); err != nil {
 			t.Fatalf("fail %d: %v", i, err)
 		}
 	}
@@ -169,7 +169,7 @@ func TestLoginLockLastsFiveMinutesFromFifthFailure(t *testing.T) {
 	if _, err := d.Exec(`UPDATE login_attempts SET locked_until = ? WHERE ip = ?`, now+30*1000, ip); err != nil {
 		t.Fatalf("update window: %v", err)
 	}
-	if err := a.RegisterLoginFail(r); err != nil {
+	if err := a.RegisterLoginFail(r, "nacho"); err != nil {
 		t.Fatalf("fifth fail: %v", err)
 	}
 	if !a.LoginRateLimited(r) {
@@ -181,5 +181,52 @@ func TestLoginLockLastsFiveMinutesFromFifthFailure(t *testing.T) {
 	}
 	if lockedUntil < now+4*60*1000 {
 		t.Fatalf("lock ends too soon: %d ms from now", lockedUntil-now)
+	}
+}
+
+// A successful sign-in only forgets the failures of that account: those of
+// others from the same address still add up to the lock.
+func TestLoginOkKeepsFailuresOfOtherAccounts(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "auth.db"))
+	if err != nil {
+		t.Fatalf("db: %v", err)
+	}
+	t.Cleanup(func() { d.Close() })
+	a := &Auth{DB: d, SessionTTL: time.Hour, SessionSecret: "test-secret"}
+	r := httptest.NewRequest("POST", "/api/auth/login", nil)
+	r.RemoteAddr = "198.51.100.7:4321"
+	fail := func(username string, n int) {
+		t.Helper()
+		for i := 0; i < n; i++ {
+			if err := a.RegisterLoginFail(r, username); err != nil {
+				t.Fatalf("fail: %v", err)
+			}
+		}
+	}
+	ok := func(username string) {
+		t.Helper()
+		if err := a.LoginOk(r, username); err != nil {
+			t.Fatalf("ok: %v", err)
+		}
+	}
+
+	// Own mistakes are forgotten, as many times as needed.
+	for i := 0; i < 3; i++ {
+		fail("ana", 4)
+		ok("ana")
+		if a.LoginRateLimited(r) {
+			t.Fatal("locked by failures the same account already cleared")
+		}
+	}
+
+	fail("luis", 4)
+	fail("ana", 0)
+	ok("ana")
+	if a.LoginRateLimited(r) {
+		t.Fatal("locked before the limit")
+	}
+	fail("luis", 1)
+	if !a.LoginRateLimited(r) {
+		t.Fatal("another account signing in cleared the failures")
 	}
 }
