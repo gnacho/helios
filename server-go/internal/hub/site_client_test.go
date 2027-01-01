@@ -231,3 +231,32 @@ func TestSiteClientInstallReadsPrices(t *testing.T) {
 		t.Fatalf("topología: %+v", in.Topology.Inverters)
 	}
 }
+
+// The pages use the charger and inverter keys as signal names, so a key that
+// an installation would never publish is refused.
+func TestSiteClientRefusesUnknownKeyFormat(t *testing.T) {
+	const bad = `x'+y`
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/charger/state", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"active":true,"chargers":[{"key":"main"},{"key":%q}]}`, bad)
+	})
+	mux.HandleFunc("/api/install", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"topology":{"inverters":[{"key":"solis"},{"key":%q}]}}`, bad)
+	})
+	mux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"topology":{"inverters":[{"key":%q}]}}`, bad)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	c := NewSiteClient(srv.URL, "t")
+
+	if st, err := c.ChargerState(context.Background()); err == nil {
+		t.Errorf("charger state accepted: %+v", st)
+	}
+	if in, err := c.Install(context.Background()); err == nil {
+		t.Errorf("install accepted: %+v", in.Topology.Inverters)
+	}
+	if s, err := c.Settings(context.Background()); err == nil {
+		t.Errorf("settings accepted: %+v", s.Topology.Inverters)
+	}
+}

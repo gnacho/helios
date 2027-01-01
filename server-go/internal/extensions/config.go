@@ -107,6 +107,9 @@ func withKey(c Charger, key string) Charger {
 
 var keyRe = regexp.MustCompile(`^[a-z0-9-]{1,20}$`)
 
+// ValidChargerKey reports whether a key has the format a charger may use.
+func ValidChargerKey(key string) bool { return keyRe.MatchString(key) }
+
 // NormalizeCharger replica normalizeCharger() del original. raw es el JSON del
 // cargador tal cual (map) para distinguir "ausente" de "presente pero inválido".
 func NormalizeCharger(raw map[string]any, base Charger, index int) Charger {

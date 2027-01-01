@@ -376,7 +376,7 @@ type InverterInput struct {
 
 func ValidateTopologyInput(cfg TopologyInput) error {
 	for _, inv := range cfg.Inverters {
-		if inv.Key != "" && !validInverterKey(inv.Key) {
+		if inv.Key != "" && !ValidInverterKey(inv.Key) {
 			return errors.New("clave de inversor inválida")
 		}
 	}
@@ -404,7 +404,8 @@ func ValidateTopologyInput(cfg TopologyInput) error {
 	return nil
 }
 
-func validInverterKey(key string) bool {
+// ValidInverterKey reports whether a key has the format an inverter may use.
+func ValidInverterKey(key string) bool {
 	if len(key) < 1 || len(key) > 20 {
 		return false
 	}
@@ -478,7 +479,7 @@ func Normalize(cfg TopologyInput, base Topology) Topology {
 					b.GlitchOffsets = nil
 				}
 			}
-			if validInverterKey(inv.Key) {
+			if ValidInverterKey(inv.Key) {
 				b.Key = inv.Key
 			} else {
 				b.Key = "inv" + itoa(i+1)
