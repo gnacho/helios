@@ -548,7 +548,7 @@ const (
 	weekSideL  = 30.0
 	weekSideR  = 12.0
 	weekBottom = 24.0
-	weekYMax   = 8.0
+	weekYMin   = 8.0 // the axis never ends below this
 )
 
 type weekDayBar struct {
@@ -568,8 +568,9 @@ type weekBalanceModel struct {
 	ColorDischarge string
 }
 
-// buildWeekBalance ports the weekly charge/discharge grouped bars (domain
-// 0..8, ticks every 2, one narrow weekday letter per day).
+// buildWeekBalance ports the weekly charge/discharge grouped bars (four ticks,
+// one narrow weekday letter per day). The axis is 0..8 kWh and grows when a day
+// moves more than that.
 func buildWeekBalance(lang string, rows []db.DailyRow, pal Palette) weekBalanceModel {
 	m := weekBalanceModel{
 		Lang:           lang,
@@ -577,10 +578,17 @@ func buildWeekBalance(lang string, rows []db.DailyRow, pal Palette) weekBalanceM
 		ColorDischarge: pal.Solar,
 		PlotBottomY:    weekH - weekBottom,
 	}
-	for _, v := range []int{0, 2, 4, 6, 8} {
-		m.TicksY = append(m.TicksY, chartTick{X: weekSideL - 6, Y: weekY(float64(v)) + 4, Label: fmt.Sprintf("%d", v)})
-	}
 	days := lastN(rows, 7)
+	peak := weekYMin
+	for _, r := range days {
+		peak = math.Max(peak, math.Max(derefF(r.BatteryChargedKwh), derefF(r.BatteryDischargedKwh)))
+	}
+	tick := math.Ceil(peak / 4)
+	yMax := tick * 4
+	for i := 0; i <= 4; i++ {
+		v := float64(i) * tick
+		m.TicksY = append(m.TicksY, chartTick{X: weekSideL - 6, Y: weekY(v, yMax) + 4, Label: fmtInt(lang, v)})
+	}
 	if len(days) == 0 {
 		return m
 	}
@@ -593,11 +601,11 @@ func buildWeekBalance(lang string, rows []db.DailyRow, pal Palette) weekBalanceM
 			bar.Label = weekdayNarrow(lang, tt.Weekday())
 		}
 		if c := derefF(r.BatteryChargedKwh); c > 0 {
-			bar.CargaH = c / weekYMax * (weekH - weekTop - weekBottom)
+			bar.CargaH = c / yMax * (weekH - weekTop - weekBottom)
 			bar.CargaY = m.PlotBottomY - bar.CargaH
 		}
 		if d := derefF(r.BatteryDischargedKwh); d > 0 {
-			bar.DescargaH = d / weekYMax * (weekH - weekTop - weekBottom)
+			bar.DescargaH = d / yMax * (weekH - weekTop - weekBottom)
 			bar.DescargaY = m.PlotBottomY - bar.DescargaH
 		}
 		m.Days = append(m.Days, bar)
@@ -626,9 +634,9 @@ func buildWeekBalance(lang string, rows []db.DailyRow, pal Palette) weekBalanceM
 	return m
 }
 
-func weekY(v float64) float64 {
+func weekY(v, yMax float64) float64 {
 	plotH := weekH - weekTop - weekBottom
-	return weekTop + (1-v/weekYMax)*plotH
+	return weekTop + (1-v/yMax)*plotH
 }
 
 // ── Page view + handler ─────────────────────────────────────────────────

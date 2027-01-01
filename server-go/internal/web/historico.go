@@ -27,7 +27,7 @@ const (
 	histSideL   = 34.0
 	histSideR   = 34.0 // right axis (autoconsumo %)
 	histBottom  = 24.0
-	histDayYMax = 7.0 // fixed domain [0,7] like the React day AreaChart
+	histDayYMin = 7.0 // the day axis never ends below this
 
 	heatCellPx = 12.0
 	heatGap    = 3.0
@@ -56,14 +56,14 @@ func histX(t float64) float64 {
 	return histSideL + t/1440*(histW-histSideL-histSideR)
 }
 
-func histY(v float64) float64 {
-	return histTop + (1-v/histDayYMax)*(histH-histTop-histBottom)
+func histY(v, yMax float64) float64 {
+	return histTop + (1-v/yMax)*(histH-histTop-histBottom)
 }
 
 // ── Day curves (period = dia) ───────────────────────────────────────────
 
 // histDayChartModel is the day-curves chart: production and consumption
-// areas on the fixed 0..7 domain, AHORA line when the day is today.
+// areas on a 0..7 domain that grows with the peak, AHORA line when the day is today.
 type histDayChartModel struct {
 	Lang        string
 	ProdPath    string
@@ -92,16 +92,22 @@ func buildHistoryDayChart(lang string, points []solar.DayPoint, nowMin int, hasN
 		ColorProd:   pal.Solar,
 		ColorCons:   pal.Consumo,
 	}
-	for v := 0; v <= int(histDayYMax); v++ {
-		m.TicksY = append(m.TicksY, chartTick{X: histSideL - 6, Y: histY(float64(v)) + 4, Label: strconv.Itoa(v)})
+	peak := histDayYMin
+	for _, p := range points {
+		peak = math.Max(peak, math.Max(p.Production, p.Consumption))
+	}
+	tick := math.Ceil(peak / histDayYMin)
+	yMax := math.Ceil(peak/tick) * tick
+	for v := 0.0; v <= yMax; v += tick {
+		m.TicksY = append(m.TicksY, chartTick{X: histSideL - 6, Y: histY(v, yMax) + 4, Label: strconv.Itoa(int(v))})
 	}
 	var prod, cons []cpoint
 	for _, p := range points {
 		x := histX(float64(p.T))
-		prod = append(prod, cpoint{x, histY(p.Production)})
-		cons = append(cons, cpoint{x, histY(p.Consumption)})
+		prod = append(prod, cpoint{x, histY(p.Production, yMax)})
+		cons = append(cons, cpoint{x, histY(p.Consumption, yMax)})
 	}
-	baseline := histY(0)
+	baseline := histY(0, yMax)
 	m.ProdPath = areaPath(prod, baseline)
 	m.ProdLine = monotoneLine(prod)
 	m.ConsPath = areaPath(cons, baseline)

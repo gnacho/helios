@@ -249,7 +249,7 @@ func sparklinePath(values []float64, w, h float64) string {
 		pts[i] = cpoint{x, y}
 	}
 	baseline := h - 2
-	line := monotonePath(pts)
+	line := monotoneLine(pts)
 	return fmt.Sprintf("%s L %.2f %.2f L %.2f %.2f Z", line, pts[len(pts)-1].x, baseline, pts[0].x, baseline)
 }
 

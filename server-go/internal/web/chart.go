@@ -300,12 +300,9 @@ func dayChartScale(maxV, minV float64) (yMin, yMax, step float64, dec int) {
 	}
 	yMax = math.Ceil(maxV/step-1e-9) * step
 	yMin = -math.Ceil(-minV/step-1e-9) * step
-	dec = 0
-	if step < 1 {
-		dec = 1
-		if step < 0.1 {
-			dec = 2
-		}
+	// As many decimals as the step needs: 0.25 and 2.5 are not 0.3 and 3.
+	for f := step; dec < 2 && math.Abs(f-math.Round(f)) > 1e-9; f *= 10 {
+		dec++
 	}
 	return yMin, yMax, step, dec
 }
@@ -327,9 +324,11 @@ func roundStep(min int) int { return int(math.Round(float64(min)/stepMin)) * ste
 
 type cpoint struct{ x, y float64 }
 
-// areaPath builds a closed area path (curve + baseline) from the points.
+// areaPath builds a closed area path (curve + baseline) from the points. It
+// stays connected over data gaps, like the stroke drawn on top: a path split in
+// runs closes against the wrong point and fills a wedge.
 func areaPath(pts []cpoint, baseline float64) string {
-	line := monotonePath(pts)
+	line := monotoneLine(pts)
 	if line == "" {
 		return ""
 	}
