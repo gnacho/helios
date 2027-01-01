@@ -92,10 +92,21 @@ reparto FV del cargador: <desde>..<hasta>
 
 Al lanzarlo desde una unidad transitoria de `systemd-run`, hay que pasar `--property=Environment=HAOS_ALLOW_INSECURE=1`, porque la unidad no hereda los drop-ins del servicio.
 
+## Subcomando `list-charger-duplicates`
+
+```bash
+go run ./cmd/server list-charger-duplicates -db /ruta/helios.db
+```
+
+Lista los días que pueden tener energía del cargador contada dos veces, guardados antes del arreglo de #461. Abre la base en solo lectura y no corrige nada. No necesita Home Assistant. Conviene lanzarlo con el usuario del servicio. Sin `-db` usa la base del servicio.
+
+Un día sale en la lista si ese día los cargadores suman más energía que la casa entera, o si su carga es igual a la suma de los días anteriores (hasta 9). En la segunda comprobación no cuentan los días de menos de 1 kWh. Son pistas, no pruebas: dos cargas iguales en días seguidos también salen.
+
 ## Estructura
 
 - `cmd/server/main.go`: entrypoint, wiring y bucles de fondo (alertas, consolidación diaria, acumulación de cargadores, cola push, backfill).
 - `cmd/server/recompute.go`: subcomando `recompute-charger-pv`.
+- `cmd/server/suspects.go`: subcomando `list-charger-duplicates`.
 - `internal/api`: rutas `/api/*`, `/health` y `/api/version`.
 - `internal/auth`: login, sesiones en cookie y rate limit.
 - `internal/config`: variables de entorno.
