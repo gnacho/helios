@@ -17,6 +17,15 @@ func DailyDeltasFromHistory(rows []HistoryPoint, divisor int) map[string]float64
 	prevKey := ""
 	prevV := 0.0
 
+	div := float64(divisor)
+	if div == 0 {
+		div = 1
+	}
+	// Bajada reciente: valor previo, cuándo empezó y lo sumado desde entonces.
+	dropping := false
+	var dropFrom, dropAdded float64
+	var dropAt time.Time
+
 	for _, r := range rows {
 		v := parseFloatStrict(r.State)
 		if v == nil {
@@ -29,19 +38,29 @@ func DailyDeltasFromHistory(rows []HistoryPoint, divisor int) map[string]float64
 		if key != prevKey {
 			prevKey = key
 			prevV = *v
+			dropping = false
 			if _, ok := perDay[key]; !ok {
 				perDay[key] = 0
 			}
 			continue
 		}
-		div := float64(divisor)
-		if div == 0 {
-			div = 1
+		at, _ := r.changedAt()
+		if dropping && at.Sub(dropAt) >= chargerResetWindow {
+			dropping = false
+		}
+		if dropping && *v >= dropFrom {
+			// Era una lectura suelta, no un reset: se sigue desde antes de bajar.
+			perDay[key] = round3(perDay[key] - dropAdded)
+			prevV = dropFrom
+			dropping = false
+		} else if !dropping && *v < prevV {
+			dropping, dropFrom, dropAdded, dropAt = true, prevV, 0, at
 		}
 		diff := (*v - prevV) / div
 		if diff > 0 {
 			if diff <= chargerGlitchKwh {
 				perDay[key] = round3(perDay[key] + diff)
+				dropAdded += diff
 			} else {
 				log.Printf("[extensions] cargador: salto anomalo %v kWh ignorado en backfill", diff)
 			}
@@ -57,12 +76,17 @@ type HistoryPoint struct {
 	LastChanged string
 }
 
-func (p HistoryPoint) lastChangedDay() string {
+func (p HistoryPoint) changedAt() (time.Time, error) {
 	t, err := time.Parse(time.RFC3339, p.LastChanged)
 	if err != nil {
-		if t2, err2 := time.Parse("2006-01-02T15:04:05", p.LastChanged); err2 == nil {
-			return t2.In(time.Local).Format("2006-01-02")
-		}
+		return time.Parse("2006-01-02T15:04:05", p.LastChanged)
+	}
+	return t, nil
+}
+
+func (p HistoryPoint) lastChangedDay() string {
+	t, err := p.changedAt()
+	if err != nil {
 		return ""
 	}
 	return t.In(time.Local).Format("2006-01-02")
@@ -255,13 +279,24 @@ func (e *Ext) BackfillOneCharger(h HA, c Charger) int {
 	if c.EnergyTotalID == "" {
 		return 0
 	}
+	e.counterMu.Lock()
+	defer e.counterMu.Unlock()
+	n, err := e.backfillCounter(h, c)
+	if err != nil {
+		log.Printf("[extensions] cargador %s: backfill: %v", c.Key, err)
+	}
+	return n
+}
+
+// backfillCounter hace el relleno; requiere counterMu.
+func (e *Ext) backfillCounter(h HA, c Charger) (int, error) {
 	today := todayStr()
 	from := time.Now().AddDate(0, 0, -9)
 	fromKey := from.In(time.Local).Format("2006-01-02")
 
 	missing, err := e.DB.MissingChargerDays(fromKey, today, c.Key)
 	if err != nil {
-		return 0
+		return 0, err
 	}
 
 	startTime := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.Local).Format(time.RFC3339)
@@ -269,10 +304,10 @@ func (e *Ext) BackfillOneCharger(h HA, c Charger) int {
 
 	rows, err := h.HistoryDuringPeriod(startTime, endTime, c.EnergyTotalID)
 	if err != nil {
-		return 0
+		return 0, err
 	}
 	if len(rows) == 0 {
-		return 0
+		return 0, nil
 	}
 
 	perDay := DailyDeltasFromHistory(toHistoryPoints(rows), c.EnergyDivisor)
@@ -299,6 +334,7 @@ func (e *Ext) BackfillOneCharger(h HA, c Charger) int {
 	}
 
 	n := 0
+	written := map[string]float64{}
 	for _, date := range missing {
 		if v, ok := perDay[date]; ok {
 			var pv *float64
@@ -307,46 +343,73 @@ func (e *Ext) BackfillOneCharger(h HA, c Charger) int {
 			}
 			if err := e.DB.SetChargerKwhIfNull(date, c.Key, v, pv); err == nil {
 				n++
+				written[date] = v
 			}
 		} else if firstRowKey != "" && date >= firstRowKey {
 			// Día dentro de la ventana sin estados: contador estático -> 0.
 			if err := e.DB.SetChargerKwhIfNull(date, c.Key, 0, nil); err == nil {
 				n++
+				written[date] = 0
 			}
 		}
 	}
 
-	// HOY sin fila daily: sembrar la base del acumulador con el primer estado de hoy.
-	hasTodayRow, _ := e.DB.HasDailyRow(today)
-	_, kvErr := e.DB.KVGet(counterKey(c.Key))
-	legacyRaw, _ := e.DB.KVGet("charger_counter")
-	legacyBase := ""
-	if c.Key == "main" {
-		legacyBase = legacyRaw
+	e.advanceCounterBase(rows, c, written)
+	return n, nil
+}
+
+// advanceCounterBase deja la base detrás de la energía que el relleno acaba de
+// escribir, para que el acumulador no la sume otra vez. Sin base previa la
+// siembra con la primera lectura de hoy, o con la última si hoy ya se escribió.
+func (e *Ext) advanceCounterBase(rows []ha.HistoryRow, c Charger, written map[string]float64) {
+	div := float64(c.EnergyDivisor)
+	if div == 0 {
+		div = 1
 	}
-	if !hasTodayRow && kvErr != nil && legacyBase == "" {
-		for _, r := range rows {
-			if parseFloatStrict(r.State) == nil {
-				continue
-			}
-			hp := HistoryPoint{State: r.State, LastChanged: r.LastChanged}
-			if hp.lastChangedDay() != today {
-				continue
-			}
-			v := parseFloatStrict(r.State)
-			if v != nil {
-				div := float64(c.EnergyDivisor)
-				if div == 0 {
-					div = 1
-				}
-				e.writeCounterBase(c.Key, round3(*v/div))
-				log.Printf("[extensions] cargador %s: hoy via acumulador (base sembrada)", c.Key)
-			}
-			break
+	today := todayStr()
+	firstToday, last := (*float64)(nil), (*float64)(nil)
+	lastOfDay := map[string]float64{}
+	for _, r := range rows {
+		v := parseFloatStrict(r.State)
+		if v == nil {
+			continue
 		}
+		total := *v / div
+		day := HistoryPoint{State: r.State, LastChanged: r.LastChanged}.lastChangedDay()
+		if day == today && firstToday == nil {
+			firstToday = &total
+		}
+		last = &total
+		lastOfDay[day] = total
+	}
+	if last == nil {
+		return
 	}
 
-	return n
+	_, todayWritten := written[today]
+	base := e.readCounterBase(c.Key)
+	if base == nil {
+		if todayWritten {
+			e.writeCounterBase(c.Key, *last)
+		} else if firstToday != nil {
+			e.writeCounterBase(c.Key, *firstToday)
+			log.Printf("[extensions] cargador %s: hoy via acumulador (base sembrada)", c.Key)
+		}
+		return
+	}
+
+	total := base.Total
+	for day, kwh := range written {
+		if day > base.Date {
+			total += kwh
+		} else if day == base.Date {
+			// La base se tomó durante ese día: solo cuenta lo posterior.
+			total += math.Max(0, math.Min(kwh, lastOfDay[day]-base.Total))
+		}
+	}
+	if total = math.Min(total, *last); total > base.Total {
+		e.writeCounterBase(c.Key, total)
+	}
 }
 
 // BackfillChargerHistory ejecuta el backfill de todos los cargadores activos.
