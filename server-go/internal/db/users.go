@@ -346,8 +346,10 @@ func (d *DB) KVGet(key string) (string, error) {
 	return value, nil
 }
 
-func (d *DB) KVSet(key, value string) error {
-	_, err := d.db.Exec(
+func (d *DB) KVSet(key, value string) error { return kvSet(d.db, key, value) }
+
+func kvSet(x execer, key, value string) error {
+	_, err := x.Exec(
 		`INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
 		key, value,
 	)

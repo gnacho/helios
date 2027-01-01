@@ -11,6 +11,10 @@ type ChargerDayRow struct {
 // AddChargerKwh suma kWh al día del cargador (crea la fila si no existe),
 // clampeando la fracción solar al total.
 func (d *DB) AddChargerKwh(date, charger string, kwh, pvKwh float64) error {
+	return addChargerKwh(d.db, date, charger, kwh, pvKwh)
+}
+
+func addChargerKwh(x execer, date, charger string, kwh, pvKwh float64) error {
 	pv := kwh
 	if pvKwh < pv {
 		pv = pvKwh
@@ -18,7 +22,7 @@ func (d *DB) AddChargerKwh(date, charger string, kwh, pvKwh float64) error {
 	if pv < 0 {
 		pv = 0
 	}
-	_, err := d.db.Exec(
+	_, err := x.Exec(
 		`INSERT INTO daily_charger (date, charger, kwh, pv_kwh)
 		 VALUES (?, ?, ?, ?)
 		 ON CONFLICT(date, charger) DO UPDATE SET
@@ -33,7 +37,11 @@ func (d *DB) AddChargerKwh(date, charger string, kwh, pvKwh float64) error {
 // solar: cuando no hay balance la FV de ese tramo es desconocida y no se
 // escribe una cifra inventada.
 func (d *DB) AddChargerKwhUnknownPV(date, charger string, kwh float64) error {
-	_, err := d.db.Exec(
+	return addChargerKwhUnknownPV(d.db, date, charger, kwh)
+}
+
+func addChargerKwhUnknownPV(x execer, date, charger string, kwh float64) error {
+	_, err := x.Exec(
 		`INSERT INTO daily_charger (date, charger, kwh, pv_kwh)
 		 VALUES (?, ?, ?, NULL)
 		 ON CONFLICT(date, charger) DO UPDATE SET
@@ -45,11 +53,17 @@ func (d *DB) AddChargerKwhUnknownPV(date, charger string, kwh float64) error {
 
 // SetChargerKwhIfNull fija el valor SOLO si estaba a NULL, creando la fila.
 func (d *DB) SetChargerKwhIfNull(date, charger string, kwh float64, pvKwh *float64) error {
-	if _, err := d.db.Exec(
+	_, err := setChargerKwhIfNull(d.db, date, charger, kwh, pvKwh)
+	return err
+}
+
+// setChargerKwhIfNull dice además si ha escrito el valor.
+func setChargerKwhIfNull(x execer, date, charger string, kwh float64, pvKwh *float64) (bool, error) {
+	if _, err := x.Exec(
 		`INSERT OR IGNORE INTO daily_charger (date, charger, kwh, pv_kwh) VALUES (?, ?, NULL, NULL)`,
 		date, charger,
 	); err != nil {
-		return err
+		return false, err
 	}
 
 	var pv any
@@ -64,11 +78,15 @@ func (d *DB) SetChargerKwhIfNull(date, charger string, kwh float64, pvKwh *float
 		pv = v
 	}
 
-	_, err := d.db.Exec(
+	res, err := x.Exec(
 		`UPDATE daily_charger SET kwh = ?, pv_kwh = ? WHERE date = ? AND charger = ? AND kwh IS NULL`,
 		kwh, pv, date, charger,
 	)
-	return err
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // SetChargerPVKwh reescribe el reparto solar de un día ya cerrado, clampeado a

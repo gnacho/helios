@@ -291,7 +291,7 @@ func (e *Ext) BackfillOneCharger(h HA, c Charger) int {
 // backfillCounter hace el relleno; requiere counterMu.
 func (e *Ext) backfillCounter(h HA, c Charger) (int, error) {
 	today := todayStr()
-	from := time.Now().AddDate(0, 0, -9)
+	from := time.Now().AddDate(0, 0, -chargerHistoryDays)
 	fromKey := from.In(time.Local).Format("2006-01-02")
 
 	missing, err := e.DB.MissingChargerDays(fromKey, today, c.Key)
@@ -333,6 +333,7 @@ func (e *Ext) backfillCounter(h HA, c Charger) (int, error) {
 		}
 	}
 
+	lastOfDay := lastCounterOfDay(rows, c)
 	n := 0
 	written := map[string]float64{}
 	for _, date := range missing {
@@ -341,7 +342,7 @@ func (e *Ext) backfillCounter(h HA, c Charger) (int, error) {
 			if p, ok := pvByDay[date]; ok {
 				pv = &p
 			}
-			if err := e.DB.SetChargerKwhIfNull(date, c.Key, v, pv); err == nil {
+			if err := e.writeBackfilledDay(c.Key, date, v, pv, lastOfDay[date]); err == nil {
 				n++
 				written[date] = v
 			}
@@ -358,6 +359,21 @@ func (e *Ext) backfillCounter(h HA, c Charger) (int, error) {
 	return n, nil
 }
 
+// lastCounterOfDay devuelve la última lectura del contador de cada día, en kWh.
+func lastCounterOfDay(rows []ha.HistoryRow, c Charger) map[string]float64 {
+	div := float64(c.EnergyDivisor)
+	if div == 0 {
+		div = 1
+	}
+	out := map[string]float64{}
+	for _, r := range rows {
+		if v := parseFloatStrict(r.State); v != nil {
+			out[HistoryPoint{State: r.State, LastChanged: r.LastChanged}.lastChangedDay()] = *v / div
+		}
+	}
+	return out
+}
+
 // advanceCounterBase deja la base detrás de la energía que el relleno acaba de
 // escribir, para que el acumulador no la sume otra vez. Sin base previa la
 // siembra con la primera lectura de hoy, o con la última si hoy ya se escribió.
@@ -368,7 +384,7 @@ func (e *Ext) advanceCounterBase(rows []ha.HistoryRow, c Charger, written map[st
 	}
 	today := todayStr()
 	firstToday, last := (*float64)(nil), (*float64)(nil)
-	lastOfDay := map[string]float64{}
+	lastOfDay := lastCounterOfDay(rows, c)
 	for _, r := range rows {
 		v := parseFloatStrict(r.State)
 		if v == nil {
@@ -380,7 +396,6 @@ func (e *Ext) advanceCounterBase(rows []ha.HistoryRow, c Charger, written map[st
 			firstToday = &total
 		}
 		last = &total
-		lastOfDay[day] = total
 	}
 	if last == nil {
 		return
@@ -398,8 +413,11 @@ func (e *Ext) advanceCounterBase(rows []ha.HistoryRow, c Charger, written map[st
 		return
 	}
 
-	total := base.Total
+	// La base queda en el último día escrito, no en hoy: los que sigan sin
+	// escribir hasta ayer todavía tienen que pasar por fillGap.
+	total, until := base.Total, base.Date
 	for day, kwh := range written {
+		until = max(until, day)
 		if day > base.Date {
 			total += kwh
 		} else if day == base.Date {
@@ -408,7 +426,7 @@ func (e *Ext) advanceCounterBase(rows []ha.HistoryRow, c Charger, written map[st
 		}
 	}
 	if total = math.Min(total, *last); total > base.Total {
-		e.writeCounterBase(c.Key, total)
+		e.writeCounterBaseAt(c.Key, until, total)
 	}
 }
 

@@ -401,6 +401,9 @@ func startBackgroundLoops(database *db.DB, client *ha.Client, store *install.Sto
 					log.Printf("[backfill] consolidación: %d filas", rows)
 				}
 				sol.BackfillDaySeries(client, ha.Stats{})
+				if n := ext.SettleProvisional(client); n > 0 {
+					log.Printf("[backfill] cargadores: %d días atrasados", n)
+				}
 			}()
 		}
 	}()
