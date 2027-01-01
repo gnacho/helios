@@ -92,6 +92,13 @@ func main() {
 		return
 	}
 
+	if len(os.Args) > 1 && os.Args[1] == cmdListChargerDuplicates {
+		if err := runListChargerDuplicates(os.Args[2:], os.Stdout); err != nil {
+			log.Fatalf("%s: %v", cmdListChargerDuplicates, err)
+		}
+		return
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatalf("config: %v", err)
