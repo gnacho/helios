@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"helios-server/internal/lang"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"slices"
@@ -195,23 +196,9 @@ func main() {
 		PriceExport: cfg.PriceExport,
 		Co2PerKwh:   cfg.Co2PerKwh,
 	}
-	// Los precios editados en Ajustes viven en KV y ganan sobre el .env.
+	// Los precios editados en Ajustes viven en KV y ganan sobre la configuración del servicio.
 	if database != nil {
-		if v, err := database.KVGet("priceImportEur"); err == nil && v != "" {
-			if f, perr := strconv.ParseFloat(v, 64); perr == nil && f > 0 {
-				prices.PriceImport = f
-			}
-		}
-		if v, err := database.KVGet("priceExportEur"); err == nil && v != "" {
-			if f, perr := strconv.ParseFloat(v, 64); perr == nil && f >= 0 {
-				prices.PriceExport = f
-			}
-		}
-		if v, err := database.KVGet("co2Factor"); err == nil && v != "" {
-			if f, perr := strconv.ParseFloat(v, 64); perr == nil && f > 0 {
-				prices.Co2PerKwh = f
-			}
-		}
+		applyStoredPrices(database, &prices)
 	}
 
 	var haReader solar.HAReader
@@ -471,6 +458,24 @@ func startBackgroundLoops(database *db.DB, client *ha.Client, store *install.Sto
 
 	engine.ScheduleResumenDiario(kpisFn)
 	engine.ScheduleResumenAnochecer(kpisFn)
+}
+
+// applyStoredPrices pone los precios guardados en Ajustes. El 0 vale: es lo que
+// guarda quien no paga esa energía o no quiere la cifra de CO2.
+func applyStoredPrices(database *db.DB, prices *solar.PriceConfig) {
+	for key, dst := range map[string]*float64{
+		"priceImportEur": &prices.PriceImport,
+		"priceExportEur": &prices.PriceExport,
+		"co2Factor":      &prices.Co2PerKwh,
+	} {
+		v, err := database.KVGet(key)
+		if err != nil || v == "" {
+			continue
+		}
+		if f, err := strconv.ParseFloat(v, 64); err == nil && f >= 0 && !math.IsInf(f, 0) {
+			*dst = f
+		}
+	}
 }
 
 func getenv(key, def string) string {
