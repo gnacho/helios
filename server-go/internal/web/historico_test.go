@@ -277,7 +277,9 @@ func TestHistoricoYearHeatmap(t *testing.T) {
 	_, r := historicoTestUI(t)
 	cookie := sessionCookie(t, doLogin(t, r, "nacho", "password1"))
 
-	req := httptest.NewRequest("GET", "/history?period=ano", nil)
+	// La siembra acaba ayer: el 1 de enero el año en curso está vacío.
+	anchor := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
+	req := httptest.NewRequest("GET", "/history?period=ano&anchor="+anchor, nil)
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
