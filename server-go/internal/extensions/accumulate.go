@@ -85,7 +85,11 @@ func (e *Ext) readCounterBase(key string) *counterBase {
 }
 
 func (e *Ext) writeCounterBase(key string, total float64) {
-	raw, err := json.Marshal(counterBase{Date: todayStr(), Total: total})
+	e.writeCounterBaseAt(key, todayStr(), total)
+}
+
+func (e *Ext) writeCounterBaseAt(key, day string, total float64) {
+	raw, err := json.Marshal(counterBase{Date: day, Total: total})
 	if err != nil {
 		return
 	}
@@ -182,6 +186,7 @@ func (e *Ext) accumulateOne(h HA, c Charger) {
 		delete(e.counterLow, c.Key)
 	}
 
+	since := saved.Date
 	if total > saved.Total {
 		if !e.fillGap(h, c, saved.Date) {
 			return
@@ -205,7 +210,16 @@ func (e *Ext) accumulateOne(h HA, c Charger) {
 		share, ok := PVShareNow(h, e.Inst, powerKw, c)
 		kwh := round3(delta)
 		var err error
-		if ok {
+		if e.gapUncovered(c.Key, since) {
+			// Algún día parado sigue vacío: si el relleno lo escribe más tarde,
+			// esta energía tiene que salir de hoy.
+			var pv *float64
+			if ok {
+				v := round3(delta * share)
+				pv = &v
+			}
+			err = e.addProvisional(c.Key, since, saved.Total, kwh, pv)
+		} else if ok {
 			err = e.DB.AddChargerKwh(todayStr(), c.Key, kwh, round3(delta*share))
 		} else {
 			// Sin balance no se inventa un reparto: la energía se acumula igual y
