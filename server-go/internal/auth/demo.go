@@ -64,7 +64,7 @@ func (a *Auth) EnsureDemoUser(username, password string) (changed bool, err erro
 		if err != nil {
 			return changed, err
 		}
-		if err := a.DB.UpdateUserPasswordAndRevokeSessions(existing.ID, string(hash)); err != nil {
+		if err := a.DB.UpdateUserPasswordAndRevokeSessions(existing.ID, string(hash), ""); err != nil {
 			return changed, err
 		}
 		changed = true

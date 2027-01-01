@@ -728,3 +728,57 @@ func TestInstallCardsColours(t *testing.T) {
 		}
 	}
 }
+
+// The daily summary time is global: only an admin may change it.
+func TestAjustesResumenHoraForbiddenForUser(t *testing.T) {
+	u, r := ajustesTestUI(t)
+	cookie := doLoginAs(t, r, "pepe", "password2")
+	rec := ajustesPostForm(t, r, cookie, "/settings/summary-time", url.Values{"hora": {"03:33"}})
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "err=forbidden") {
+		t.Fatalf("Location = %q", loc)
+	}
+	if hora, _ := u.DB.KVGet(alerts.KVResumenHora); hora != "" {
+		t.Fatalf("kv = %q, want it untouched", hora)
+	}
+}
+
+// Setting the password of another user signs that user out everywhere. An
+// admin who sets their own keeps the session in use and closes the others.
+func TestAjustesUserPasswordClosesSessions(t *testing.T) {
+	u, r := ajustesTestUI(t)
+	admin := doLoginAs(t, r, "nacho", "password1")
+	adminOther := doLoginAs(t, r, "nacho", "password1")
+	user := doLoginAs(t, r, "pepe", "password2")
+
+	signedIn := func(c *http.Cookie) bool {
+		req := httptest.NewRequest(http.MethodGet, "/settings", nil)
+		req.AddCookie(c)
+		return u.Auth.SessionIDFromCookie(req) != nil
+	}
+	setPassword := func(username string) {
+		t.Helper()
+		usr, err := u.DB.GetUserByUsername(username)
+		if err != nil || usr == nil {
+			t.Fatalf("user %s: %v", username, err)
+		}
+		rec := ajustesPostForm(t, r, admin, "/settings/users/"+usr.ID, url.Values{"password": {"newpassword"}})
+		if loc := rec.Header().Get("Location"); !strings.Contains(loc, "saved=users") {
+			t.Fatalf("Location = %q", loc)
+		}
+	}
+
+	setPassword("pepe")
+	if signedIn(user) {
+		t.Fatal("the user's old session is still valid")
+	}
+	if !signedIn(admin) || !signedIn(adminOther) {
+		t.Fatal("changing another user's password closed the admin's sessions")
+	}
+	setPassword("nacho")
+	if !signedIn(admin) {
+		t.Fatal("the admin lost the session in use")
+	}
+	if signedIn(adminOther) {
+		t.Fatal("the admin's other session is still valid")
+	}
+}

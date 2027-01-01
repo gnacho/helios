@@ -40,7 +40,7 @@ func TestEnsureDemoUserCreatesAndRepairs(t *testing.T) {
 		t.Fatal(err)
 	}
 	hash, _ := bcrypt.GenerateFromPassword([]byte("hijacked"), 4)
-	if err := a.DB.UpdateUserPasswordAndRevokeSessions(u.ID, string(hash)); err != nil {
+	if err := a.DB.UpdateUserPasswordAndRevokeSessions(u.ID, string(hash), ""); err != nil {
 		t.Fatal(err)
 	}
 	if changed, err := a.EnsureDemoUser("demo", "demo1234"); err != nil || !changed {
