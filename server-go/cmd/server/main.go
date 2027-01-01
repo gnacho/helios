@@ -400,6 +400,7 @@ func startBackgroundLoops(database *db.DB, client *ha.Client, store *install.Sto
 				} else if rows > 0 {
 					log.Printf("[backfill] consolidación: %d filas", rows)
 				}
+				sol.BackfillDaySeries(client, ha.Stats{})
 			}()
 		}
 	}()
