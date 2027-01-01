@@ -48,15 +48,16 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 	if s.ExtStore != nil {
 		cfg = s.ExtStore.Get()
 	}
+	prices := s.prices()
 
 	writeJSON(w, 200, map[string]any{
 		"installName":     installName,
 		"installLocation": installLocation,
 		"installLat":      installLat,
 		"installLon":      installLon,
-		"priceImport":     s.Prices.PriceImport,
-		"priceExport":     s.Prices.PriceExport,
-		"co2Factor":       s.Prices.Co2PerKwh,
+		"priceImport":     prices.PriceImport,
+		"priceExport":     prices.PriceExport,
+		"co2Factor":       prices.Co2PerKwh,
 		"topology":        topo,
 		"extensions":      cfg,
 		"autoUpdate":      update.AutoEnabled(s.dataDir),

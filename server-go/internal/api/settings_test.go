@@ -182,3 +182,38 @@ func TestPostSettingsUnknownSection(t *testing.T) {
 		t.Fatalf("status = %d, quiero 404", rec.Code)
 	}
 }
+
+// Prices saved from Settings must reach the API without a restart.
+func TestSavedPricesReachTheAPI(t *testing.T) {
+	h, d, admin, _ := settingsServer(t)
+	tok := makeToken(t, d, admin.ID, "read,write")
+	do := func(method, path, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+tok)
+		if body != "" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s %s = %d: %s", method, path, rec.Code, rec.Body.String())
+		}
+		return rec
+	}
+	form := url.Values{"price_import": {"0.31"}, "price_export": {"0.11"}, "co2_factor": {"0.17"}}
+	do(http.MethodPost, "/api/settings/prices", form.Encode())
+
+	var got struct {
+		PriceImport float64 `json:"priceImport"`
+		PriceExport float64 `json:"priceExport"`
+		Co2Factor   float64 `json:"co2Factor"`
+	}
+	rec := do(http.MethodGet, "/api/settings", "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.PriceImport != 0.31 || got.PriceExport != 0.11 || got.Co2Factor != 0.17 {
+		t.Fatalf("prices = %+v, want the saved ones", got)
+	}
+}
