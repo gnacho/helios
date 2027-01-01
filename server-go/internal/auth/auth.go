@@ -173,7 +173,16 @@ const (
 	loginLockMs   = 5 * 60 * 1000 // and the 5th one locks the IP for 5 minutes
 )
 
-func (a *Auth) RegisterLoginFail(r *http.Request) error {
+// loginAccountKey is the row that counts the failures of one account from one
+// address. The name comes from the request, so it is hashed to a fixed size.
+func loginAccountKey(ip, username string) string {
+	sum := sha256.Sum256([]byte(username))
+	return ip + "|" + hex.EncodeToString(sum[:])
+}
+
+// RegisterLoginFail counts a failure twice: for the address, which is what
+// locks, and for the account, so LoginOk knows how many were its own.
+func (a *Auth) RegisterLoginFail(r *http.Request, username string) error {
 	ip := a.clientIP(r)
 	now := time.Now().UnixMilli()
 	windowEnd := now + loginWindowMs
@@ -183,22 +192,45 @@ func (a *Auth) RegisterLoginFail(r *http.Request) error {
 	if _, err := a.DB.Exec(`DELETE FROM login_attempts WHERE locked_until < ?`, now-24*60*60*1000); err != nil {
 		return err
 	}
-	_, err := a.DB.Exec(`
-		INSERT INTO login_attempts (ip, attempts, locked_until) VALUES (?, 1, ?)
-		ON CONFLICT(ip) DO UPDATE SET
-		  attempts = CASE WHEN login_attempts.locked_until < ? THEN 1 ELSE login_attempts.attempts + 1 END,
-		  locked_until = CASE
-		    WHEN login_attempts.locked_until < ? THEN ?
-		    WHEN login_attempts.attempts + 1 >= 5 THEN ?
-		    ELSE login_attempts.locked_until
-		  END
-	`, ip, windowEnd, now, now, windowEnd, now+loginLockMs)
-	return err
+	// The account rows break down the count of the address, so they end with it:
+	// LoginOk must not take old failures off a new window.
+	if _, err := a.DB.Exec(`
+		DELETE FROM login_attempts
+		WHERE substr(ip, 1, length(?) + 1) = ? || '|'
+		  AND EXISTS (SELECT 1 FROM login_attempts addr WHERE addr.ip = ? AND addr.locked_until < ?)
+	`, ip, ip, ip, now); err != nil {
+		return err
+	}
+	for _, key := range []string{ip, loginAccountKey(ip, username)} {
+		if _, err := a.DB.Exec(`
+			INSERT INTO login_attempts (ip, attempts, locked_until) VALUES (?, 1, ?)
+			ON CONFLICT(ip) DO UPDATE SET
+			  attempts = CASE WHEN login_attempts.locked_until < ? THEN 1 ELSE login_attempts.attempts + 1 END,
+			  locked_until = CASE
+			    WHEN login_attempts.locked_until < ? THEN ?
+			    WHEN login_attempts.attempts + 1 >= 5 THEN ?
+			    ELSE login_attempts.locked_until
+			  END
+		`, key, windowEnd, now, now, windowEnd, now+loginLockMs); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-func (a *Auth) LoginOk(r *http.Request) error {
+// LoginOk forgets the failures of the account that just signed in. Those of
+// other accounts from the same address keep counting until their window ends.
+func (a *Auth) LoginOk(r *http.Request, username string) error {
 	ip := a.clientIP(r)
-	_, err := a.DB.Exec(`DELETE FROM login_attempts WHERE ip = ?`, ip)
+	key := loginAccountKey(ip, username)
+	if _, err := a.DB.Exec(`
+		UPDATE login_attempts
+		SET attempts = attempts - COALESCE((SELECT own.attempts FROM login_attempts own WHERE own.ip = ?), 0)
+		WHERE ip = ?
+	`, key, ip); err != nil {
+		return err
+	}
+	_, err := a.DB.Exec(`DELETE FROM login_attempts WHERE ip = ? OR (ip = ? AND attempts <= 0)`, key, ip)
 	return err
 }
 

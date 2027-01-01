@@ -931,13 +931,13 @@ func (u *UI) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 
 	user, err := u.Auth.HandleLogin(w, r, username, password)
 	if err != nil || user == nil {
-		_ = u.Auth.RegisterLoginFail(r)
+		_ = u.Auth.RegisterLoginFail(r, username)
 		// Direct render instead of a redirect: the form keeps the typed
 		// username and password and the error is visible (#432).
 		u.renderLogin(w, r, loginRender{status: http.StatusUnauthorized, errorKey: "login.error"})
 		return
 	}
-	_ = u.Auth.LoginOk(r)
+	_ = u.Auth.LoginOk(r, username)
 	u.DB.Audit(user.Username, user.ID, "auth.login", nil)
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
