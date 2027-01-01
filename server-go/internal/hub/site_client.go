@@ -163,6 +163,9 @@ func (c *SiteClient) Install(ctx context.Context) (RemoteInstall, error) {
 	if err := c.getJSON(ctx, "/api/install", &body); err != nil {
 		return RemoteInstall{}, err
 	}
+	if err := checkInverterKeys(body.Topology); err != nil {
+		return RemoteInstall{}, err
+	}
 	return RemoteInstall{
 		Topology: body.Topology,
 		Prices: solar.PriceConfig{
@@ -171,6 +174,17 @@ func (c *SiteClient) Install(ctx context.Context) (RemoteInstall, error) {
 			Co2PerKwh:   body.Co2PerKwh,
 		},
 	}, nil
+}
+
+// checkInverterKeys refuses a layout whose keys do not have the format an
+// installation publishes: the pages use them as signal names.
+func checkInverterKeys(t install.Topology) error {
+	for _, inv := range t.Inverters {
+		if !install.ValidInverterKey(inv.Key) {
+			return fmt.Errorf("clave de inversor no válida: %q", inv.Key)
+		}
+	}
+	return nil
 }
 
 // RemoteSettings is the full settings payload of an installation, read through
@@ -196,6 +210,9 @@ type RemoteSettings struct {
 func (c *SiteClient) Settings(ctx context.Context) (*RemoteSettings, error) {
 	var out RemoteSettings
 	if err := c.getJSON(ctx, "/api/settings", &out); err != nil {
+		return nil, err
+	}
+	if err := checkInverterKeys(out.Topology); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -372,6 +389,11 @@ func (c *SiteClient) ChargerState(ctx context.Context) (RemoteChargerState, erro
 	var out RemoteChargerState
 	if err := c.getJSON(ctx, "/api/charger/state", &out); err != nil {
 		return RemoteChargerState{}, err
+	}
+	for _, ch := range out.Chargers {
+		if !extensions.ValidChargerKey(ch.Key) {
+			return RemoteChargerState{}, fmt.Errorf("clave de cargador no válida: %q", ch.Key)
+		}
 	}
 	return out, nil
 }
