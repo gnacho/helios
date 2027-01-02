@@ -215,10 +215,13 @@ func (s *Solar) consumptionKw(haReader HAReader) float64 {
 }
 
 // batteryPowerKw: positivo = cargando, negativo = descargando, según sinónimos configurados.
+// El sentido lo da la entidad de estado, así que el signo del sensor se ignora:
+// los que publican la descarga en negativo se verían como carga.
 func batteryPowerKw(b install.BatteryConfig, haReader HAReader, batMag float64) float64 {
 	if !b.Enabled {
 		return 0
 	}
+	batMag = math.Abs(batMag)
 	state := ""
 	if st, ok := haReader.GetState(b.StateID); ok {
 		state = st.State
