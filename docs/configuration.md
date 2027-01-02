@@ -97,9 +97,12 @@ Settings shows.
 
 An arbitrary number of inverters, each with its own key, name, peak power and
 sensors. `powerUnit` is `kW` or `W`. `energyId` is the daily energy counter and
-`energyAcc` says how to read it (`state` uses the value as is, other modes
-accumulate deltas). `deepIds` accepts extra entities you want kept in the
-history.
+`deepIds` lists the counters used for the daily history (when empty, `energyId`
+is used). `energyAcc` says how to read them: `state` for a lifetime total that
+only grows, where each day is the difference with the previous one, and `sum`
+for the statistics sum of Home Assistant, which also works with counters that
+reset every day. A daily counter configured as `state` is detected and read as
+daily, and Settings shows a note.
 
 ### Battery
 

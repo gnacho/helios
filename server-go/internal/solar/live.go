@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"helios-server/internal/db"
@@ -100,6 +101,16 @@ type Solar struct {
 	Store *install.Store
 	DB    *db.DB
 	cache *seriesCache
+	// dailyCounters: contadores configurados como acumulado de por vida que en
+	// realidad se ponen a cero cada día (id -> bool). Lo llena el histórico.
+	dailyCounters sync.Map
+}
+
+// ResetsDaily dice si el histórico ha visto que este contador se pone a cero
+// cada día aunque esté configurado como acumulado (#483).
+func (s *Solar) ResetsDaily(id string) bool {
+	v, ok := s.dailyCounters.Load(id)
+	return ok && v.(bool)
 }
 
 func New(store *install.Store, database *db.DB) *Solar {

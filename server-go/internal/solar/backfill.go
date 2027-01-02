@@ -152,9 +152,18 @@ func (s *Solar) computeDailyRows(haReader HAReader, start time.Time) ([]db.Daily
 			// Orden cronológico (el original no ordenaba; HA ya entrega ordenado).
 			sort.SliceStable(rows, func(i, j int) bool { return rows[i].Start.Before(rows[j].Start.Time) })
 
+			// Un contador que se pone a cero cada día ya trae la energía del día:
+			// restarle la de ayer guardaba la diferencia entre dos días (#483).
+			resetsDaily := false
+			if src.Acc != install.AccSum {
+				resetsDaily = counterResetsDaily(rows)
+				s.dailyCounters.Store(id, resetsDaily)
+			}
+
 			daily := map[string]float64{}
 			prev := 0.0
 			prevKey := ""
+			var prevSum *float64
 
 			for _, r := range rows {
 				key := rowDayKey(r.Start.Time)
@@ -181,6 +190,21 @@ func (s *Solar) computeDailyRows(haReader HAReader, start time.Time) ([]db.Daily
 						continue
 					}
 					daily[key] = value
+					continue
+				}
+
+				// Contador diario: ni línea base ni reparto. Vale lo que subió la
+				// suma de HA, porque si se pone a cero justo antes de medianoche
+				// el día acaba en 0; sin la víspera, el valor con el que acaba.
+				if resetsDaily {
+					value := raw
+					if r.Sum != nil && prevSum != nil && gapBetween(prevKey, key) == 0 {
+						value = *r.Sum - *prevSum
+					}
+					prevSum, prevKey = r.Sum, key
+					if key >= minKey {
+						daily[key] = math.Max(0, value)
+					}
 					continue
 				}
 
@@ -513,6 +537,30 @@ func (s *Solar) BackfillDaySeries(haReader HAReader, backup ha.Stats) (ran bool,
 		rows++
 	}
 	return ran, rows
+}
+
+// counterResetsDaily dice si las filas diarias son de un contador que vuelve a
+// cero cada noche. La suma de HA ya descuenta los reinicios, y un acumulado de
+// por vida siempre vale más de lo que sube en un día: si acaba el día en esa
+// subida o por debajo, es que empezó en cero. Manda la mayoría de los días con
+// energía, para que un glitch suelto no decida.
+func counterResetsDaily(rows []ha.StatsRow) bool {
+	total, hits := 0, 0
+	for i := 1; i < len(rows); i++ {
+		prev, cur := rows[i-1], rows[i]
+		if prev.Sum == nil || cur.Sum == nil || cur.State == nil {
+			continue
+		}
+		delta := *cur.Sum - *prev.Sum
+		if delta < 0.1 {
+			continue
+		}
+		total++
+		if *cur.State <= delta+math.Max(0.05, 0.02*delta) {
+			hits++
+		}
+	}
+	return hits*2 > total
 }
 
 // rowDayKey extrae la fecha (local) del start de una fila de statistics.
