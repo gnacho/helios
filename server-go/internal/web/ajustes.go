@@ -187,6 +187,9 @@ type ajustesView struct {
 	Entities  []entityRowView
 	Topo      install.Topology
 	TopoCount int
+	// DailyCounters: inversores (por índice) con un contador diario configurado
+	// como acumulado creciente. El histórico ya lo corrige; aquí se avisa.
+	DailyCounters map[int]bool
 
 	// Extensiones + BYD.
 	ExtEnabled     bool
@@ -391,6 +394,27 @@ func descKeyFor(role, name string) string {
 		return "desc_weather_temp"
 	}
 	return "desc_consumption"
+}
+
+// dailyCounters returns the inverters read as an ever-growing counter whose
+// history entity was seen to reset every day.
+func dailyCounters(t install.Topology, resets func(string) bool) map[int]bool {
+	out := map[int]bool{}
+	for i, inv := range t.Inverters {
+		if inv.EnergyAcc == install.AccSum {
+			continue
+		}
+		ids := inv.DeepIDs
+		if len(ids) == 0 {
+			ids = []string{inv.EnergyID}
+		}
+		for _, id := range ids {
+			if id != "" && resets(id) {
+				out[i] = true
+			}
+		}
+	}
+	return out
 }
 
 // entityRows replicates the rows of GET /api/install (handleGetInstall).
@@ -781,6 +805,9 @@ func (u *UI) buildAjustes(r *http.Request, userID string) ajustesView {
 	if u.DB != nil {
 		v.InstallName, _ = u.DB.KVGet("installName")
 		v.InstallLocation, _ = u.DB.KVGet("installLocation")
+	}
+	if u.Solar != nil {
+		v.DailyCounters = dailyCounters(v.Topo, u.Solar.ResetsDaily)
 	}
 	if u.Solar != nil && u.HA != nil {
 		sr, ss := u.installSunTimes()

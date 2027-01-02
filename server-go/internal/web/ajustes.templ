@@ -589,6 +589,9 @@ templ topologyEditor(v ajustesView) {
 								</div>
 							</div>
 							@ajField(T(v.Lang, "ajustes.topology.deepIds"), "inv."+strconv.Itoa(i)+".deepIds", csvJoin(inv.DeepIDs), "sensor.inverter_energy_total")
+							if v.DailyCounters[i] {
+								<p class="text-xs text-muted sm:col-span-3">{ T(v.Lang, "ajustes.topology.dailyCounterNote") }</p>
+							}
 							if inv.HasBattery {
 								@ajField(T(v.Lang, "ajustes.topology.batteryKwh"), "inv."+strconv.Itoa(i)+".batteryKwh", f2s(inv.BatteryKwh), "")
 							}

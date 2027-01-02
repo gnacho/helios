@@ -682,6 +682,7 @@
       "energyAcc": "Acumulador",
       "accState": "Estado (creciente)",
       "accSum": "Suma diaria",
+      "dailyCounterNote": "El contador de este inversor se pone a cero cada día. Helios ya lo lee como diario. Para dejarlo bien configurado, elige «Suma diaria» en Acumulador.",
       "deepIds": "Sensores de histórico (separados por coma)",
       "hasBattery": "Con batería acoplada",
       "batteryKwh": "Batería (kWh)",

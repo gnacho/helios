@@ -682,6 +682,7 @@
       "energyAcc": "Accumulator",
       "accState": "State (increasing)",
       "accSum": "Daily sum",
+      "dailyCounterNote": "This inverter's counter resets every day. Helios already reads it as a daily counter. To match the setting, choose \"Daily sum\" under Accumulator.",
       "deepIds": "History sensors (comma separated)",
       "hasBattery": "Coupled battery",
       "batteryKwh": "Battery (kWh)",

@@ -680,6 +680,7 @@
       "energyAcc": "累加器",
       "accState": "状态（递增）",
       "accSum": "每日合计",
+      "dailyCounterNote": "该逆变器的计数器每天归零，Helios 已按每日计数器读取。要使设置一致，请在“累加器”中选择“每日合计”。",
       "deepIds": "历史传感器（逗号分隔）",
       "hasBattery": "配接电池",
       "batteryKwh": "电池 (kWh)",
